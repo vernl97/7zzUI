@@ -161,7 +161,8 @@
             "value" : "7zzUI"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "CFBundleName" : {
       "comment" : "Bundle name",
@@ -179,7 +180,8 @@
             "value" : "7zzUI"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "compress archive" : {
       "comment" : "Info.plist: document and imported type names, shown as the Kind of a file in the Finder; and the copyright line.",

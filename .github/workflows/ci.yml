@@ -22,6 +22,12 @@ jobs:
         with:
           xcode-version: '27'
 
+      - name: Static checks
+        run: |
+          xcrun swift-format lint --strict --recursive --parallel --configuration .swift-format 7zzUI 7zzUIFinder 7zzUIPreview 7zzUIThumbnail 7zzUITests
+          Scripts/check-architecture.sh
+          python3 Scripts/check-localization.py
+
       - name: Run unit tests
         run: |
           # GitHub runners have no Mac Development certificate; ad-hoc signing lets

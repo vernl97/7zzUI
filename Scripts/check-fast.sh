@@ -71,6 +71,7 @@ if [ -f .swift-format ]; then
 fi
 
 Scripts/check-architecture.sh || exit 1
+python3 Scripts/check-localization.py || exit 1
 
 # --- Decide which tests run (default mode only) ---------------------------
 FULL=0

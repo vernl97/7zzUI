@@ -619,10 +619,52 @@
     },
     "%@ · %@" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ · %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@"
           }
         }
       }
@@ -3079,7 +3121,7 @@
       }
     },
     "7zzUI" : {
-
+      "shouldTranslate" : false
     },
     "7zzUI already opens these archives." : {
       "localizations" : {
@@ -3497,7 +3539,50 @@
       }
     },
     "7zzUI will ask again the next time it needs to write to them." : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7zzUI fragt erneut, wenn es das nächste Mal darin schreiben muss."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7zzUI volverá a preguntar la próxima vez que necesite escribir en ellas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7zzUI redemandera la prochaine fois qu’il devra y écrire."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7zzUI lo chiederà di nuovo la prossima volta che dovrà scriverci."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7zzUI vraagt het opnieuw wanneer het er de volgende keer in moet schrijven."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7zzUI zapyta ponownie, gdy następnym razem będzie musiał w nich zapisać."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O 7zzUI volta a perguntar da próxima vez que precisar de escrever nelas."
+          }
+        }
+      }
     },
     "7zzUI will ask for permission to write here." : {
       "localizations" : {
@@ -8834,7 +8919,7 @@
       }
     },
     "CRC32" : {
-
+      "shouldTranslate" : false
     },
     "CRC32 / Problem" : {
       "extractionState" : "stale",
@@ -9288,12 +9373,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Domyślny rozmiar ikon"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tamanho padrão dos ícones"
           }
         },
         "pt-PT" : {
@@ -11808,7 +11887,50 @@
       }
     },
     "Forget all allowed folders?" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle erlaubten Ordner vergessen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Olvidar todas las carpetas permitidas?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oublier tous les dossiers autorisés ?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dimenticare tutte le cartelle autorizzate?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle toegestane mappen vergeten?"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zapomnieć wszystkie dozwolone katalogi?"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esquecer todas as pastas autorizadas?"
+          }
+        }
+      }
     },
     "Forget All Folders" : {
       "localizations" : {
@@ -13089,12 +13211,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Większe ikony"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ícones maiores"
           }
         },
         "pt-PT" : {
@@ -14815,7 +14931,50 @@
       }
     },
     "No folders allowed yet" : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Ordner erlaubt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay carpetas permitidas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun dossier autorisé pour l’instant"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ancora nessuna cartella autorizzata"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nog geen mappen toegestaan"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brak dozwolonych katalogów"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda não há pastas autorizadas"
+          }
+        }
+      }
     },
     "No longer usable: the folder was moved or deleted, or the permission was withdrawn." : {
       "localizations" : {
@@ -19678,7 +19837,7 @@
             "value" : "Pokaż hasło"
           }
         },
-        "pt" : {
+        "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mostrar palavra-passe"
@@ -20090,12 +20249,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mniejsze ikony"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ícones menores"
           }
         },
         "pt-PT" : {
@@ -21730,7 +21883,50 @@
       }
     },
     "The report could not be saved." : {
-
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Bericht konnte nicht gesichert werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido guardar el informe."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le rapport n’a pas pu être enregistré."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile salvare il rapporto."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het rapport kan niet worden bewaard."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie można zapisać raportu."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível guardar o relatório."
+          }
+        }
+      }
     },
     "the top of the archive" : {
       "localizations" : {
