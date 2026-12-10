@@ -1,0 +1,64 @@
+//
+//  Archive+Creating.swift
+//  7zzUI
+//
+//  Creating an archive from files and folders on disk.
+//
+
+import Foundation
+@preconcurrency import SevenZipKit
+
+nonisolated extension Archive {
+    // MARK: - Creating
+    /// Creates an archive at `url` from `sources`, scanning folders recursively.
+    /// Paths are stored relative to each source's parent, so adding `/a/b/tree`
+    /// stores `tree/…`. Fails if anything already exists at `url`.
+    ///
+    /// Files that cannot be read are skipped, not fatal: they come back in
+    /// `entryErrors`. Only an archive with nothing in it is an error.
+    @discardableResult
+    public static func create(
+        at url: URL,
+        from sources: [URL],
+        format: String? = nil,
+        level: SZKCompressionLevel = .normal,
+        password: String? = nil,
+        encryptsHeader: Bool = false,
+        volumeSize: UInt64 = 0,
+        methodProperties: [String: String]? = nil,
+        excluding excludedNames: [String] = [],
+        storesSymbolicLinks: Bool = true,
+        storesHardLinks: Bool = true,
+        onProgress: ProgressObserver? = nil
+    ) async throws -> ArchiveOutcome {
+        let options = SZKCreateOptions()
+        options.excludedNamePatterns = excludedNames
+        options.storesSymbolicLinks = storesSymbolicLinks
+        options.storesHardLinks = storesHardLinks
+        options.formatName = format
+        options.level = level
+        options.password = password
+        options.encryptsHeader = encryptsHeader
+        options.volumeSize = volumeSize
+        options.methodProperties = methodProperties
+
+        return try await withTaskCancellationState { isCancelled in
+            try await withCheckedThrowingContinuation { continuation in
+                openQueue.async {
+                    do {
+                        var outcome: SZKOutcome?
+                        try SZKArchive.createArchive(
+                            at: url,
+                            from: sources,
+                            options: options,
+                            progress: progressBridge(isCancelled, onProgress),
+                            outcome: &outcome)
+                        continuation.resume(returning: ArchiveOutcome(outcome ?? SZKOutcome()))
+                    } catch {
+                        continuation.resume(throwing: error)
+                    }
+                }
+            }
+        }
+    }
+}

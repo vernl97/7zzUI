@@ -1,0 +1,164 @@
+//
+//  AppModel+TakingWorkIn.swift
+//  7zzUI
+//
+//  Taking dropped, opened and Finder-sent items in, and starting the work they mean.
+//
+
+import AppKit
+import Foundation
+import Observation
+import SevenZipKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+extension AppModel {
+    // MARK: - Taking work in
+
+    /// Decides what a set of dropped or opened items means.
+    ///
+    /// Everything recognisable as an archive extracts; anything else — a
+    /// folder, a document, a mixed selection — goes to the compress sheet.
+    func accept(_ urls: [URL]) {
+        let urls = urls.filter { $0.isFileURL }
+        guard !urls.isEmpty else { return }
+
+        if urls.allSatisfy(ArchiveNaming.looksLikeArchive) {
+            extract(urls, inProgressWindow: true, terminateWhenDone: true, fromFinder: true)
+        } else {
+            beginCompression(of: urls)
+        }
+    }
+
+    /// A drop on the main window outside the "create archive" area. Nothing
+    /// starts on a drop: archives join the "extract" list and anything else
+    /// joins the "create archive" one, each waiting for its button.
+    func acceptDrop(_ urls: [URL]) {
+        let urls = urls.filter { $0.isFileURL }
+        stageArchives(urls.filter(ArchiveNaming.looksLikeArchive))
+        stage(urls.filter { !ArchiveNaming.looksLikeArchive($0) })
+    }
+
+    /// Files opened from the Finder: the Dock icon, a double-click, "Open
+    /// With". Unlike a drop, what this means is a preference.
+    func open(_ urls: [URL]) {
+        let urls = urls.filter { $0.isFileURL }
+        if preferences.openAction == .browse,
+            !urls.isEmpty, urls.allSatisfy({ !ArchiveNaming.isDirectory($0) })
+        {
+            browse(urls)
+        } else {
+            accept(urls)
+        }
+    }
+
+    /// An item chosen from the Finder's 7zzUI menu. Unlike `open`, the
+    /// person has already said what they want: no preference applies.
+    func perform(_ request: FinderHandoff) async {
+        let urls = request.urls
+        guard !urls.isEmpty, await reachFolders(around: urls) else { return }
+        switch request.action {
+        case .extract:
+            extract(urls, inProgressWindow: true, terminateWhenDone: true, fromFinder: true)
+        case .extractTo:
+            extract(urls, placement: .ask, inProgressWindow: true, terminateWhenDone: true, fromFinder: true)
+        case .extractHere:
+            extract(urls, placement: .beside, inProgressWindow: true, terminateWhenDone: true, fromFinder: true)
+        case .extractToFolder:
+            extract(urls, placement: .besideInFolder, inProgressWindow: true, terminateWhenDone: true, fromFinder: true)
+        case .browse:
+            browse(urls)
+        case .test:
+            show(.main)
+            test(urls)
+        case .compress:
+            beginCompression(of: urls)
+        case .compress7z, .compressZip:
+            guard let format = request.action.quickFormat else { return }
+            compressWithoutAsking(urls, format: format)
+        case .checksums:
+            show(.checksums(ChecksumTarget(urls: urls)))
+        }
+    }
+
+    /// The Finder menu hands over paths, not files: nothing came with them
+    /// that opens the sandbox. What does is a grant for the folder they are
+    /// in — remembered, so each folder (or any folder above it) asks once.
+    /// The same grant lets an extraction or a new archive land beside them.
+    private func reachFolders(around urls: [URL]) async -> Bool {
+        let folders = Set(urls.map { $0.deletingLastPathComponent().standardizedFileURL })
+        for folder in folders.sorted(by: { $0.path < $1.path }) {
+            if FolderAccess.shared.prepare(folder) { continue }
+            NSApp.activate()
+            let message = String(
+                localized:
+                    "7zzUI needs your permission to use the folder “\(folder.lastPathComponent)”. Choose it, or a folder that contains it — your home folder, for instance — and 7zzUI will not ask again for anything inside."
+            )
+            guard await askWritableFolder(message: message, suggesting: folder) != nil else { return false }
+            guard FolderAccess.shared.prepare(folder) else {
+                let alert = NSAlert()
+                alert.messageText = String(localized: "That folder does not contain “\(folder.lastPathComponent)”.")
+                alert.informativeText = String(localized: "Choose the folder itself, or one of the folders it is in.")
+                alert.runModal()
+                return false
+            }
+        }
+        return true
+    }
+
+    func browse(_ urls: [URL]) {
+        for url in urls { show(.browser(BrowserTarget(url: url))) }
+    }
+
+    func extract(
+        _ urls: [URL], placement: ExtractPlacement = .preference,
+        inProgressWindow: Bool? = nil, terminateWhenDone: Bool = false,
+        fromFinder: Bool = false
+    ) {
+        guard !urls.isEmpty else { return }
+        if terminateWhenDone && !hasOtherVisibleWindows {
+            shouldTerminateAfterProgress = true
+        }
+        let jobs = queue.enqueue(urls.map { .extract(archive: $0, placement: placement, fromFinder: fromFinder) })
+        if inProgressWindow ?? !isMainWindowOpen {
+            presentInProgressWindow(jobs)
+        }
+    }
+
+    func beginCompression(of urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        show(.main)
+        compressionDraft = CompressionDraft(sources: urls, preferences: preferences)
+    }
+
+    /// The Finder's "Add to 7z Archive": the profile last used, the name
+    /// the sheet would have suggested, and no sheet. No password, since
+    /// asking for one is what the sheet is for; "Compress…" is still there.
+    func compressWithoutAsking(_ urls: [URL], format: String) {
+        guard !urls.isEmpty else { return }
+        // Not offered for this selection or this engine: let the sheet explain.
+        guard CompressionDraft.formats(for: urls).contains(format) else {
+            beginCompression(of: urls)
+            return
+        }
+        show(.main)
+        let draft = CompressionDraft(sources: urls, preferences: preferences)
+        draft.formatName = format
+        draft.formatChanged()
+        queue.enqueue([.compress(draft.request)])
+    }
+
+    func startCompression(_ draft: CompressionDraft) {
+        preferences.profileID = draft.profileID
+        preferences.defaultFormat = draft.formatName
+        queue.enqueue([.compress(draft.request)])
+        compressionDraft = nil
+        // Only once the archive is on its way: cancelling the sheet keeps
+        // the gathered items for another try.
+        if draft.sources == stagedItems { stagedItems = [] }
+    }
+
+    func test(_ urls: [URL]) {
+        queue.enqueue(urls.map { .test(archive: $0) })
+    }
+}

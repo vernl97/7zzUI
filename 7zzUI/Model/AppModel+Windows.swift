@@ -1,0 +1,150 @@
+//
+//  AppModel+Windows.swift
+//  7zzUI
+//
+//  The windows: showing them, and the extraction progress window's jobs.
+//
+
+import AppKit
+import Foundation
+import Observation
+import SevenZipKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+extension AppModel {
+    // MARK: - Windows
+
+    func show(_ request: WindowRequest) {
+        hasRequestedWindow = true
+        if request != .progress {
+            shouldTerminateAfterProgress = false
+        }
+        pendingWindows.append(request)
+        drainPendingWindows()
+    }
+
+    /// For a request that will open its own window once it has finished
+    /// asking — folder access, say — so launch leaves the main window shut.
+    func expectWindow() {
+        hasRequestedWindow = true
+    }
+
+    /// Called from the menu bar, which exists from launch on.
+    func install(_ action: OpenWindowAction) {
+        guard openWindow == nil else { return }
+        openWindow = action
+        // Not from inside the scene update that handed the action over.
+        Task { @MainActor in self.drainPendingWindows() }
+    }
+
+    func setMainWindowOpen(_ open: Bool) {
+        isMainWindowOpen = open
+        if open {
+            shouldTerminateAfterProgress = false
+        }
+    }
+
+    var hasOtherVisibleWindows: Bool {
+        if let override = hasOtherOpenWindows { return override() }
+        if isMainWindowOpen { return true }
+        guard let app = NSApp else { return false }
+        return app.windows.contains { window in
+            guard window.isVisible, window.canBecomeMain else { return false }
+            if let id = window.identifier?.rawValue,
+                id == WindowID.progress || id.hasPrefix("\(WindowID.progress)-")
+            {
+                return false
+            }
+            return true
+        }
+    }
+
+    func handleQueueIdle() {
+        // Closing the progress window mid-run hides it, it does not cancel.
+        // A failure would otherwise finish unseen, possibly with no window
+        // left at all, so bring the window back to say so.
+        if !isProgressWindowOpen && hasProgressProblems {
+            show(.progress)
+        }
+        terminateAfterProgressIfReady()
+    }
+
+    private func terminateAfterProgressIfReady() {
+        guard shouldTerminateAfterProgress else { return }
+        guard !queue.isBusy, !hasActiveProgressJobs, !hasProgressProblems else { return }
+        shouldTerminateAfterProgress = false
+        guard !hasOtherVisibleWindows else { return }
+        onRequestTerminate()
+    }
+
+    #if DEBUG
+        func seedProgressPreview(_ jobs: [Job]) {
+            queue.seedForPreview(jobs)
+            progressJobIDs = jobs.map(\.id)
+        }
+    #endif
+
+    func setProgressWindowOpen(_ open: Bool) {
+        isProgressWindowOpen = open
+        if !open && !hasActiveProgressJobs {
+            progressJobIDs = []
+            terminateAfterProgressIfReady()
+        }
+    }
+
+    var progressJobs: [Job] {
+        let jobsByID = Dictionary(queue.jobs.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return progressJobIDs.compactMap { jobsByID[$0] }
+    }
+
+    /// The progress window's "Cancel All": only its own jobs, not whatever
+    /// the main window has queued.
+    func cancelProgressJobs() {
+        let jobs = progressJobs
+        // Waiting ones first: cancelling the running job is asynchronous,
+        // and the queue would otherwise start the next one in the meantime.
+        for job in jobs where job.state == .waiting { job.cancel() }
+        for job in jobs where job.state == .running || job.state == .paused { job.cancel() }
+    }
+
+    /// A finished row's ⓧ in the progress window: it has been seen, so it
+    /// stops holding the window open (and stops blocking the quit after a
+    /// Finder extraction).
+    func dismissProgressJob(_ job: Job) {
+        progressJobIDs.removeAll { $0 == job.id }
+        terminateAfterProgressIfReady()
+    }
+
+    var hasActiveProgressJobs: Bool {
+        progressJobs.contains { !$0.isFinished }
+    }
+
+    var hasProgressProblems: Bool {
+        progressJobs.contains { $0.state == .failed || $0.finishedWithSkips }
+    }
+
+    func presentInProgressWindow(_ jobs: [Job]) {
+        guard !jobs.isEmpty else { return }
+        if !isProgressWindowOpen || (!hasActiveProgressJobs && !hasProgressProblems) {
+            progressJobIDs = jobs.map(\.id)
+        } else {
+            progressJobIDs.append(contentsOf: jobs.map(\.id))
+        }
+        show(.progress)
+    }
+
+    private func drainPendingWindows() {
+        guard let openWindow else { return }
+        let requests = pendingWindows
+        pendingWindows = []
+        for request in requests {
+            switch request {
+            case .main: openWindow(id: WindowID.main)
+            case .progress: openWindow(id: WindowID.progress)
+            case .browser(let target): openWindow(id: WindowID.browser, value: target)
+            case .checksums(let target): openWindow(id: WindowID.checksums, value: target)
+            }
+        }
+    }
+}
