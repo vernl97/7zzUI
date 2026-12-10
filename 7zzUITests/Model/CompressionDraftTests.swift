@@ -1,0 +1,95 @@
+//
+//  CompressionDraftTests.swift
+//  7zzUITests
+//
+//  The compression draft: which formats are offered for a selection,
+//  and how changing the format renames and clears the output.
+//
+
+import SevenZipKit
+import XCTest
+
+@testable import _7zzUI
+
+@MainActor
+final class CompressionDraftTests: XCTestCase {
+    private var fixtures: Fixtures!
+
+    override func setUpWithError() throws {
+        fixtures = try Fixtures()
+    }
+
+    override func tearDown() {
+        fixtures?.destroy()
+        fixtures = nil
+    }
+
+    /// gzip, bzip2 and xz hold exactly one member; the engine answers
+    /// `SZKErrorUnsupported` for a folder, so they are not offered for one.
+    func testSingleMemberFormatsAreOnlyOfferedForASingleFile() {
+        let file = fixtures.tree.appendingPathComponent("hello.txt")
+        XCTAssertTrue(CompressionDraft.formats(for: [file]).contains("gzip"))
+        XCTAssertFalse(CompressionDraft.formats(for: [fixtures.tree]).contains("gzip"))
+        XCTAssertFalse(CompressionDraft.formats(for: [fixtures.tree]).contains("xz"))
+    }
+
+    func testEveryOfferedFormatIsOneTheEngineCanActuallyWrite() {
+        let writable = Set(SevenZip.writableFormats.map(\.name))
+        for name in CompressionDraft.formats(for: [fixtures.tree]) {
+            XCTAssertTrue(writable.contains(name), "\(name) is not writable")
+        }
+        // The roadmap's standing limit, checked from the UI's side too.
+        XCTAssertFalse(CompressionDraft.formats(for: [fixtures.tree]).contains("zstd"))
+    }
+
+    func testChangingTheFormatRenamesTheOutput() {
+        let draft = CompressionDraft(sources: [fixtures.tree], preferences: Preferences())
+        draft.formatName = "zip"
+        draft.formatChanged()
+        XCTAssertEqual(draft.output.pathExtension, "zip")
+        XCTAssertEqual(ArchiveNaming.stem(of: draft.output), "tree")
+    }
+
+    func testOnly7zAndZipTakeAPassword() {
+        let draft = CompressionDraft(sources: [fixtures.tree], preferences: Preferences())
+        draft.formatName = "7z"
+        XCTAssertTrue(draft.supportsPassword)
+        XCTAssertTrue(draft.supportsHeaderEncryption)
+        draft.formatName = "zip"
+        XCTAssertTrue(draft.supportsPassword)
+        XCTAssertFalse(draft.supportsHeaderEncryption, "only 7z hides the entry list")
+        draft.formatName = "tar"
+        XCTAssertFalse(draft.supportsPassword)
+    }
+
+    /// Switching away from 7z must not leave a header-encryption flag behind
+    /// for a format that cannot honour it.
+    func testChangingFormatClearsSettingsTheNewFormatCannotHonour() {
+        let draft = CompressionDraft(sources: [fixtures.tree], preferences: Preferences())
+        draft.formatName = "7z"
+        draft.password = "secret"
+        draft.encryptsHeader = true
+        draft.formatName = "tar"
+        draft.formatChanged()
+        XCTAssertTrue(draft.password.isEmpty)
+        XCTAssertFalse(draft.encryptsHeader)
+        XCTAssertNil(draft.request.password)
+    }
+
+    func testASingleSelectionIsNamedAfterItself() {
+        let draft = CompressionDraft(sources: [fixtures.tree], preferences: Preferences())
+        XCTAssertEqual(ArchiveNaming.stem(of: draft.output), "tree")
+    }
+
+    func testAMultipleSelectionIsCalledArchive() {
+        let sources = [
+            fixtures.tree.appendingPathComponent("hello.txt"),
+            fixtures.tree.appendingPathComponent("blob.bin"),
+        ]
+        let draft = CompressionDraft(sources: sources, preferences: Preferences())
+        XCTAssertEqual(ArchiveNaming.stem(of: draft.output), "Archive")
+        XCTAssertEqual(
+            draft.output.deletingLastPathComponent().path(percentEncoded: false),
+            fixtures.tree.path(percentEncoded: false) + "/")
+    }
+}

@@ -1,5 +1,5 @@
 //
-//  EngineTests.swift
+//  SevenZipTests.swift
 //  7zzUITests
 //
 
@@ -8,7 +8,7 @@ import XCTest
 
 @testable import _7zzUI
 
-final class EngineTests: XCTestCase {
+final class SevenZipTests: XCTestCase {
 
     func testEngineReportsItsUpstreamVersion() {
         XCTAssertEqual(SZKEngine.upstreamVersion, "26.06")

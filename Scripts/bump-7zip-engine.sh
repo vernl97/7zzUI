@@ -216,14 +216,14 @@ def update_engine_tests(text):
         rf'XCTAssertEqual\(SZKEngine\.upstreamVersion, "{re.escape(old_ver)}"\)',
         f'XCTAssertEqual(SZKEngine.upstreamVersion, "{new_ver}")',
         text,
-        "EngineTests engineVersion",
+        "SevenZipTests engineVersion",
     )
     if "SZKEngine.upstreamDate" in text:
         text = sub_once(
             r'XCTAssertEqual\(SZKEngine\.upstreamDate, "[^"]+"\)',
             f'XCTAssertEqual(SZKEngine.upstreamDate, "{new_date}")',
             text,
-            "EngineTests engineDate",
+            "SevenZipTests engineDate",
         )
     return text
 
@@ -250,7 +250,7 @@ def update_readme(text):
 update_file("Scripts/upstream-pin.sh", update_upstream_pin)
 update_file("Vendor/7zip/UPSTREAM.txt", update_upstream_txt)
 update_file("7zzUI.xcodeproj/project.pbxproj", update_pbxproj)
-update_file("7zzUITests/EngineTests.swift", update_engine_tests)
+update_file("7zzUITests/SevenZip/SevenZipTests.swift", update_engine_tests)
 update_file("Scripts/smoke-test.sh", update_smoke_test)
 update_file("README.md", update_readme)
 PY

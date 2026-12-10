@@ -1,5 +1,5 @@
 //
-//  EditTests.swift
+//  ArchiveEditorTests.swift
 //  7zzUITests
 //
 //  M4: an archive changed in place — entries deleted, renamed, added — and
@@ -14,7 +14,7 @@ import XCTest
 @testable import _7zzUI
 
 @MainActor
-final class EditTests: XCTestCase {
+final class ArchiveEditorTests: XCTestCase {
     private var fixtures: Fixtures!
     private var preferences: Preferences!
     private var queue: JobQueue!

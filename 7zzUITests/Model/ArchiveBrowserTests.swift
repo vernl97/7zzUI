@@ -1,5 +1,5 @@
 //
-//  BrowserTests.swift
+//  ArchiveBrowserTests.swift
 //  7zzUITests
 //
 //  M3's exit criterion as far as it can be checked without a person: open an
@@ -14,7 +14,7 @@ import XCTest
 @testable import _7zzUI
 
 @MainActor
-final class BrowserTests: XCTestCase {
+final class ArchiveBrowserTests: XCTestCase {
     private var fixtures: Fixtures!
     private var preferences: Preferences!
     private var queue: JobQueue!

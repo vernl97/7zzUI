@@ -1,5 +1,5 @@
 //
-//  UnreadableSourceTests.swift
+//  JobQueue+UnreadableSourceTests.swift
 //  7zzUITests
 //
 //  Compressing something the app may not read — a file without read
@@ -12,7 +12,7 @@ import XCTest
 
 @testable import _7zzUI
 
-final class UnreadableSourceTests: XCTestCase {
+final class JobQueueUnreadableSourceTests: XCTestCase {
     private var fixtures: Fixtures!
     private var locked: [URL] = []
 

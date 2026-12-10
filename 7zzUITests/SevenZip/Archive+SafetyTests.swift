@@ -1,5 +1,5 @@
 //
-//  EngineSafetyTests.swift
+//  Archive+SafetyTests.swift
 //  7zzUITests
 //
 //  Edge cases at the Objective-C++ boundary: inputs that used to reach the
@@ -11,7 +11,7 @@ import XCTest
 
 @testable import _7zzUI
 
-final class EngineSafetyTests: XCTestCase {
+final class ArchiveSafetyTests: XCTestCase {
     private var fixtures: Fixtures!
 
     override func setUpWithError() throws { fixtures = try Fixtures() }

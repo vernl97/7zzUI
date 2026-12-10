@@ -1,5 +1,5 @@
 //
-//  FinderMenuItemsTests.swift
+//  FinderHandoff+MenuItemsTests.swift
 //  7zzUITests
 //
 //  The Finder menu's configurable items: which ones a selection gets, how the
@@ -10,7 +10,8 @@ import XCTest
 
 @testable import _7zzUI
 
-final class FinderMenuSettingsTests: XCTestCase {
+@MainActor
+final class FinderHandoffMenuItemsTests: XCTestCase {
     func testNewInstallsKeepTheMenuTheyAlwaysHad() {
         let settings = FinderMenuSettings.standard
 
@@ -47,15 +48,12 @@ final class FinderMenuSettingsTests: XCTestCase {
     func testOnlyTheOneClickCompressionsNameAFormat() {
         XCTAssertEqual(FinderAction.allCases.compactMap(\.quickFormat).sorted(), ["7z", "zip"])
     }
-}
 
-@MainActor
-final class FinderMenuItemRoutingTests: XCTestCase {
     private var suiteName: String!
     private var model: AppModel!
 
     override func setUp() {
-        suiteName = "FinderMenuItemRoutingTests-\(UUID().uuidString)"
+        suiteName = "FinderHandoffMenuItemsTests-\(UUID().uuidString)"
         let preferences = Preferences(defaults: UserDefaults(suiteName: suiteName)!)
         preferences.revealWhenDone = false
         model = AppModel(preferences: preferences)

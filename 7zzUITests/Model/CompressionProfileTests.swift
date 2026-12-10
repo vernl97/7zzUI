@@ -1,5 +1,5 @@
 //
-//  ProfileTests.swift
+//  CompressionProfileTests.swift
 //  7zzUITests
 //
 //  Compression profiles: what they ask the engine for, what they say it will
@@ -12,7 +12,7 @@ import XCTest
 @testable import _7zzUI
 
 @MainActor
-final class ProfileTests: XCTestCase {
+final class CompressionProfileTests: XCTestCase {
     private var fixtures: Fixtures!
     private var suiteName: String!
     private var suite: UserDefaults!

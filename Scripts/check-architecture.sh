@@ -61,6 +61,49 @@ if ! grep -qF -e '-force_load,$(SEVENZIP_ENGINE_DIR)/lib/lib7zip.a' 7zzUI.xcodep
     violation "lib7zip.a must be linked with -force_load or format registrars are dead-stripped" "7zzUI.xcodeproj/project.pbxproj: missing -force_load"
 fi
 
+# 8. Tests mirror sources: 7zzUITests/<Dir>/<Name>Tests.swift covers
+#    7zzUI/<Dir>/<Name>.swift (or <stem>.swift in another target's tree,
+#    for a <Name>+<Aspect>Tests.swift the part before the first +).
+#    Root-level helpers such as Fixtures.swift do not end in Tests.swift.
+MATCHES=""
+while IFS= read -r test_file; do
+    rel=${test_file#7zzUITests/}
+    case "$rel" in
+        */*) ;;
+        *)
+            if [ -n "$MATCHES" ]; then
+                MATCHES=$(printf '%s\n%s' "$MATCHES" "$test_file")
+            else
+                MATCHES="$test_file"
+            fi
+            continue
+            ;;
+    esac
+    stem=${rel%Tests.swift}
+    if [ -f "7zzUI/$stem.swift" ] || [ -f "$stem.swift" ]; then
+        continue
+    fi
+    base=${stem##*/}
+    case "$base" in
+        *+*)
+            before_plus=${base%%+*}
+            case "$stem" in
+                */*) plus_candidate=${stem%/*}/$before_plus ;;
+                *) plus_candidate=$before_plus ;;
+            esac
+            if [ -f "7zzUI/$plus_candidate.swift" ] || [ -f "$plus_candidate.swift" ]; then
+                continue
+            fi
+            ;;
+    esac
+    if [ -n "$MATCHES" ]; then
+        MATCHES=$(printf '%s\n%s' "$MATCHES" "$test_file")
+    else
+        MATCHES="$test_file"
+    fi
+done < <(find 7zzUITests -name '*Tests.swift' -type f | sort)
+violation "tests mirror sources: 7zzUI/<Dir>/<Name>.swift ↔ 7zzUITests/<Dir>/<Name>Tests.swift (or <Name>+<Aspect>Tests.swift)" "$MATCHES"
+
 if [ "$FAILURES" -eq 0 ]; then
     printf '✓ architecture\n'
     exit 0

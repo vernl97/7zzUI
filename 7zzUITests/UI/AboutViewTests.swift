@@ -1,5 +1,5 @@
 //
-//  CreditsTests.swift
+//  AboutViewTests.swift
 //  7zzUITests
 //
 //  The licences the About window shows are there, and are the real ones.
@@ -10,7 +10,7 @@ import XCTest
 @testable import _7zzUI
 
 @MainActor
-final class CreditsTests: XCTestCase {
+final class AboutViewTests: XCTestCase {
     func testEveryLicenceShipsWithTheApp() throws {
         for document in CreditDocument.allCases {
             let text = try XCTUnwrap(document.text, "\(document) is missing from the bundle")
@@ -22,7 +22,7 @@ final class CreditsTests: XCTestCase {
     func testTheAppLicenceIsTheRepositorysOwn() throws {
         // A copy has to be bundled; this is what keeps it from drifting.
         let repository = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let original = try String(contentsOf: repository.appending(component: "LICENSE"), encoding: .utf8)
         XCTAssertEqual(CreditDocument.app.text, original)
     }
