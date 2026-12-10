@@ -90,7 +90,7 @@ Search noise is excluded via `.ignore` (read by ripgrep) and `.cursorignore`: st
 
 ## Recipes
 
-- **Adding a file.** The app, test and extension targets are file-system synchronized folders: create the file and it builds. `SevenZipKit` is not: a new file needs `PBXFileReference` and `PBXBuildFile` entries in `project.pbxproj` (headers with `ATTRIBUTES = (Public, )` and an `#import <SevenZipKit/…>` in the umbrella `SevenZipKit/SevenZipKit.h`; `.mm`/`.cpp` in the target's Sources) — easiest done in Xcode.
+- **Adding a file.** The app, test and extension targets are file-system synchronized folders: create the file and it builds. `SevenZipKit` is not: see `SevenZipKit/AGENTS.md`.
 - **Sharing a file between the app and the Finder extension.** Put it in `7zzUIFinder/` and add it to the app target's `membershipExceptions` in `project.pbxproj` (as `FinderHandoff.swift` and `ArchiveExtensions.swift` are); tests reach it through `@testable import _7zzUI`.
 - **Info.plist keys.** Info.plists are generated (`GENERATE_INFOPLIST_FILE = YES`): Xcode merges the `INFOPLIST_KEY_*` build settings with the source plists `7zzUI/Info.plist` (document types, UTIs, Services) and `7zzUIFinder/Info.plist`. Change a key where it is already defined; `Scripts/smoke-test.sh` checks the result.
 - **The app icon.** What ships is `7zzUI/7zzUI-icon.icon` (Icon Composer; `ASSETCATALOG_COMPILER_APPICON_NAME = 7zzUI-icon`). `Assets/icon*.icon` and `Assets/layers/` are design sources; editing them changes nothing in the app.
@@ -110,10 +110,7 @@ Search noise is excluded via `.ignore` (read by ripgrep) and `.cursorignore`: st
 - `SevenZipKit.framework` must stay a **dynamic** framework (LGPL relinking). Don't link engine code statically into the app.
 - Never hardcode writable formats — use `SevenZip.writableFormats` (zstd, rar are read-only; no SFX on macOS).
 
-### Engine build gotchas (see `SevenZipKit/README.md`, `Scripts/engine/README.md`)
-
-- The `SevenZipEngine` aggregate target runs `build-7zip-engine.sh`; it verifies the tarball SHA-256 from `Scripts/upstream-pin.sh` (mismatch = hard failure) and skips rebuilding via a stamp of hash + archs + deployment target. Upstream is never patched; a custom bundle in `Scripts/engine/` is copied into the extracted tree.
-- `SevenZipEngine` is the only target with user-script sandboxing off; other script phases must declare inputs/outputs.
+Working inside `SevenZipKit/` (which file does what, adding files, the engine build) is covered by `SevenZipKit/AGENTS.md`, loaded there automatically. Outside it, remember only: script build phases other than `SevenZipEngine` run sandboxed and must declare their inputs/outputs.
 
 ### App structure
 

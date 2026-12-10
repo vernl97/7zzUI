@@ -12,7 +12,8 @@ Vendor/7zip/src/
 
 # Claude Code
 .claude/
-CLAUDE.md
+# Root CLAUDE.md is local; nested ones (e.g. SevenZipKit/CLAUDE.md) are shared.
+/CLAUDE.md
 
 # Test and profiling output
 *.xcresult

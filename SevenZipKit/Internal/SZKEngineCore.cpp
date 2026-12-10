@@ -2,8 +2,8 @@
 //  SZKEngineCore.cpp
 //  SevenZipKit
 //
-//  The only translation unit that sees the 7-Zip COM headers. See the header
-//  for why that boundary exists.
+//  Engine-wide setup on top of the 7-Zip COM headers, which only the
+//  Internal *.cpp files see. See the header for why that boundary exists.
 //
 
 #include "SZKEngineCore.hpp"

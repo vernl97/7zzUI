@@ -14,8 +14,12 @@ violation() {
     fi
 }
 
-# 1. 7-Zip headers only in SevenZipKit/Internal.
-KIT_MATCHES=$(grep -rnE --include='*.h' --include='*.m' --include='*.mm' '#include "(Common|Windows|7zip|C)/' SevenZipKit 2>/dev/null | grep -v '^SevenZipKit/Internal/' || true)
+# 1. 7-Zip headers only in the C++ translation units. Every Obj-C/Obj-C++ file
+#    (Internal/ included) and the plain-C++ *Core.hpp headers the .mm files
+#    import must reach neither 7-Zip headers nor the private C++ headers
+#    (*Internal.hpp, *Impl.hpp, SZKStatus.hpp) that pull them in.
+KIT_MATCHES=$(grep -nE '#(include|import) "((Common|Windows|7zip|C)/|.*(Internal|Impl)\.hpp"|.*SZKStatus\.hpp")' \
+    $(find SevenZipKit \( -name '*.h' -o -name '*.m' -o -name '*.mm' \) -print) SevenZipKit/Internal/*Core.hpp 2>/dev/null || true)
 APP_MATCHES=$(grep -rnE '#include "(Common|Windows|7zip|C)/' 7zzUI 7zzUIFinder 7zzUIPreview 7zzUIThumbnail 7zzUITests 2>/dev/null || true)
 MATCHES="$KIT_MATCHES"
 if [ -n "$APP_MATCHES" ]; then
@@ -25,7 +29,7 @@ if [ -n "$APP_MATCHES" ]; then
         MATCHES="$APP_MATCHES"
     fi
 fi
-violation "7-Zip headers only in SevenZipKit/Internal (its BOOL clashes with Objective-C's)" "$MATCHES"
+violation "7-Zip headers only in SevenZipKit/Internal/*.cpp and private .hpp (its BOOL clashes with Objective-C's)" "$MATCHES"
 
 # 2. No Swift in the framework.
 MATCHES=$(find SevenZipKit -name '*.swift' -print 2>/dev/null || true)
