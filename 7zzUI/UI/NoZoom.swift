@@ -16,6 +16,7 @@ import UniformTypeIdentifiers
 /// put back to grey after a row comes or goes, should SwiftUI re-enable it
 /// when it resizes the window.
 struct NoZoom: NSViewRepresentable {
+    // periphery:ignore - never read on purpose; see above
     let rowCount: Int
 
     func makeNSView(context: Context) -> NSView { Probe() }

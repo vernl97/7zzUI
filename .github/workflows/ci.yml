@@ -40,3 +40,9 @@ jobs:
             CODE_SIGN_STYLE=Manual \
             PROVISIONING_PROFILE_SPECIFIER="" \
             test
+
+      - name: Unused code (Periphery)
+        run: |
+          # Reads the index the test build just wrote, so nothing is built twice.
+          brew install periphery
+          periphery scan --strict --skip-build --index-store-path "$RUNNER_TEMP/dd/Index.noindex/DataStore"

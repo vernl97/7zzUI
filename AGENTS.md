@@ -42,7 +42,7 @@ Delegate only when the subagent's output will be much larger than the brief: mov
 
 **Signing.** The project is signed with the maintainer's team (`DEVELOPMENT_TEAM` in `project.pbxproj`, `TEAM_ID` in `Scripts/release.sh`; the app group is `$(TeamIdentifierPrefix)com.lahloh.7zzUI`). On a machine without that team's Apple Development identity, the plain `xcodebuild` commands below fail to sign: add `CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual PROVISIONING_PROFILE_SPECIFIER=` (what CI does). `Scripts/check-fast.sh` does this automatically (force it with `SEVENZZUI_ADHOC=1`). Ad-hoc builds are a supported mode: app-group and Keychain tests skip themselves (`hasSignedTeamIdentifier()`). `Scripts/smoke-test.sh` and `Scripts/release.sh` need the real team.
 
-Everyday shortcuts: `make check` (the fast check), `make check-all`, `make test-one TEST=Class[/method]`, `make build`, `make lint`, `make format`, `make check-loc`; `make help` lists them, `ADHOC=1` signs ad hoc. The raw commands they wrap:
+Everyday shortcuts: `make check` (the fast check), `make check-all`, `make test-one TEST=Class[/method]`, `make build`, `make lint`, `make format`, `make check-loc`, `make unused`; `make help` lists them, `ADHOC=1` signs ad hoc. The raw commands they wrap:
 
 ```sh
 # Fast check for agents: lint + architecture rules + build + the tests mirrored to your changed files
@@ -84,7 +84,9 @@ Static checks: Swift 6 language mode; Swift warnings are errors in Debug; `swift
 `Scripts/check-architecture.sh`, which enforces the layering/licensing rules (7-Zip headers only in
 `SevenZipKit/Internal`, no Swift in the framework, no process spawning, no engine import in the Finder/thumbnail
 extensions, no `MyInitGuid.h`, no external codecs, `-force_load`, and the test mirror below). Don't restate those
-rules elsewhere; read the script for the reasons.
+rules elsewhere; read the script for the reasons. Unused code is caught by Periphery (`make unused`, in CI;
+`brew install periphery`): delete what it finds, or mark a real false positive (Services selectors, bindings
+SwiftUI only writes) with `// periphery:ignore - <why>` on the line above.
 
 Search noise is excluded via `.ignore` (read by ripgrep) and `.cursorignore`: string catalogs, `project.pbxproj`, vendored and binary files. They are still tracked; search one explicitly by passing its path, e.g. `rg KEY 7zzUI/Localizable.xcstrings`.
 

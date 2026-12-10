@@ -11,7 +11,7 @@ export SEVENZZUI_ADHOC := 1
 endif
 SWIFT_DIRS := 7zzUI 7zzUIFinder 7zzUIPreview 7zzUIThumbnail 7zzUITests
 
-.PHONY: help check check-all test-one build test lint format check-arch check-loc smoke
+.PHONY: help check check-all test-one build test lint format check-arch check-loc unused smoke
 
 help: ## show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "%-12s %s\n", $$1, $$2}'
@@ -43,6 +43,14 @@ check-arch: ## architecture / layering rules (Scripts/check-architecture.sh)
 
 check-loc: ## localization completeness (Scripts/check-localization.py)
 	python3 Scripts/check-localization.py
+
+unused: ## unused-code scan, Periphery (brew install periphery; config in .periphery.yml)
+ifeq ($(ADHOC),1)
+	xcodebuild $(PROJECT) -configuration Debug build-for-testing $(SIGN) -quiet
+	periphery scan --strict --skip-build --index-store-path build/DerivedData-adhoc/Index.noindex/DataStore
+else
+	periphery scan --strict
+endif
 
 smoke: ## release gate (~6 min, needs the maintainer's team)
 	Scripts/smoke-test.sh Release

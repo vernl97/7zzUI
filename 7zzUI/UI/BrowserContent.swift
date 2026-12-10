@@ -11,7 +11,6 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct BrowserContent: View {
-    @Environment(AppModel.self) private var model
     @Environment(\.undoManager) private var undoManager
     @Bindable var browser: ArchiveBrowser
     @SceneStorage("BrowserColumns.v3") private var columns = TableColumnCustomization<ArchiveNode>()
@@ -496,11 +495,9 @@ struct BrowserContent: View {
             canGoForward: browser.canGoForwardInHistory && browser.activity == nil,
             canGoUp: browser.canGoUp && browser.activity == nil,
             canOpenSelection: singleNode != nil && browser.activity == nil,
-            canQuickLook: browser.previewableSelection != nil && browser.activity == nil,
             canEdit: browser.canEdit,
             hasSelection: !browser.selection.isEmpty,
             hasSingleSelection: singleNode != nil,
-            isBusy: browser.activity != nil,
             isInspectorShown: showInspector,
             isPathBarShown: showPathBar,
             isStatusBarShown: showStatusBar,
@@ -511,10 +508,6 @@ struct BrowserContent: View {
             goForward: { browser.goForwardInHistory() },
             goUp: { browser.goUp() },
             openSelection: { open(browser.selection) },
-            quickLook: {
-                if let node = browser.previewableSelection { Task { await browser.preview(node) } }
-            },
-            extract: { chooseDestinationAndExtract() },
             addFiles: { chooseFilesToAdd() },
             renameSelection: {
                 if let node = singleNode { renaming = node }
@@ -528,8 +521,6 @@ struct BrowserContent: View {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(node.path, forType: .string)
             },
-            test: { Task { await browser.test() } },
-            checksums: { Task { await browser.showChecksums() } },
             toggleInspector: { showInspector.toggle() },
             togglePathBar: { showPathBar.toggle() },
             toggleStatusBar: { showStatusBar.toggle() },

@@ -200,11 +200,6 @@ final class ChecksumModel {
         return lines.joined(separator: "\n") + "\n"
     }
 
-    func copyReport() {
-        guard let report else { return }
-        copy(Self.text(of: report))
-    }
-
     private func copy(_ text: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)

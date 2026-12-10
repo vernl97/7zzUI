@@ -305,6 +305,7 @@ struct TestReportView: View {
     let report: TestReport
     let onClose: () -> Void
     @State private var showsOnlyProblems = false
+    // periphery:ignore - only written through the Table binding; it is what keeps rows selectable
     @State private var selection: Set<TestReport.Row.ID> = []
 
     var body: some View {

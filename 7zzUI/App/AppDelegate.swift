@@ -107,6 +107,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 /// under `NSServices` / `NSMessage`.
 @MainActor
 final class ServicesProvider: NSObject {
+    // periphery:ignore - called by the Services menu, named in Info.plist (NSServices)
     @objc
     func extractArchives(
         _ pasteboard: NSPasteboard,
@@ -121,6 +122,7 @@ final class ServicesProvider: NSObject {
         AppModel.shared.extract(urls, inProgressWindow: true, terminateWhenDone: true, fromFinder: true)
     }
 
+    // periphery:ignore - called by the Services menu, named in Info.plist (NSServices)
     @objc
     func compressItems(
         _ pasteboard: NSPasteboard,

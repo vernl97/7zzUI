@@ -98,13 +98,12 @@ struct SettingsView: View {
 
     private struct Handler {
         let isOurs: Bool
-        let name: String?
     }
 
     private static func currentHandlers() -> [String: Handler] {
         Dictionary(
             uniqueKeysWithValues: DefaultArchiveApp.allFormats.map {
-                ($0.id, Handler(isOurs: DefaultArchiveApp.isDefault($0), name: DefaultArchiveApp.handlerName(for: $0)))
+                ($0.id, Handler(isOurs: DefaultArchiveApp.isDefault($0)))
             })
     }
 

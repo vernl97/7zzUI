@@ -58,7 +58,7 @@ final class StylerView: NSView {
     // nonisolated(unsafe) only so the deinit can remove it: views are torn
     // down on the main thread, and `isolated deinit` needs macOS 15.4.
     nonisolated(unsafe) private var monitor: Any?
-    private var pressedCell: (cell: FinderHeaderCell, frame: NSRect, view: NSView)?
+    private var pressedCell: (cell: FinderHeaderCell, view: NSView)?
 
     private func installMonitor() {
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { [weak self] event in
@@ -88,7 +88,7 @@ final class StylerView: NSView {
                 }
                 lockedFirst = nil
             }
-            if let p = pressedCell { p.cell.setPressed(false, frame: p.frame, in: p.view) }
+            if let p = pressedCell { p.cell.setPressed(false, in: p.view) }
             pressedCell = nil
             return
         }
@@ -106,9 +106,8 @@ final class StylerView: NSView {
         guard index >= 0, index < table.tableColumns.count,
             let cell = table.tableColumns[index].headerCell as? FinderHeaderCell
         else { return }
-        let frame = header.headerRect(ofColumn: index)
-        pressedCell = (cell, frame, header)
-        cell.setPressed(true, frame: frame, in: header)
+        pressedCell = (cell, header)
+        cell.setPressed(true, in: header)
     }
 
     func scheduleRestyle() {
@@ -179,7 +178,7 @@ final class FinderHeaderCell: NSTableHeaderCell {
     // is held, so the click showed no feedback at all.
     private(set) var isPressed = false
 
-    func setPressed(_ flag: Bool, frame: NSRect, in view: NSView) {
+    func setPressed(_ flag: Bool, in view: NSView) {
         guard isPressed != flag else { return }
         isPressed = flag
         view.setNeedsDisplay(view.bounds)  // whole header: the neighbour's divider changes too
@@ -188,14 +187,14 @@ final class FinderHeaderCell: NSTableHeaderCell {
 
     override func highlight(_ flag: Bool, withFrame cellFrame: NSRect, in controlView: NSView) {
         isHighlighted = flag
-        setPressed(flag, frame: cellFrame, in: controlView)
+        setPressed(flag, in: controlView)
     }
 
     override func trackMouse(
         with theEvent: NSEvent, in cellFrame: NSRect, of controlView: NSView, untilMouseUp flag: Bool
     ) -> Bool {
-        setPressed(true, frame: cellFrame, in: controlView)
-        defer { setPressed(false, frame: cellFrame, in: controlView) }
+        setPressed(true, in: controlView)
+        defer { setPressed(false, in: controlView) }
         return super.trackMouse(with: theEvent, in: cellFrame, of: controlView, untilMouseUp: flag)
     }
 

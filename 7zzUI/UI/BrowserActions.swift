@@ -15,11 +15,9 @@ struct BrowserActions {
     let canGoForward: Bool
     let canGoUp: Bool
     let canOpenSelection: Bool
-    let canQuickLook: Bool
     let canEdit: Bool
     let hasSelection: Bool
     let hasSingleSelection: Bool
-    let isBusy: Bool
     let isInspectorShown: Bool
     let isPathBarShown: Bool
     let isStatusBarShown: Bool
@@ -31,14 +29,10 @@ struct BrowserActions {
     let goForward: () -> Void
     let goUp: () -> Void
     let openSelection: () -> Void
-    let quickLook: () -> Void
-    let extract: () -> Void
     let addFiles: () -> Void
     let renameSelection: () -> Void
     let deleteSelection: () -> Void
     let copyPath: () -> Void
-    let test: () -> Void
-    let checksums: () -> Void
     let toggleInspector: () -> Void
     let togglePathBar: () -> Void
     let toggleStatusBar: () -> Void

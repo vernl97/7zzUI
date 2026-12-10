@@ -90,21 +90,8 @@ enum DefaultArchiveApp {
         contentTypes.filter { !opensWithUs($0) }
     }
 
-    /// True only when 7zzUI opens every curated type.
-    static var isDefault: Bool {
-        typesToChange.isEmpty
-    }
-
     static func isDefault(_ format: ArchiveFormatChoice) -> Bool {
         format.contentTypes.allSatisfy(opensWithUs)
-    }
-
-    /// Name of the app that opens this format now, or nil when none does.
-    static func handlerName(for format: ArchiveFormatChoice) -> String? {
-        guard let type = format.contentTypes.first(where: { !opensWithUs($0) }) ?? format.contentTypes.first,
-            let handler = NSWorkspace.shared.urlForApplication(toOpen: type)
-        else { return nil }
-        return FileManager.default.displayName(atPath: handler.path)
     }
 
     /// Hands every curated type to 7zzUI. Returns the types the system

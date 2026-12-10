@@ -26,12 +26,6 @@ nonisolated public struct ArchiveProgress: Sendable {
     public let archiveBytesRead: UInt64
     public let archiveSize: UInt64
     public let currentPath: String
-    public let currentIsDirectory: Bool
-
-    /// 0…1, or `nil` while the engine does not yet know the total.
-    public var fractionCompleted: Double? {
-        totalBytes == 0 ? nil : min(1, Double(completedBytes) / Double(totalBytes))
-    }
 
     init(_ progress: SZKProgress) {
         totalBytes = progress.totalBytes
@@ -39,7 +33,6 @@ nonisolated public struct ArchiveProgress: Sendable {
         archiveBytesRead = progress.archiveBytesRead
         archiveSize = progress.archiveSize
         currentPath = progress.currentPath
-        currentIsDirectory = progress.currentIsDirectory
     }
 }
 
@@ -141,9 +134,7 @@ nonisolated public final class Archive: @unchecked Sendable {
     let queue: DispatchQueue
     let archive: SZKArchive
 
-    public let url: URL
     public let formatName: String
-    public let physicalSize: UInt64?
     public let hasEncryptedHeader: Bool
     public let volumeCount: Int
     public let additionalVolumeURLs: [URL]
@@ -172,9 +163,7 @@ nonisolated public final class Archive: @unchecked Sendable {
             parent == nil
             ? archive.reasonNotModifiable
             : "this archive is inside another one"
-        url = archive.url
         formatName = archive.formatName
-        physicalSize = archive.physicalSize?.uint64Value
         hasEncryptedHeader = archive.hasEncryptedHeader
         volumeCount = Int(archive.volumeCount)
         additionalVolumeURLs = archive.additionalVolumeURLs

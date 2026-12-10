@@ -1,0 +1,9 @@
+# Periphery (unused-code scan): `make unused`; CI runs it with --strict.
+project: 7zzUI.xcodeproj
+schemes:
+  - 7zzUI
+retain_swift_ui_previews: true
+# The Swift façade (7zzUI/SevenZip/) marks its API `public` on purpose, as the
+# boundary over SevenZipKit, even though it lives in the app target.
+disable_redundant_public_analysis: true
+relative_results: true
