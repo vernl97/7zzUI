@@ -41,15 +41,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// `shouldRestoreSecureApplicationState` either, so it is done window by
     /// window, as each one comes on screen -- behind the others, too, where
     /// it never becomes key.
+    /// Selector-based rather than a block on `.main`: Swift 6 rejects sending
+    /// the non-Sendable notification into `MainActor.assumeIsolated`, and
+    /// AppKit posts this one on the main thread anyway.
     private func makeWindowsUnrestorable() {
         NotificationCenter.default.addObserver(
-            forName: NSWindow.didChangeOcclusionStateNotification,
-            object: nil, queue: .main
-        ) { note in
-            MainActor.assumeIsolated {
-                (note.object as? NSWindow)?.isRestorable = false
-            }
-        }
+            self, selector: #selector(windowOcclusionDidChange(_:)),
+            name: NSWindow.didChangeOcclusionStateNotification, object: nil)
+    }
+
+    @objc private func windowOcclusionDidChange(_ note: Notification) {
+        (note.object as? NSWindow)?.isRestorable = false
     }
 
     /// The Dock icon with no window open: the main window, as ever — unless

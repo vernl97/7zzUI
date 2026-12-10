@@ -32,8 +32,10 @@ final class Updater {
             startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
         self.controller = controller
         observation = controller.updater.observe(\.canCheckForUpdates, options: [.initial, .new]) {
-            [weak self] updater, _ in
-            let value = updater.canCheckForUpdates
+            [weak self] _, change in
+            // The change's value, not the updater's main-actor property: this
+            // closure is @Sendable.
+            let value = change.newValue ?? false
             MainActor.assumeIsolated { self?.canCheckForUpdates = value }
         }
     }

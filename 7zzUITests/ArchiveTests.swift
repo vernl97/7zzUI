@@ -59,7 +59,9 @@ final class ArchiveTests: XCTestCase {
         XCTAssertGreaterThan(created.archiveSize, 0, "nothing was written", file: file, line: line)
         XCTAssertTrue(created.entryErrors.isEmpty, "\(created.entryErrors)", file: file, line: line)
 
-        let provider: PasswordProvider? = password.map { supplied in { supplied } }
+        // Spelled out: Swift 6's checker crashes on `password.map { p in { p } }`.
+        var provider: PasswordProvider?
+        if let password { provider = { password } }
         let archive = try await Archive.open(archiveURL, password: provider)
 
         let destination = fixtures.path("out-\(name)")
@@ -355,9 +357,11 @@ final class ArchiveTests: XCTestCase {
         let paused = expectation(description: "extraction hit first progress and paused")
         paused.assertForOverFulfill = false
 
+        // Resolved here so the task does not capture the non-Sendable test case.
+        let destination = fixtures.path("out-pause-cancel")
         let task = Task {
             try await archive.extract(
-                to: self.fixtures.path("out-pause-cancel"),
+                to: destination,
                 pauseGate: gate,
                 onProgress: { _ in
                     gate.pause()
@@ -388,9 +392,11 @@ final class ArchiveTests: XCTestCase {
         // Progress fires once per chunk, so the first one is the signal and
         // the rest are noise.
         started.assertForOverFulfill = false
+        // Resolved here so the task does not capture the non-Sendable test case.
+        let destination = fixtures.path("out-cancel")
         let task = Task {
             try await archive.extract(
-                to: self.fixtures.path("out-cancel"),
+                to: destination,
                 onProgress: { _ in
                     started.fulfill()
                 })

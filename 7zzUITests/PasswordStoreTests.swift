@@ -68,7 +68,7 @@ final class PasswordStoreTests: XCTestCase {
     /// Keyed by path: two archives never share a password by accident.
     func testTwoArchivesKeepSeparatePasswords() async throws {
         let other = URL(filePath: "/tmp/7zzUITests-\(UUID().uuidString)/other.7z")
-        addTeardownBlock { await self.forget(other) }
+        addTeardownBlock { await Task.detached { PasswordStore.forget(other) }.value }
 
         await save("one", for: archive)
         let stored = await password(for: archive)

@@ -25,17 +25,18 @@ final class FinderMenu: FIFinderSync {
         // The whole file system, so the menu is there wherever the Finder is.
         // "/" alone stops at the boot volume; other disks are added as they
         // come and go.
-        updateDirectories()
+        Self.updateDirectories()
         FinderMenuHeartbeat.beat(always: true)
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification] {
-            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                self?.updateDirectories()
+            center.addObserver(forName: name, object: nil, queue: .main) { _ in
+                Self.updateDirectories()
             }
         }
     }
 
-    private func updateDirectories() {
+    // Static so the @Sendable observer above needs no non-Sendable `self`.
+    private static func updateDirectories() {
         let volumes =
             FileManager.default.mountedVolumeURLs(
                 includingResourceValuesForKeys: nil,

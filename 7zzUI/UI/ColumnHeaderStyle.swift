@@ -55,7 +55,9 @@ final class StylerView: NSView {
 
     // SwiftUI's header view doesn't reliably report the press through the
     // header cell, so the pressed column is derived from the mouse events.
-    private var monitor: Any?
+    // nonisolated(unsafe) only so the deinit can remove it: views are torn
+    // down on the main thread, and `isolated deinit` needs macOS 15.4.
+    nonisolated(unsafe) private var monitor: Any?
     private var pressedCell: (cell: FinderHeaderCell, frame: NSRect, view: NSView)?
 
     private func installMonitor() {
