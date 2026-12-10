@@ -12,7 +12,7 @@ LOG=$(mktemp)
 trap 'rm -f "$LOG"' EXIT
 
 if [ -f .swift-format ]; then
-    if ! LINT_OUTPUT=$(xcrun swift-format lint --strict --recursive --configuration .swift-format 7zzUI 7zzUIFinder 7zzUIPreview 7zzUIThumbnail 7zzUITests 2>&1); then
+    if ! LINT_OUTPUT=$(xcrun swift-format lint --strict --recursive --parallel --configuration .swift-format 7zzUI 7zzUIFinder 7zzUIPreview 7zzUIThumbnail 7zzUITests 2>&1); then
         if [ -n "$LINT_OUTPUT" ]; then
             printf '%s\n' "$LINT_OUTPUT"
         fi

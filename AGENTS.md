@@ -38,9 +38,14 @@ Code scouting/grepping, implementation, test writing, project scaffolding, doc u
 Xcode 26+ (CI release uses Xcode 27 because the Icon Composer app icon crashes Xcode 26's actool). Swift packages: Sparkle only.
 
 ```sh
-# Fast check for agents: build + tests, terse output (pass a test class or Class/method to narrow it)
+# Fast check for agents: lint + architecture rules + build + tests, terse output.
+# Pass test classes or Class/method to narrow it. Run it before every commit.
 Scripts/check-fast.sh
 Scripts/check-fast.sh ArchiveTreeTests
+Scripts/check-fast.sh ChecksumsTests/testTheExportReadsBackWithShasum
+
+# Format (deterministic; the fast check lints with --strict)
+xcrun swift-format format -i --recursive --configuration .swift-format 7zzUI 7zzUIFinder 7zzUIPreview 7zzUIThumbnail 7zzUITests
 
 # Build (Debug, native arch)
 xcodebuild -project 7zzUI.xcodeproj -scheme 7zzUI -configuration Debug build
@@ -50,14 +55,14 @@ xcodebuild -project 7zzUI.xcodeproj -scheme 7zzUI test
 
 # A single test class or method
 xcodebuild -project 7zzUI.xcodeproj -scheme 7zzUI test -only-testing:7zzUITests/JobQueueTests
-xcodebuild -project 7zzUI.xcodeproj -scheme 7zzUI test -only-testing:7zzUITests/JobQueueTests/testSomething
+xcodebuild -project 7zzUI.xcodeproj -scheme 7zzUI test -only-testing:7zzUITests/ChecksumsTests/testTheExportReadsBackWithShasum
 
 # Smoke test: builds the app, then checks bundle layout, universal slices,
 # @rpath install_name, signing, licence files, entitlements and engine format count
 Scripts/smoke-test.sh Release   # or Debug
 
 # Check ip7z/7zip for a newer upstream engine and update tarball, SHA-256 pin and version refs
-Scripts/bump-7zip-engine.sh [--dry-run]   # also run weekly by .github/workflows/update-7zip-engine.yml
+Scripts/bump-7zip-engine.sh [--dry-run]   # also run weekly by .github/workflows/update-7zip-engine.yml (needs network)
 
 # Local release (archive, Developer ID sign, notarize, appcast); --publish creates the GitHub release
 Scripts/release.sh 1.1 [--publish]
@@ -65,7 +70,11 @@ Scripts/release.sh 1.1 [--publish]
 
 A Release build for shipping needs `-destination 'generic/platform=macOS'`; without it xcodebuild narrows ARCHS to the host and the framework comes out single-arch. Releases are normally cut by pushing a `v*` tag (`.github/workflows/release.yml` just calls `Scripts/release.sh`). Build number = commit count on HEAD.
 
-There is no linter configured.
+Static checks: Swift 6 language mode; Swift warnings are errors in Debug; `swift-format` (`.swift-format`); and
+`Scripts/check-architecture.sh`, which enforces the layering/licensing rules (7-Zip headers only in
+`SevenZipKit/Internal`, no Swift in the framework, no process spawning, no engine import in the Finder/thumbnail
+extensions, no `MyInitGuid.h`, no external codecs, `-force_load`, and the test mirror below). Don't restate those
+rules elsewhere; read the script for the reasons.
 
 Search noise is excluded via `.ignore` (read by ripgrep) and `.cursorignore`: string catalogs, `project.pbxproj`, vendored and binary files. They are still tracked; search one explicitly by passing its path, e.g. `rg KEY 7zzUI/Localizable.xcstrings`.
 
@@ -80,17 +89,13 @@ Search noise is excluded via `.ignore` (read by ripgrep) and `.cursorignore`: st
 | Obj-C façade (`SZKEngine`, `SZKArchive`, `SZKFormat`, `SZKHash`, …) | `SevenZipKit/*.{h,mm}` | LGPL |
 | Swift façade (`SevenZip`, `Archive`) | `7zzUI/SevenZip/` in the **app** target | MIT |
 
-- 7-Zip's `typedef int BOOL` clashes with Objective-C's `BOOL`, so 7-Zip headers and ObjC headers can never share a translation unit — keep them behind `SZKEngineCore.cpp`.
 - Swift cannot implement 7-Zip's COM vtables (`IArchiveExtractCallback`, `ICryptoGetTextPassword2`, `IProgress`); the ObjC++ shim does, and surfaces them as closures / `AsyncStream`. Passwords flow through the callback, never argv or disk.
-- `SevenZipKit.framework` must stay a **dynamic** framework (LGPL relinking). Don't move Swift wrapper code into the framework (it would become LGPL) and don't link engine code statically into the app.
+- `SevenZipKit.framework` must stay a **dynamic** framework (LGPL relinking). Don't link engine code statically into the app.
 - Never hardcode writable formats — use `SevenZip.writableFormats` (zstd, rar are read-only; no SFX on macOS).
 
 ### Engine build gotchas (see `SevenZipKit/README.md`, `Scripts/engine/README.md`)
 
 - The `SevenZipEngine` aggregate target runs `build-7zip-engine.sh`; it verifies the tarball SHA-256 from `Scripts/upstream-pin.sh` (mismatch = hard failure) and skips rebuilding via a stamp of hash + archs + deployment target. Upstream is never patched; a custom bundle in `Scripts/engine/` is copied into the extracted tree.
-- `lib7zip.a` must be linked with `-force_load`, otherwise format registrars are dead-stripped and the engine reports zero formats at runtime.
-- Don't include `MyInitGuid.h` (duplicate GUID symbols); `SevenZipKitInit.cpp` is the one TU that defines them.
-- Don't add `-DZ7_EXTERNAL_CODECS` — it changes class layouts and looks for external codec dylibs.
 - `SevenZipEngine` is the only target with user-script sandboxing off; other script phases must declare inputs/outputs.
 
 ### App structure
@@ -99,7 +104,7 @@ Search noise is excluded via `.ignore` (read by ripgrep) and `.cursorignore`: st
 - `Model/AppModel.swift`: `AppModel.shared` singleton (needed by the delegate before any window exists); owns `Preferences` and `JobQueue`, and implements `JobInteraction` (password prompts, folder-grant panels).
 - `Model/JobQueue.swift` + `Job.swift`: jobs run strictly one at a time by design.
 - `UI/`: SwiftUI views in a Finder-style single-list main window (`ContentView`, `BrowserView` + `BrowserInspectorView`, `ColumnHeaderStyle`). Extraction runs in its own small progress window (`ExtractionProgressView`) styled after the Finder's copy window; Finder-initiated extractions quit the app when done. `CompressPanel.swift` compresses through the real system save panel (shown as a sheet by `CompressPanelPresenter`) with format/profile/password in its accessory view and the advanced options sliding out — don't rebuild it as a hand-made sheet (it can't open the panel's folder browser).
-- `Model/ArchiveBrowser.swift`, `ArchiveTree.swift`, `ArchiveEditor.swift`: browsing (incl. nested archives like `.tar.gz` as one tree) and in-place edits with undo/redo.
+- `Model/ArchiveBrowser*.swift`, `ArchiveTree.swift`, `ArchiveEditor.swift`: browsing (incl. nested archives like `.tar.gz` as one tree) and in-place edits with undo/redo.
 - `Model/FolderAccess.swift`: sandbox write access via app-scoped security-scoped bookmarks, one panel per folder; `~/Downloads` has its own entitlement. Entitlements are deliberately minimal and checked by the smoke test — don't add new ones casually.
 - `Model/PasswordStore.swift`: optional Keychain storage, keyed by archive path (intentional). The password prompt (`UI/PasswordSheet.swift`) offers "remember" only when the `Preferences` toggle allows it.
 - `App/Updater.swift`: Sparkle; source builds have no Sparkle public key and never offer updates.
@@ -113,6 +118,9 @@ Search noise is excluded via `.ignore` (read by ripgrep) and `.cursorignore`: st
 
 - Project-wide `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` with approachable concurrency: engine-facing / background types must be marked `nonisolated` explicitly.
 - Localization uses String Catalogs (`*.xcstrings`, with generated symbols) for 8 languages: en, it, de, fr, es, nl, pl, pt. New user-facing strings need entries in the relevant catalog.
-- Test fixtures are generated at runtime (`7zzUITests/Fixtures.swift`), not committed archives, so both reader and writer are exercised.
+- Tests mirror sources (enforced): `7zzUI/<Dir>/<Name>.swift` → `7zzUITests/<Dir>/<Name>Tests.swift`, or `<Name>+<Aspect>Tests.swift` for a second file; the class is named after the file without `+`. Other targets keep their folder: `7zzUIFinder/X.swift` → `7zzUITests/7zzUIFinder/XTests.swift`.
+- Tests are hermetic: each class gets its own `UserDefaults` suite and runtime-generated fixtures (`7zzUITests/Fixtures.swift`), never committed archives or the network. `PasswordStoreTests` uses the real login keychain on purpose, under a unique per-test key.
+- Prefer integration tests through the real engine and golden tests for exported formats over mocks. State-machine invariants are `assert`s with a message naming the transition (see `Job.swift`); they stop tests and Debug builds, not users.
+- Large types are split into `Type+Topic.swift` extension files along their `// MARK:` sections. Exception: a SwiftUI `View` stays one declaration so its `@State`/`@Environment`/`@AppStorage` stay `private`; shrink a big view by extracting a subview with explicit inputs instead.
 - Every UI element should fit into macOS as closely as possible and resemble stock Apple apps (Finder, System Settings, Mail): prefer native controls, system panels and standard layouts over custom chrome, and match current macOS conventions (the `macos-golden-gate-design` skill in `.claude/skills/` covers them).
 - Comments explain *why* (often a past failure); preserve that style.
