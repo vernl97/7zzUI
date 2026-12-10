@@ -64,4 +64,29 @@ final class ChecksumsTests: XCTestCase {
             dataSums: ["ab"], files: 1, bytes: 1, failures: [])
         XCTAssertEqual(ChecksumModel.text(of: report), "ab  a.txt\n")
     }
+
+    /// Golden: several methods export as one `# METHOD` block each, folders
+    /// left out, a blank line between blocks. Change it only on purpose.
+    func testTheMultiMethodExportKeepsItsLayout() {
+        let report = HashReport(
+            methods: ["CRC32", "SHA256"],
+            items: [
+                .init(id: 0, path: "a.txt", isDirectory: false, size: 1, digests: ["c1", "s1"]),
+                .init(id: 1, path: "dir", isDirectory: true, size: 0, digests: []),
+                .init(id: 2, path: "dir/b.txt", isDirectory: false, size: 2, digests: ["c2", "s2"]),
+            ],
+            dataSums: ["c", "s"], files: 2, bytes: 3, failures: [])
+        let golden = """
+            # CRC32
+            c1  a.txt
+            c2  dir/b.txt
+
+            # SHA256
+            s1  a.txt
+            s2  dir/b.txt
+
+
+            """
+        XCTAssertEqual(ChecksumModel.text(of: report), golden)
+    }
 }
