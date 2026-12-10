@@ -1,0 +1,27 @@
+# Search-only ignores, read by ripgrep (and so by Claude Code, OpenCode and
+# Cursor's search) and fd. Git still tracks all of this; pass a path
+# explicitly to search it anyway, e.g. `rg KEY 7zzUI/Localizable.xcstrings`.
+
+# Generated or tool-owned, and huge per line
+*.xcstrings
+*.pbxproj
+Package.resolved
+skills-lock.json
+
+# Agent skill copies (duplicated across tools)
+.agents/
+.opencode/
+.gemini/
+.claude/skills/
+
+# Binaries and design assets
+Vendor/
+Assets/
+docs/images/
+*.icon/
+*.png
+
+# Build output (already in .gitignore; kept here for --no-ignore-vcs searches)
+build/
+DerivedData/
+*.xcresult

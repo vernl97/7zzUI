@@ -13,3 +13,10 @@ Vendor/7zip/src/
 # Claude Code
 .claude/
 CLAUDE.md
+
+# Test and profiling output
+*.xcresult
+*.profraw
+*.profdata
+*.gcov
+coverage/
