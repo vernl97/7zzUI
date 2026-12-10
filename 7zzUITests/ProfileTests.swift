@@ -158,11 +158,6 @@ final class ProfileTests: XCTestCase {
         XCTAssertEqual(preferences.profile(withID: first.id).level, 9)
     }
 
-    func testTheOldPresetCarriesOver() {
-        suite.set("maximum", forKey: "CompressionPreset")
-        XCTAssertEqual(Preferences(defaults: suite).profileID, CompressionProfile.maximum.id)
-    }
-
     // MARK: - The sheet's model
 
     func testChoosingASavedProfileBringsItsFormat() {

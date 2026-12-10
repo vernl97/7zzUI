@@ -207,17 +207,6 @@ final class ChecksumModel {
         NSPasteboard.general.setString(text, forType: .string)
     }
 
-    /// The selected rows as `copyReport` writes them, so ⌘C pastes into
-    /// `shasum -c` just as well as the whole report does.
-    func copyRows(_ ids: Set<HashReport.Item.ID>) {
-        guard let report else { return }
-        let rows = report.items.filter { ids.contains($0.id) && !$0.isDirectory }
-        guard !rows.isEmpty else { return }
-        copy(Self.text(of: HashReport(methods: report.methods, items: rows, dataSums: [],
-                                      files: UInt64(rows.count), bytes: rows.reduce(0) { $0 + $1.size },
-                                      failures: [])))
-    }
-
     func copyDigest(of ids: Set<HashReport.Item.ID>, method: String) {
         guard let report, let position = report.methods.firstIndex(of: method) else { return }
         let digests = report.items.filter { ids.contains($0.id) && position < $0.digests.count }

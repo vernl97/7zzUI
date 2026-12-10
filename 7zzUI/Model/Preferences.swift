@@ -200,12 +200,7 @@ final class Preferences {
             rawValue: defaults.integer(forKey: "OverwritePolicy")) ?? .autoRename
         savedProfiles = defaults.data(forKey: "SavedProfiles")
             .flatMap { try? JSONDecoder().decode([CompressionProfile].self, from: $0) } ?? []
-        // M2 stored a preset name; carry it over to the matching profile.
-        let legacy: [String: UUID] = ["fast": CompressionProfile.fast.id,
-                                      "normal": CompressionProfile.normal.id,
-                                      "maximum": CompressionProfile.maximum.id]
         profileID = defaults.string(forKey: "CompressionProfile").flatMap(UUID.init(uuidString:))
-            ?? defaults.string(forKey: "CompressionPreset").flatMap { legacy[$0] }
             ?? CompressionProfile.normal.id
         excludesSystemFiles = defaults.bool(forKey: "ExcludesSystemFiles")
         excludedNames = defaults.stringArray(forKey: "ExcludedNames") ?? Self.defaultExcludedNames
