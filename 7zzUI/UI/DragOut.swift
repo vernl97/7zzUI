@@ -104,15 +104,15 @@ final class DragOutController: NSObject, NSDraggingSource, NSFilePromiseProvider
     /// usual — or a drag of one or more rows, which this starts: `true`.
     func dragIfNeeded(_ event: NSEvent, in window: NSWindow?) -> Bool {
         guard let window, event.window === window, event.clickCount == 1,
-              event.modifierFlags.intersection([.command, .shift, .option, .control]).isEmpty,
-              let browser, let level = browser.current,
-              let table = tableView(under: event, in: window)
+            event.modifierFlags.intersection([.command, .shift, .option, .control]).isEmpty,
+            let browser, let level = browser.current,
+            let table = tableView(under: event, in: window)
         else { return false }
         let point = table.convert(event.locationInWindow, from: nil)
         let row = table.row(at: point)
         guard row >= 0, let rowView = table.rowView(atRow: row, makeIfNecessary: false),
-              let clickedID = Self.tag(in: rowView),
-              let clicked = level.tree.node(clickedID)
+            let clickedID = Self.tag(in: rowView),
+            let clicked = level.tree.node(clickedID)
         else { return false }
 
         guard Self.becomesDrag(from: event) else { return false }
@@ -152,8 +152,10 @@ final class DragOutController: NSObject, NSDraggingSource, NSFilePromiseProvider
 
     // MARK: NSDraggingSource
 
-    func draggingSession(_ session: NSDraggingSession,
-                         sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
+    func draggingSession(
+        _ session: NSDraggingSession,
+        sourceOperationMaskFor context: NSDraggingContext
+    ) -> NSDragOperation {
         // A copy, and only out of the app: nothing in 7zzUI takes promises,
         // and the entries stay in the archive whatever the drop.
         context == .outsideApplication ? .copy : []
@@ -161,14 +163,18 @@ final class DragOutController: NSObject, NSDraggingSource, NSFilePromiseProvider
 
     // MARK: NSFilePromiseProviderDelegate
 
-    nonisolated func filePromiseProvider(_ filePromiseProvider: NSFilePromiseProvider,
-                                         fileNameForType fileType: String) -> String {
+    nonisolated func filePromiseProvider(
+        _ filePromiseProvider: NSFilePromiseProvider,
+        fileNameForType fileType: String
+    ) -> String {
         (filePromiseProvider.userInfo as? DragPayload)?.node.name ?? "Untitled"
     }
 
-    nonisolated func filePromiseProvider(_ filePromiseProvider: NSFilePromiseProvider,
-                                         writePromiseTo url: URL,
-                                         completionHandler: @escaping @Sendable ((any Error)?) -> Void) {
+    nonisolated func filePromiseProvider(
+        _ filePromiseProvider: NSFilePromiseProvider,
+        writePromiseTo url: URL,
+        completionHandler: @escaping @Sendable ((any Error)?) -> Void
+    ) {
         guard let payload = filePromiseProvider.userInfo as? DragPayload else {
             completionHandler(CocoaError(.fileWriteUnknown))
             return
@@ -244,13 +250,16 @@ final class DragOutController: NSObject, NSDraggingSource, NSFilePromiseProvider
     private static func becomesDrag(from event: NSEvent) -> Bool {
         let start = event.locationInWindow
         while true {
-            guard let next = NSApp.nextEvent(matching: [.leftMouseUp, .leftMouseDragged],
-                                             until: .distantFuture, inMode: .eventTracking,
-                                             dequeue: false)
+            guard
+                let next = NSApp.nextEvent(
+                    matching: [.leftMouseUp, .leftMouseDragged],
+                    until: .distantFuture, inMode: .eventTracking,
+                    dequeue: false)
             else { return false }
             if next.type == .leftMouseUp { return false }
-            _ = NSApp.nextEvent(matching: .leftMouseDragged, until: .distantFuture,
-                                inMode: .eventTracking, dequeue: true)
+            _ = NSApp.nextEvent(
+                matching: .leftMouseDragged, until: .distantFuture,
+                inMode: .eventTracking, dequeue: true)
             let moved = hypot(next.locationInWindow.x - start.x, next.locationInWindow.y - start.y)
             if moved >= 4 { return true }
         }
@@ -265,17 +274,21 @@ final class DragOutController: NSObject, NSDraggingSource, NSFilePromiseProvider
     /// Icon and name, as the Finder draws a dragged file.
     private static func dragImage(for node: ArchiveNode) -> NSImage {
         let icon = FileIcons.icon(for: node)
-        let name = NSAttributedString(string: node.name, attributes: [
-            .font: NSFont.systemFont(ofSize: NSFont.systemFontSize),
-            .foregroundColor: NSColor.labelColor,
-        ])
+        let name = NSAttributedString(
+            string: node.name,
+            attributes: [
+                .font: NSFont.systemFont(ofSize: NSFont.systemFontSize),
+                .foregroundColor: NSColor.labelColor,
+            ])
         let textSize = name.size()
         let size = NSSize(width: min(20 + ceil(textSize.width), 320), height: max(18, ceil(textSize.height)))
         return NSImage(size: size, flipped: false) { rect in
             icon.draw(in: NSRect(x: 0, y: (rect.height - 16) / 2, width: 16, height: 16))
-            name.draw(with: NSRect(x: 20, y: (rect.height - textSize.height) / 2,
-                                   width: rect.width - 20, height: textSize.height),
-                      options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            name.draw(
+                with: NSRect(
+                    x: 20, y: (rect.height - textSize.height) / 2,
+                    width: rect.width - 20, height: textSize.height),
+                options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
             return true
         }
     }

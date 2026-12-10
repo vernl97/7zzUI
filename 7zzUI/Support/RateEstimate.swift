@@ -36,9 +36,10 @@ nonisolated struct RateEstimate {
             bytesPerSecond = nil
         } else {
             let sample = Double(completed - lastBytes) / elapsed
-            bytesPerSecond = bytesPerSecond.map {
-                $0 * (1 - Self.newSampleWeight) + sample * Self.newSampleWeight
-            } ?? sample
+            bytesPerSecond =
+                bytesPerSecond.map {
+                    $0 * (1 - Self.newSampleWeight) + sample * Self.newSampleWeight
+                } ?? sample
         }
         lastBytes = completed
         lastTime = now

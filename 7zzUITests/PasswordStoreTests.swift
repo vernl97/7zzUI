@@ -8,6 +8,7 @@
 //
 
 import XCTest
+
 @testable import _7zzUI
 
 final class PasswordStoreTests: XCTestCase {
@@ -37,8 +38,8 @@ final class PasswordStoreTests: XCTestCase {
     }
 
     func testSaveAndReadBack() async throws {
-        let password_for_archive = await password(for: archive)
-        XCTAssertNil(password_for_archive)
+        let passwordForArchive = await password(for: archive)
+        XCTAssertNil(passwordForArchive)
         await save("hunter2", for: archive)
         guard let stored = await password(for: archive) else {
             throw XCTSkip("no keychain access in this environment")
@@ -51,8 +52,8 @@ final class PasswordStoreTests: XCTestCase {
         let stored = await password(for: archive)
         try XCTSkipIf(stored == nil, "no keychain access in this environment")
         await save("second", for: archive)
-        let password_for_archive = await password(for: archive)
-        XCTAssertEqual(password_for_archive, "second")
+        let passwordForArchive = await password(for: archive)
+        XCTAssertEqual(passwordForArchive, "second")
     }
 
     func testForgetting() async throws {
@@ -60,31 +61,30 @@ final class PasswordStoreTests: XCTestCase {
         let stored = await password(for: archive)
         try XCTSkipIf(stored == nil, "no keychain access in this environment")
         await forget(archive)
-        let password_for_archive = await password(for: archive)
-        XCTAssertNil(password_for_archive)
+        let passwordForArchive = await password(for: archive)
+        XCTAssertNil(passwordForArchive)
     }
 
     /// Keyed by path: two archives never share a password by accident.
     func testTwoArchivesKeepSeparatePasswords() async throws {
         let other = URL(filePath: "/tmp/7zzUITests-\(UUID().uuidString)/other.7z")
         addTeardownBlock { await self.forget(other) }
-        
 
         await save("one", for: archive)
         let stored = await password(for: archive)
         try XCTSkipIf(stored == nil, "no keychain access in this environment")
         await save("two", for: other)
-        let password_for_archive = await password(for: archive)
-        XCTAssertEqual(password_for_archive, "one")
-        let password_for_other = await password(for: other)
-        XCTAssertEqual(password_for_other, "two")
+        let passwordForArchive = await password(for: archive)
+        XCTAssertEqual(passwordForArchive, "one")
+        let passwordForOther = await password(for: other)
+        XCTAssertEqual(passwordForOther, "two")
     }
 
     func testUnicodePasswordsSurvive() async throws {
         await save("pässwörd-☃-🔐", for: archive)
         let stored = await password(for: archive)
         try XCTSkipIf(stored == nil, "no keychain access in this environment")
-        let password_for_archive = await password(for: archive)
-        XCTAssertEqual(password_for_archive, "pässwörd-☃-🔐")
+        let passwordForArchive = await password(for: archive)
+        XCTAssertEqual(passwordForArchive, "pässwörd-☃-🔐")
     }
 }

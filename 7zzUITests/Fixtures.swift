@@ -31,11 +31,13 @@ struct Fixtures {
         root = URL(fileURLWithPath: NSTemporaryDirectory())
             .appendingPathComponent("7zzUITests-\(UUID().uuidString)")
         tree = root.appendingPathComponent("tree")
-        try FileManager.default.createDirectory(at: tree.appendingPathComponent("sub"),
-                                                withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: tree.appendingPathComponent("sub"),
+            withIntermediateDirectories: true)
         for (path, contents) in Self.files {
-            try contents.write(to: tree.appendingPathComponent(path),
-                               atomically: true, encoding: .utf8)
+            try contents.write(
+                to: tree.appendingPathComponent(path),
+                atomically: true, encoding: .utf8)
         }
 
         var blob = Data(count: Self.blobSize)
@@ -78,7 +80,8 @@ struct Fixtures {
 
         let link = extracted.appendingPathComponent("link.txt").path
         if let attributes = try? manager.attributesOfItem(atPath: link),
-           attributes[.type] as? FileAttributeType != .typeSymbolicLink {
+            attributes[.type] as? FileAttributeType != .typeSymbolicLink
+        {
             problems.append("link.txt came back as a regular file, not a symlink")
         }
 

@@ -70,7 +70,9 @@ struct WelcomeView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Open archives with 7zzUI?")
                     .font(.title2.bold())
-                Text("Double-clicking a .zip, .7z, .rar or other common archive will open it here. Disc images keep opening as they do now.")
+                Text(
+                    "Double-clicking a .zip, .7z, .rar or other common archive will open it here. Disc images keep opening as they do now."
+                )
                 // macOS asks once per type, with no way to answer for all.
                 if typesToChange > 1 {
                     Text("macOS asks you to confirm each archive type separately: \(typesToChange) in all.")
@@ -109,13 +111,17 @@ struct WelcomeView: View {
                 Text("Add 7zzUI to the Finder’s menu?")
                     .font(.title2.bold())
                 Text("Right-click files in the Finder to extract, open, test or compress them with 7zzUI.")
-                Text("macOS asks you to allow this yourself: in System Settings, under Login Items & Extensions, turn on 7zzUI’s Finder extension, then come back here.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Label(finderMenuEnabled ? "Turned on" : "Not turned on yet",
-                      systemImage: finderMenuEnabled ? "checkmark.circle.fill" : "circle.dashed")
-                    .font(.caption)
-                    .foregroundStyle(finderMenuEnabled ? .green : .secondary)
+                Text(
+                    "macOS asks you to allow this yourself: in System Settings, under Login Items & Extensions, turn on 7zzUI’s Finder extension, then come back here."
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                Label(
+                    finderMenuEnabled ? "Turned on" : "Not turned on yet",
+                    systemImage: finderMenuEnabled ? "checkmark.circle.fill" : "circle.dashed"
+                )
+                .font(.caption)
+                .foregroundStyle(finderMenuEnabled ? .green : .secondary)
             }
             .fixedSize(horizontal: false, vertical: true)
         }
@@ -162,7 +168,10 @@ struct WelcomeView: View {
                 step = .finderMenu
             } else {
                 let names = refused.map { $0.preferredFilenameExtension.map { ".\($0)" } ?? $0.identifier }
-                refusal = String(localized: "macOS did not let 7zzUI open these: \(names.formatted(.list(type: .and))). Try again from Settings.")
+                refusal = String(
+                    localized:
+                        "macOS did not let 7zzUI open these: \(names.formatted(.list(type: .and))). Try again from Settings."
+                )
             }
         }
     }
@@ -174,9 +183,9 @@ struct WelcomeView: View {
 }
 
 #if DEBUG
-#Preview {
-    let prefs = Preferences(defaults: UserDefaults(suiteName: "Preview-\(UUID().uuidString)")!)
-    return WelcomeView()
-        .environment(AppModel(preferences: prefs))
-}
+    #Preview {
+        let prefs = Preferences(defaults: UserDefaults(suiteName: "Preview-\(UUID().uuidString)")!)
+        return WelcomeView()
+            .environment(AppModel(preferences: prefs))
+    }
 #endif

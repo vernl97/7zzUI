@@ -55,8 +55,10 @@ nonisolated public struct ArchiveOutcome: Sendable {
     /// Entries that failed while the run carried on.
     public let entryErrors: [NSError]
 
-    init(files: UInt64 = 0, folders: UInt64 = 0, bytes: UInt64 = 0, processedBytes: UInt64 = 0,
-         archiveSize: UInt64 = 0, entryErrors: [NSError] = []) {
+    init(
+        files: UInt64 = 0, folders: UInt64 = 0, bytes: UInt64 = 0, processedBytes: UInt64 = 0,
+        archiveSize: UInt64 = 0, entryErrors: [NSError] = []
+    ) {
         self.files = files
         self.folders = folders
         self.bytes = bytes
@@ -68,8 +70,9 @@ nonisolated public struct ArchiveOutcome: Sendable {
     /// The same outcome with more failures: sources set aside before the
     /// engine ever saw them.
     func adding(entryErrors more: [NSError]) -> ArchiveOutcome {
-        ArchiveOutcome(files: files, folders: folders, bytes: bytes, processedBytes: processedBytes,
-                       archiveSize: archiveSize, entryErrors: more + entryErrors)
+        ArchiveOutcome(
+            files: files, folders: folders, bytes: bytes, processedBytes: processedBytes,
+            archiveSize: archiveSize, entryErrors: more + entryErrors)
     }
 
     init(_ outcome: SZKOutcome) {
@@ -102,8 +105,10 @@ nonisolated public struct HashReport: Sendable {
     public let bytes: UInt64
     public let failures: [NSError]
 
-    init(methods: [String], items: [Item], dataSums: [String], files: UInt64, bytes: UInt64,
-         failures: [NSError]) {
+    init(
+        methods: [String], items: [Item], dataSums: [String], files: UInt64, bytes: UInt64,
+        failures: [NSError]
+    ) {
         self.methods = methods
         self.items = items
         self.dataSums = dataSums
@@ -115,8 +120,9 @@ nonisolated public struct HashReport: Sendable {
     init(_ report: SZKHashReport) {
         methods = report.methods
         items = report.items.enumerated().map { position, item in
-            Item(id: position, path: item.path, isDirectory: item.isDirectory,
-                 size: item.size, digests: item.digests)
+            Item(
+                id: position, path: item.path, isDirectory: item.isDirectory,
+                size: item.size, digests: item.digests)
         }
         dataSums = report.dataSums
         files = report.fileCount
@@ -155,14 +161,17 @@ nonisolated public final class Archive: @unchecked Sendable {
         self.archive = archive
         // A nested archive reads through its parent's stream, so the two
         // must never run at once: they share the parent's queue.
-        self.queue = parent?.queue
+        self.queue =
+            parent?.queue
             ?? DispatchQueue(label: "com.lahloh.7zzUI.archive.\(ObjectIdentifier(archive).hashValue)")
         self.parent = parent
         pathInParent = archive.pathInParent
         // Writing a nested archive would produce a new copy of it, not a new
         // copy of the file that holds it.
-        reasonNotModifiable = parent == nil ? archive.reasonNotModifiable
-                                            : "this archive is inside another one"
+        reasonNotModifiable =
+            parent == nil
+            ? archive.reasonNotModifiable
+            : "this archive is inside another one"
         url = archive.url
         formatName = archive.formatName
         physicalSize = archive.physicalSize?.uint64Value
@@ -184,8 +193,9 @@ nonisolated public final class Archive: @unchecked Sendable {
             try await withCheckedThrowingContinuation { continuation in
                 Self.openQueue.async {
                     do {
-                        let opened = try SZKArchive(at: url, passwordProvider: password.map(bridge),
-                                                    isCancelled: { flag.isCancelled })
+                        let opened = try SZKArchive(
+                            at: url, passwordProvider: password.map(bridge),
+                            isCancelled: { flag.isCancelled })
                         continuation.resume(returning: Archive(opened))
                     } catch {
                         continuation.resume(throwing: error)
@@ -195,8 +205,9 @@ nonisolated public final class Archive: @unchecked Sendable {
         }
     }
 
-    private static let openQueue = DispatchQueue(label: "com.lahloh.7zzUI.archive.open",
-                                                 attributes: .concurrent)
+    private static let openQueue = DispatchQueue(
+        label: "com.lahloh.7zzUI.archive.open",
+        attributes: .concurrent)
 
     /// Opens entry `index` as an archive without extracting it, reading
     /// through this archive's stream.
@@ -210,9 +221,10 @@ nonisolated public final class Archive: @unchecked Sendable {
                 nonisolated(unsafe) let archive = self.archive
                 queue.async {
                     do {
-                        let nested = try archive.openEntry(at: UInt(index),
-                                                           passwordProvider: password.map(bridge),
-                                                           isCancelled: { flag.isCancelled })
+                        let nested = try archive.openEntry(
+                            at: UInt(index),
+                            passwordProvider: password.map(bridge),
+                            isCancelled: { flag.isCancelled })
                         continuation.resume(returning: Archive(nested, parent: self))
                     } catch {
                         continuation.resume(throwing: error)
@@ -231,15 +243,17 @@ nonisolated public final class Archive: @unchecked Sendable {
     /// Cancelling the surrounding `Task` stops the engine cooperatively and
     /// throws `CancellationError`.
     @discardableResult
-    public func extract(_ selection: IndexSet? = nil,
-                        to destination: URL,
-                        paths: SZKPathPolicy = .fullPaths,
-                        relativeToCommonParent: Bool = false,
-                        overwrite: SZKOverwritePolicy = .autoRename,
-                        password: PasswordProvider? = nil,
-                        pauseGate: PauseGate? = nil,
-                        onOverwrite: (@Sendable (SZKOverwriteRequest) -> SZKOverwriteDecision)? = nil,
-                        onProgress: ProgressObserver? = nil) async throws -> ArchiveOutcome {
+    public func extract(
+        _ selection: IndexSet? = nil,
+        to destination: URL,
+        paths: SZKPathPolicy = .fullPaths,
+        relativeToCommonParent: Bool = false,
+        overwrite: SZKOverwritePolicy = .autoRename,
+        password: PasswordProvider? = nil,
+        pauseGate: PauseGate? = nil,
+        onOverwrite: (@Sendable (SZKOverwriteRequest) -> SZKOverwriteDecision)? = nil,
+        onProgress: ProgressObserver? = nil
+    ) async throws -> ArchiveOutcome {
         let options = SZKExtractOptions(destinationDirectory: destination)
         options.paths = paths
         options.relativeToCommonParent = relativeToCommonParent
@@ -247,14 +261,17 @@ nonisolated public final class Archive: @unchecked Sendable {
 
         return try await run(pauseGate: pauseGate) { archive, progress in
             var outcome: SZKOutcome?
-            try archive.extractIndexes(selection,
-                                       options: options,
-                                       progress: progress,
-                                       passwordProvider: password.map(bridge),
-                                       overwriteHandler: onOverwrite,
-                                       outcome: &outcome)
+            try archive.extractIndexes(
+                selection,
+                options: options,
+                progress: progress,
+                passwordProvider: password.map(bridge),
+                overwriteHandler: onOverwrite,
+                outcome: &outcome)
             return outcome
-        } onProgress: { onProgress?($0) }
+        } onProgress: {
+            onProgress?($0)
+        }
     }
 
     // MARK: Rewriting
@@ -262,59 +279,76 @@ nonisolated public final class Archive: @unchecked Sendable {
     // Each writes a whole new archive to `destination` and leaves this one
     // alone; `ArchiveEditor` is what swaps the files and keeps the undo.
 
-
     /// Writes this archive without the entries in `indexes` to `destination`.
     @discardableResult
-    public func writeDeleting(_ indexes: IndexSet, to destination: URL, password: String? = nil,
-                              onProgress: ProgressObserver? = nil) async throws -> ArchiveOutcome {
+    public func writeDeleting(
+        _ indexes: IndexSet, to destination: URL, password: String? = nil,
+        onProgress: ProgressObserver? = nil
+    ) async throws -> ArchiveOutcome {
         try await run { archive, progress in
             var outcome: SZKOutcome?
-            try archive.writeDeleting(indexes, to: destination, password: password,
-                                             progress: progress, outcome: &outcome)
+            try archive.writeDeleting(
+                indexes, to: destination, password: password,
+                progress: progress, outcome: &outcome)
             return outcome
-        } onProgress: { onProgress?($0) }
+        } onProgress: {
+            onProgress?($0)
+        }
     }
 
     /// Writes this archive with the entries in `newPaths` renamed.
     @discardableResult
-    public func writeRenaming(_ newPaths: [Int: String], to destination: URL, password: String? = nil,
-                              onProgress: ProgressObserver? = nil) async throws -> ArchiveOutcome {
+    public func writeRenaming(
+        _ newPaths: [Int: String], to destination: URL, password: String? = nil,
+        onProgress: ProgressObserver? = nil
+    ) async throws -> ArchiveOutcome {
         let boxed = Dictionary(uniqueKeysWithValues: newPaths.map { (NSNumber(value: $0.key), $0.value) })
         return try await run { archive, progress in
             var outcome: SZKOutcome?
-            try archive.writeRenaming(boxed, to: destination, password: password,
-                                      progress: progress, outcome: &outcome)
+            try archive.writeRenaming(
+                boxed, to: destination, password: password,
+                progress: progress, outcome: &outcome)
             return outcome
-        } onProgress: { onProgress?($0) }
+        } onProgress: {
+            onProgress?($0)
+        }
     }
 
     /// Writes this archive with `sources` added under `folder`.
     @discardableResult
-    public func writeAdding(_ sources: [URL], inFolder folder: String, onlyIfNewer: Bool = false,
-                            to destination: URL, password: String? = nil,
-                            onProgress: ProgressObserver? = nil) async throws -> ArchiveOutcome {
+    public func writeAdding(
+        _ sources: [URL], inFolder folder: String, onlyIfNewer: Bool = false,
+        to destination: URL, password: String? = nil,
+        onProgress: ProgressObserver? = nil
+    ) async throws -> ArchiveOutcome {
         try await run { archive, progress in
             var outcome: SZKOutcome?
-            try archive.writeAdding(sources, inFolder: folder, onlyIfNewer: onlyIfNewer,
-                                    to: destination, password: password,
-                                    progress: progress, outcome: &outcome)
+            try archive.writeAdding(
+                sources, inFolder: folder, onlyIfNewer: onlyIfNewer,
+                to: destination, password: password,
+                progress: progress, outcome: &outcome)
             return outcome
-        } onProgress: { onProgress?($0) }
+        } onProgress: {
+            onProgress?($0)
+        }
     }
 
     /// Decodes `selection` (everything when `nil`) and checksums each entry,
     /// writing nothing. Entries that fail to decode are in `failures`.
-    public func hash(_ selection: IndexSet? = nil, methods: [String],
-                     password: PasswordProvider? = nil,
-                     onProgress: ProgressObserver? = nil) async throws -> HashReport {
+    public func hash(
+        _ selection: IndexSet? = nil, methods: [String],
+        password: PasswordProvider? = nil,
+        onProgress: ProgressObserver? = nil
+    ) async throws -> HashReport {
         try await withTaskCancellationState { isCancelled in
             try await withCheckedThrowingContinuation { continuation in
                 nonisolated(unsafe) let archive = self.archive
                 queue.async {
                     do {
-                        let report = try archive.hashIndexes(selection, methods: methods,
-                                                             progress: progressBridge(isCancelled, onProgress),
-                                                             passwordProvider: password.map(bridge))
+                        let report = try archive.hashIndexes(
+                            selection, methods: methods,
+                            progress: progressBridge(isCancelled, onProgress),
+                            passwordProvider: password.map(bridge))
                         continuation.resume(returning: HashReport(report))
                     } catch {
                         continuation.resume(throwing: error)
@@ -326,17 +360,22 @@ nonisolated public final class Archive: @unchecked Sendable {
 
     /// Decodes and verifies without writing anything.
     @discardableResult
-    public func test(_ selection: IndexSet? = nil,
-                     password: PasswordProvider? = nil,
-                     onProgress: ProgressObserver? = nil) async throws -> ArchiveOutcome {
+    public func test(
+        _ selection: IndexSet? = nil,
+        password: PasswordProvider? = nil,
+        onProgress: ProgressObserver? = nil
+    ) async throws -> ArchiveOutcome {
         try await run { archive, progress in
             var outcome: SZKOutcome?
-            try archive.test(selection,
-                             progress: progress,
-                             passwordProvider: password.map(bridge),
-                             outcome: &outcome)
+            try archive.test(
+                selection,
+                progress: progress,
+                passwordProvider: password.map(bridge),
+                outcome: &outcome)
             return outcome
-        } onProgress: { onProgress?($0) }
+        } onProgress: {
+            onProgress?($0)
+        }
     }
 
     /// Creates an archive at `url` from `sources`, scanning folders recursively.
@@ -346,18 +385,20 @@ nonisolated public final class Archive: @unchecked Sendable {
     /// Files that cannot be read are skipped, not fatal: they come back in
     /// `entryErrors`. Only an archive with nothing in it is an error.
     @discardableResult
-    public static func create(at url: URL,
-                              from sources: [URL],
-                              format: String? = nil,
-                              level: SZKCompressionLevel = .normal,
-                              password: String? = nil,
-                              encryptsHeader: Bool = false,
-                              volumeSize: UInt64 = 0,
-                              methodProperties: [String: String]? = nil,
-                              excluding excludedNames: [String] = [],
-                              storesSymbolicLinks: Bool = true,
-                              storesHardLinks: Bool = true,
-                              onProgress: ProgressObserver? = nil) async throws -> ArchiveOutcome {
+    public static func create(
+        at url: URL,
+        from sources: [URL],
+        format: String? = nil,
+        level: SZKCompressionLevel = .normal,
+        password: String? = nil,
+        encryptsHeader: Bool = false,
+        volumeSize: UInt64 = 0,
+        methodProperties: [String: String]? = nil,
+        excluding excludedNames: [String] = [],
+        storesSymbolicLinks: Bool = true,
+        storesHardLinks: Bool = true,
+        onProgress: ProgressObserver? = nil
+    ) async throws -> ArchiveOutcome {
         let options = SZKCreateOptions()
         options.excludedNamePatterns = excludedNames
         options.storesSymbolicLinks = storesSymbolicLinks
@@ -374,11 +415,12 @@ nonisolated public final class Archive: @unchecked Sendable {
                 openQueue.async {
                     do {
                         var outcome: SZKOutcome?
-                        try SZKArchive.createArchive(at: url,
-                                                     from: sources,
-                                                     options: options,
-                                                     progress: progressBridge(isCancelled, onProgress),
-                                                     outcome: &outcome)
+                        try SZKArchive.createArchive(
+                            at: url,
+                            from: sources,
+                            options: options,
+                            progress: progressBridge(isCancelled, onProgress),
+                            outcome: &outcome)
                         continuation.resume(returning: ArchiveOutcome(outcome ?? SZKOutcome()))
                     } catch {
                         continuation.resume(throwing: error)
@@ -390,10 +432,13 @@ nonisolated public final class Archive: @unchecked Sendable {
 
     // MARK: - Plumbing
 
-    private func run(pauseGate: PauseGate? = nil,
-                     _ body: @escaping @Sendable (SZKArchive, SZKProgressHandler?) throws -> SZKOutcome?,
-                     onProgress: @escaping @Sendable (ArchiveProgress) -> Void)
-        async throws -> ArchiveOutcome {
+    private func run(
+        pauseGate: PauseGate? = nil,
+        _ body: @escaping @Sendable (SZKArchive, SZKProgressHandler?) throws -> SZKOutcome?,
+        onProgress: @escaping @Sendable (ArchiveProgress) -> Void
+    )
+        async throws -> ArchiveOutcome
+    {
         try await withTaskCancellationState(pauseGate: pauseGate) { isCancelled in
             try await withCheckedThrowingContinuation { continuation in
                 // SZKArchive is not Sendable and does not need to be: this
@@ -411,22 +456,27 @@ nonisolated public final class Archive: @unchecked Sendable {
         }
     }
 }
+nonisolated
 
-// MARK: - Hashing files
+    // MARK: - Hashing files
 
-public nonisolated extension SevenZip {
+    extension SevenZip
+{
     /// Every hash the engine computes, e.g. `CRC32`, `SHA256`, `BLAKE2sp`.
-    static var hashMethods: [String] { SZKHasher.methodNames }
+    public static var hashMethods: [String] { SZKHasher.methodNames }
 
     /// Checksums files and folders (recursively) off the caller's thread.
-    static func hash(_ urls: [URL], methods: [String],
-                     onProgress: ProgressObserver? = nil) async throws -> HashReport {
+    public static func hash(
+        _ urls: [URL], methods: [String],
+        onProgress: ProgressObserver? = nil
+    ) async throws -> HashReport {
         try await withTaskCancellationState { isCancelled in
             try await withCheckedThrowingContinuation { continuation in
                 DispatchQueue.global(qos: .userInitiated).async {
                     do {
-                        let report = try SZKHasher.hashURLs(urls, methods: methods,
-                                                        progress: progressBridge(isCancelled, onProgress))
+                        let report = try SZKHasher.hashURLs(
+                            urls, methods: methods,
+                            progress: progressBridge(isCancelled, onProgress))
                         continuation.resume(returning: HashReport(report))
                     } catch {
                         continuation.resume(throwing: error)
@@ -494,19 +544,22 @@ private nonisolated final class CancellationFlag: @unchecked Sendable {
     private var cancelled = false
 
     var isCancelled: Bool {
-        lock.lock(); defer { lock.unlock() }
+        lock.lock()
+        defer { lock.unlock() }
         return cancelled
     }
 
     func cancel() {
-        lock.lock(); defer { lock.unlock() }
+        lock.lock()
+        defer { lock.unlock() }
         cancelled = true
     }
 }
 
 private nonisolated func withTaskCancellationState<T: Sendable>(
     pauseGate: PauseGate? = nil,
-    _ body: (CancellationFlag) async throws -> T) async throws -> T {
+    _ body: (CancellationFlag) async throws -> T
+) async throws -> T {
     let flag = CancellationFlag()
     return try await withTaskCancellationHandler {
         do {
@@ -527,10 +580,13 @@ private nonisolated func withTaskCancellationState<T: Sendable>(
     }
 }
 
-private nonisolated func progressBridge(_ flag: CancellationFlag,
-                            _ observer: (@Sendable (ArchiveProgress) -> Void)?,
-                            pauseGate: PauseGate? = nil)
-    -> SZKProgressHandler {
+private nonisolated func progressBridge(
+    _ flag: CancellationFlag,
+    _ observer: (@Sendable (ArchiveProgress) -> Void)?,
+    pauseGate: PauseGate? = nil
+)
+    -> SZKProgressHandler
+{
     { progress in
         if flag.isCancelled { return false }
         if let pauseGate, !pauseGate.waitIfPaused(isCancelled: { flag.isCancelled }) {

@@ -38,7 +38,8 @@ extension AppModel {
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = true
-        panel.message = String(localized: "Choose archives to test. Nothing is written: every entry is decoded and checked.")
+        panel.message = String(
+            localized: "Choose archives to test. Nothing is written: every entry is decoded and checked.")
         panel.prompt = String(localized: "Test")
         guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
         test(panel.urls)

@@ -6,8 +6,9 @@
 //  lands, what a new archive is called, and how fast the engine is going.
 //
 
-import XCTest
 import SevenZipKit
+import XCTest
+
 @testable import _7zzUI
 
 final class ArchiveNamingTests: XCTestCase {
@@ -68,8 +69,9 @@ final class ArchiveNamingTests: XCTestCase {
         // because it was dragged in would be a bad guess.
         let executable = fixtures.path("tool.exe")
         try Data().write(to: executable)
-        XCTAssertTrue(ArchiveNaming.engineExtensions.contains("exe"),
-                      "the engine is expected to claim .exe; if it stopped, this test is moot")
+        XCTAssertTrue(
+            ArchiveNaming.engineExtensions.contains("exe"),
+            "the engine is expected to claim .exe; if it stopped, this test is moot")
         XCTAssertFalse(ArchiveNaming.looksLikeArchive(executable))
     }
 
@@ -94,15 +96,17 @@ final class ArchiveNamingTests: XCTestCase {
     /// the whole job must then go through rather than fail in the engine.
     func testSplitOutputStepsAsideForAnEarlierSplit() async throws {
         let first = fixtures.path("split.7z")
-        try await Archive.create(at: first, from: [fixtures.tree], format: "7z", level: .store,
-                                 volumeSize: 100 * 1024)
+        try await Archive.create(
+            at: first, from: [fixtures.tree], format: "7z", level: .store,
+            volumeSize: 100 * 1024)
         XCTAssertFalse(FileManager.default.fileExists(atPath: first.path))
         XCTAssertEqual(ArchiveNaming.unique(first), first, "without volumes only the name itself counts")
 
         let second = ArchiveNaming.unique(first, splitIntoVolumes: true)
         XCTAssertEqual(second.lastPathComponent, "split 2.7z")
-        try await Archive.create(at: second, from: [fixtures.tree], format: "7z", level: .store,
-                                 volumeSize: 100 * 1024)
+        try await Archive.create(
+            at: second, from: [fixtures.tree], format: "7z", level: .store,
+            volumeSize: 100 * 1024)
         XCTAssertTrue(FileManager.default.fileExists(atPath: second.appendingPathExtension("001").path))
     }
 
@@ -118,10 +122,12 @@ final class ArchiveNamingTests: XCTestCase {
         let base = fixtures.path("landing")
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
 
-        XCTAssertEqual(ArchiveNaming.extractionDestination(entries: opened.entries,
-                                                            archive: archive,
-                                                            in: base),
-                       base)
+        XCTAssertEqual(
+            ArchiveNaming.extractionDestination(
+                entries: opened.entries,
+                archive: archive,
+                in: base),
+            base)
     }
 
     /// …unless the name is taken, in which case merging silently would be
@@ -132,15 +138,19 @@ final class ArchiveNamingTests: XCTestCase {
         let opened = try await Archive.open(archive)
 
         let base = fixtures.path("landing")
-        try FileManager.default.createDirectory(at: base.appendingPathComponent("tree"),
-                                                withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: base.appendingPathComponent("tree"),
+            withIntermediateDirectories: true)
 
         // Named after the archive, and stepped aside from the folder that is
         // already there.
-        XCTAssertEqual(ArchiveNaming.extractionDestination(entries: opened.entries,
-                                                            archive: archive,
-                                                            in: base).lastPathComponent,
-                       "tree 2")
+        XCTAssertEqual(
+            ArchiveNaming.extractionDestination(
+                entries: opened.entries,
+                archive: archive,
+                in: base
+            ).lastPathComponent,
+            "tree 2")
     }
 
     /// A tarbomb gets a folder, so it cannot scatter over the Desktop.
@@ -156,10 +166,12 @@ final class ArchiveNamingTests: XCTestCase {
         let base = fixtures.path("landing")
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
 
-        XCTAssertEqual(ArchiveNaming.extractionDestination(entries: opened.entries,
-                                                            archive: archive,
-                                                            in: base),
-                       base.appendingPathComponent("loose"))
+        XCTAssertEqual(
+            ArchiveNaming.extractionDestination(
+                entries: opened.entries,
+                archive: archive,
+                in: base),
+            base.appendingPathComponent("loose"))
     }
 
     func testExtractionTargetPointsToExtractedItemForSingleRootAndFolderForMultiRoot() async throws {
@@ -168,24 +180,28 @@ final class ArchiveNamingTests: XCTestCase {
         let singleOpened = try await Archive.open(singleArchive)
 
         let multiArchive = fixtures.path("loose.7z")
-        try await Archive.create(at: multiArchive, from: [
-            fixtures.tree.appendingPathComponent("hello.txt"),
-            fixtures.tree.appendingPathComponent("blob.bin"),
-        ])
+        try await Archive.create(
+            at: multiArchive,
+            from: [
+                fixtures.tree.appendingPathComponent("hello.txt"),
+                fixtures.tree.appendingPathComponent("blob.bin"),
+            ])
         let multiOpened = try await Archive.open(multiArchive)
 
         let base = fixtures.path("landing")
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
 
-        let singleTarget = ArchiveNaming.extractionTarget(entries: singleOpened.entries,
-                                                          archive: singleArchive,
-                                                          in: base)
+        let singleTarget = ArchiveNaming.extractionTarget(
+            entries: singleOpened.entries,
+            archive: singleArchive,
+            in: base)
         XCTAssertEqual(singleTarget.destination, base)
         XCTAssertEqual(singleTarget.result, base.appendingPathComponent("tree"))
 
-        let multiTarget = ArchiveNaming.extractionTarget(entries: multiOpened.entries,
-                                                         archive: multiArchive,
-                                                         in: base)
+        let multiTarget = ArchiveNaming.extractionTarget(
+            entries: multiOpened.entries,
+            archive: multiArchive,
+            in: base)
         XCTAssertEqual(multiTarget.destination, base.appendingPathComponent("loose"))
         XCTAssertEqual(multiTarget.result, base.appendingPathComponent("loose"))
     }
@@ -336,8 +352,9 @@ final class CompressionDraftTests: XCTestCase {
         ]
         let draft = CompressionDraft(sources: sources, preferences: Preferences())
         XCTAssertEqual(ArchiveNaming.stem(of: draft.output), "Archive")
-        XCTAssertEqual(draft.output.deletingLastPathComponent().path(percentEncoded: false),
-                       fixtures.tree.path(percentEncoded: false) + "/")
+        XCTAssertEqual(
+            draft.output.deletingLastPathComponent().path(percentEncoded: false),
+            fixtures.tree.path(percentEncoded: false) + "/")
     }
 }
 
@@ -366,8 +383,9 @@ final class DroppedItemsTests: XCTestCase {
     /// A drag of plain text carries no file, and must not become a job.
     func testNonFileProvidersAreIgnored() async throws {
         let text = NSItemProvider(object: "just some text" as NSString)
-        let file = try XCTUnwrap(NSItemProvider(
-            contentsOf: fixtures.tree.appendingPathComponent("hello.txt")))
+        let file = try XCTUnwrap(
+            NSItemProvider(
+                contentsOf: fixtures.tree.appendingPathComponent("hello.txt")))
 
         let resolved = await fileURLs(from: [text, file])
         XCTAssertEqual(resolved.map(\.lastPathComponent), ["hello.txt"])
@@ -571,7 +589,9 @@ final class DefaultArchiveAppTests: XCTestCase {
         for type in DefaultArchiveApp.contentTypes {
             XCTAssertFalse(type.conforms(to: .diskImage))
         }
-        for excluded in ["com.audible.aa-audiobook", "com.macitbetter.segmented-archive", "com.lahloh.7zzUI.split-volume"] {
+        for excluded in [
+            "com.audible.aa-audiobook", "com.macitbetter.segmented-archive", "com.lahloh.7zzUI.split-volume",
+        ] {
             XCTAssertFalse(curated.contains(excluded))
         }
     }

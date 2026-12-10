@@ -45,29 +45,37 @@ enum PermissionReport {
                     ? String(localized: "Turned on in System Settings.")
                     : String(localized: "Turned off. Turn it on in System Settings, under Login Items & Extensions."),
                 status: enabled ? .ok : .warning,
-                action: .manageFinderExtension),
+                action: .manageFinderExtension)
         ]
         if enabled {
             let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
-            let (status, detail) = finderMenuLoad(lastBeat: FinderMenuHeartbeat.lastBeat,
-                                                  finderLaunched: finder?.launchDate)
-            checks.append(PermissionCheck(id: "finder.loaded",
-                                          title: String(localized: "Loaded by the Finder"),
-                                          detail: detail, status: status))
+            let (status, detail) = finderMenuLoad(
+                lastBeat: FinderMenuHeartbeat.lastBeat,
+                finderLaunched: finder?.launchDate)
+            checks.append(
+                PermissionCheck(
+                    id: "finder.loaded",
+                    title: String(localized: "Loaded by the Finder"),
+                    detail: detail, status: status))
         }
         // Created on the first request; asking should not fail just because
         // there has not been one yet.
-        let shared = FinderHandoff.directory.map { directory in
-            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            return canWrite(directory)
-        } ?? false
-        checks.append(PermissionCheck(
-            id: "finder.group",
-            title: String(localized: "Shared with the Finder menu"),
-            detail: shared
-                ? String(localized: "The menu can hand its requests to the app.")
-                : String(localized: "The container the menu and the app share cannot be written. The menu will do nothing; reinstalling 7zzUI should fix it."),
-            status: shared ? .ok : .problem))
+        let shared =
+            FinderHandoff.directory.map { directory in
+                try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                return canWrite(directory)
+            } ?? false
+        checks.append(
+            PermissionCheck(
+                id: "finder.group",
+                title: String(localized: "Shared with the Finder menu"),
+                detail: shared
+                    ? String(localized: "The menu can hand its requests to the app.")
+                    : String(
+                        localized:
+                            "The container the menu and the app share cannot be written. The menu will do nothing; reinstalling 7zzUI should fix it."
+                    ),
+                status: shared ? .ok : .problem))
         return checks
     }
 
@@ -77,13 +85,18 @@ enum PermissionReport {
     nonisolated static func finderMenuLoad(lastBeat: Date?, finderLaunched: Date?)
         -> (PermissionCheck.Status, String)
     {
-        let relaunch = String(localized: "Relaunch the Finder: hold Option, right-click its icon in the Dock and choose Relaunch.")
+        let relaunch = String(
+            localized: "Relaunch the Finder: hold Option, right-click its icon in the Dock and choose Relaunch.")
         guard let lastBeat else {
             return (.problem, String(localized: "The Finder has not loaded the menu yet.") + " " + relaunch)
         }
         let when = lastBeat.formatted(date: .abbreviated, time: .shortened)
         if let finderLaunched, lastBeat < finderLaunched {
-            return (.problem, String(localized: "The Finder has not loaded the menu since it last started. Last loaded: \(when).") + " " + relaunch)
+            return (
+                .problem,
+                String(localized: "The Finder has not loaded the menu since it last started. Last loaded: \(when).")
+                    + " " + relaunch
+            )
         }
         return (.ok, String(localized: "Last active: \(when)."))
     }
@@ -92,32 +105,40 @@ enum PermissionReport {
         var checks: [PermissionCheck] = []
         let downloads = realHome.appending(component: "Downloads", directoryHint: .isDirectory)
         let downloadsOK = canWrite(downloads)
-        checks.append(PermissionCheck(
-            id: "folder.downloads",
-            title: String(localized: "Downloads"),
-            detail: downloadsOK
-                ? String(localized: "Always allowed: 7zzUI never asks for it.")
-                : String(localized: "Not writable, although 7zzUI is entitled to it."),
-            status: downloadsOK ? .ok : .problem))
+        checks.append(
+            PermissionCheck(
+                id: "folder.downloads",
+                title: String(localized: "Downloads"),
+                detail: downloadsOK
+                    ? String(localized: "Always allowed: 7zzUI never asks for it.")
+                    : String(localized: "Not writable, although 7zzUI is entitled to it."),
+                status: downloadsOK ? .ok : .problem))
 
         let granted = FolderAccess.shared.grantedFolders
         for folder in granted {
             let reachable = FolderAccess.shared.isReachable(folder)
-            checks.append(PermissionCheck(
-                id: "folder.\(folder.path)",
-                title: displayPath(folder),
-                detail: reachable
-                    ? String(localized: "Allowed, with everything inside it.")
-                    : String(localized: "No longer usable: the folder was moved or deleted, or the permission was withdrawn."),
-                status: reachable ? .ok : .warning,
-                action: .forget(folder)))
+            checks.append(
+                PermissionCheck(
+                    id: "folder.\(folder.path)",
+                    title: displayPath(folder),
+                    detail: reachable
+                        ? String(localized: "Allowed, with everything inside it.")
+                        : String(
+                            localized:
+                                "No longer usable: the folder was moved or deleted, or the permission was withdrawn."),
+                    status: reachable ? .ok : .warning,
+                    action: .forget(folder)))
         }
         if granted.isEmpty {
-            checks.append(PermissionCheck(
-                id: "folder.none",
-                title: String(localized: "No other folders yet"),
-                detail: String(localized: "7zzUI asks the first time it needs a folder, and remembers it. Allowing your home folder covers everything in it."),
-                status: .ok))
+            checks.append(
+                PermissionCheck(
+                    id: "folder.none",
+                    title: String(localized: "No other folders yet"),
+                    detail: String(
+                        localized:
+                            "7zzUI asks the first time it needs a folder, and remembers it. Allowing your home folder covers everything in it."
+                    ),
+                    status: .ok))
         }
         return checks
     }

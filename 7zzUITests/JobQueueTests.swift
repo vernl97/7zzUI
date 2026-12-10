@@ -7,8 +7,9 @@
 //  archive; and every question a job asks gets asked exactly once.
 //
 
-import XCTest
 import SevenZipKit
+import XCTest
+
 @testable import _7zzUI
 
 @MainActor
@@ -56,9 +57,11 @@ final class JobQueueTests: XCTestCase {
         XCTAssertEqual(job.state, .finished)
         let destination = try XCTUnwrap(job.resultURL)
         XCTAssertEqual(destination.lastPathComponent, "tree")
-        XCTAssertEqual(Fixtures.differences(between: fixtures.tree,
-                                            and: destination),
-                       [])
+        XCTAssertEqual(
+            Fixtures.differences(
+                between: fixtures.tree,
+                and: destination),
+            [])
         XCTAssertTrue(job.shouldRevealWhenDone)
         XCTAssertEqual(interaction.passwordAsks, 0, "a plain archive must not ask for anything")
     }
@@ -85,16 +88,18 @@ final class JobQueueTests: XCTestCase {
         try await finish(job)
 
         XCTAssertEqual(job.state, .finished, job.statusLine)
-        XCTAssertEqual(interaction.passwordAsks, 1,
-                       "the prompt comes before the run, not once per entry")
+        XCTAssertEqual(
+            interaction.passwordAsks, 1,
+            "the prompt comes before the run, not once per entry")
     }
 
     /// An encrypted header means the entry list will not even open, so the
     /// question has to come from the open step rather than the extract step.
     func testAnEncryptedHeaderIsAskedAboutAtOpenTime() async throws {
-        let archive = try await makeArchive(named: "sealed.7z",
-                                            password: "hunter2",
-                                            encryptsHeader: true)
+        let archive = try await makeArchive(
+            named: "sealed.7z",
+            password: "hunter2",
+            encryptsHeader: true)
         interaction.passwords = ["hunter2"]
 
         let job = try XCTUnwrap(queue.enqueue([.extract(archive: archive)]).first)
@@ -130,14 +135,16 @@ final class JobQueueTests: XCTestCase {
 
     func testCompressionJobWritesAnArchiveWeCanReadBack() async throws {
         let output = fixtures.path("out/made.7z")
-        try FileManager.default.createDirectory(at: output.deletingLastPathComponent(),
-                                                withIntermediateDirectories: true)
-        let request = CompressionRequest(sources: [fixtures.tree],
-                                         output: output,
-                                         formatName: "7z",
-                                         profile: .fast,
-                                         password: nil,
-                                         encryptsHeader: false)
+        try FileManager.default.createDirectory(
+            at: output.deletingLastPathComponent(),
+            withIntermediateDirectories: true)
+        let request = CompressionRequest(
+            sources: [fixtures.tree],
+            output: output,
+            formatName: "7z",
+            profile: .fast,
+            password: nil,
+            encryptsHeader: false)
 
         let job = try XCTUnwrap(queue.enqueue([.compress(request)]).first)
         try await finish(job)
@@ -146,22 +153,25 @@ final class JobQueueTests: XCTestCase {
         let written = try XCTUnwrap(job.resultURL)
         let opened = try await Archive.open(written)
         XCTAssertEqual(opened.formatName, "7z")
-        XCTAssertTrue(opened.entries.contains { $0.path == "tree/hello.txt" },
-                      "got \(opened.entries.map(\.path))")
+        XCTAssertTrue(
+            opened.entries.contains { $0.path == "tree/hello.txt" },
+            "got \(opened.entries.map(\.path))")
     }
 
     /// Two jobs can pick the same name minutes apart; the second one steps
     /// aside rather than failing on `create`'s refusal to overwrite.
     func testASecondArchiveWithTheSameNameStepsAside() async throws {
         let output = fixtures.path("out/made.7z")
-        try FileManager.default.createDirectory(at: output.deletingLastPathComponent(),
-                                                withIntermediateDirectories: true)
-        let request = CompressionRequest(sources: [fixtures.tree],
-                                         output: output,
-                                         formatName: "7z",
-                                         profile: .fast,
-                                         password: nil,
-                                         encryptsHeader: false)
+        try FileManager.default.createDirectory(
+            at: output.deletingLastPathComponent(),
+            withIntermediateDirectories: true)
+        let request = CompressionRequest(
+            sources: [fixtures.tree],
+            output: output,
+            formatName: "7z",
+            profile: .fast,
+            password: nil,
+            encryptsHeader: false)
 
         let jobs = queue.enqueue([.compress(request), .compress(request)])
         for job in jobs { try await finish(job) }
@@ -175,15 +185,17 @@ final class JobQueueTests: XCTestCase {
     /// rather than stepping aside, and leaves no temporary file behind.
     func testAConfirmedReplaceOverwritesTheOldArchive() async throws {
         let output = fixtures.path("out/made.7z")
-        try FileManager.default.createDirectory(at: output.deletingLastPathComponent(),
-                                                withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: output.deletingLastPathComponent(),
+            withIntermediateDirectories: true)
         try Data("not an archive".utf8).write(to: output)
-        var request = CompressionRequest(sources: [fixtures.tree],
-                                         output: output,
-                                         formatName: "7z",
-                                         profile: .fast,
-                                         password: nil,
-                                         encryptsHeader: false)
+        var request = CompressionRequest(
+            sources: [fixtures.tree],
+            output: output,
+            formatName: "7z",
+            profile: .fast,
+            password: nil,
+            encryptsHeader: false)
         request.replacesExisting = true
 
         let job = try XCTUnwrap(queue.enqueue([.compress(request)]).first)
@@ -250,10 +262,12 @@ final class JobQueueTests: XCTestCase {
 
         XCTAssertEqual(job.state, .finished, job.statusLine)
         let destination = try XCTUnwrap(job.resultURL)
-        XCTAssertTrue(FileManager.default.fileExists(
-            atPath: destination.appendingPathComponent("payload/file-000.txt").path))
-        XCTAssertTrue(FileManager.default.fileExists(
-            atPath: destination.appendingPathComponent("payload/file-599.txt").path))
+        XCTAssertTrue(
+            FileManager.default.fileExists(
+                atPath: destination.appendingPathComponent("payload/file-000.txt").path))
+        XCTAssertTrue(
+            FileManager.default.fileExists(
+                atPath: destination.appendingPathComponent("payload/file-599.txt").path))
     }
 
     func testCancellingAPausedExtractionJob() async throws {
@@ -308,18 +322,20 @@ final class JobQueueTests: XCTestCase {
 
         XCTAssertEqual(job.state, .finished, job.statusLine)
         XCTAssertTrue(job.shouldRevealWhenDone)
-        XCTAssertEqual(job.resultURL?.path(percentEncoded: false),
-                       otherFolder.appending(component: "tree").path(percentEncoded: false))
+        XCTAssertEqual(
+            job.resultURL?.path(percentEncoded: false),
+            otherFolder.appending(component: "tree").path(percentEncoded: false))
     }
 
     func testCompressionJobCannotPause() throws {
         let output = fixtures.path("out/comp.7z")
-        let request = CompressionRequest(sources: [fixtures.tree],
-                                         output: output,
-                                         formatName: "7z",
-                                         profile: .fast,
-                                         password: nil,
-                                         encryptsHeader: false)
+        let request = CompressionRequest(
+            sources: [fixtures.tree],
+            output: output,
+            formatName: "7z",
+            profile: .fast,
+            password: nil,
+            encryptsHeader: false)
         let job = Job(.compress(request))
         job.begin()
         XCTAssertFalse(job.canPause)
@@ -376,16 +392,19 @@ final class JobQueueTests: XCTestCase {
         }
     }
 
-    private func makeArchive(named name: String = "source.7z",
-                             password: String? = nil,
-                             encryptsHeader: Bool = false) async throws -> URL {
+    private func makeArchive(
+        named name: String = "source.7z",
+        password: String? = nil,
+        encryptsHeader: Bool = false
+    ) async throws -> URL {
         let box = fixtures.path("box-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: box, withIntermediateDirectories: true)
         let archive = box.appendingPathComponent(name)
-        try await Archive.create(at: archive,
-                                 from: [fixtures.tree],
-                                 password: password,
-                                 encryptsHeader: encryptsHeader)
+        try await Archive.create(
+            at: archive,
+            from: [fixtures.tree],
+            password: password,
+            encryptsHeader: encryptsHeader)
         return archive
     }
 
@@ -393,7 +412,10 @@ final class JobQueueTests: XCTestCase {
     private func finish(_ job: Job, timeout: TimeInterval = 60) async throws {
         let deadline = Date().addingTimeInterval(timeout)
         while !job.isFinished {
-            if Date() > deadline { XCTFail("\(job.title) never finished: \(job.statusLine)"); return }
+            if Date() > deadline {
+                XCTFail("\(job.title) never finished: \(job.statusLine)")
+                return
+            }
             try await Task.sleep(for: .milliseconds(20))
         }
     }

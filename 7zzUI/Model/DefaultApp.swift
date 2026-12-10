@@ -22,7 +22,8 @@ struct ArchiveFormatChoice: Identifiable, Sendable {
     /// Filename extensions of every type in the row, e.g. "gz, tgz".
     var extensions: String {
         var seen = Set<String>()
-        return contentTypes
+        return
+            contentTypes
             .flatMap { $0.tags[.filenameExtension] ?? [] }
             .filter { seen.insert($0).inserted }
             .joined(separator: ", ")
@@ -63,14 +64,17 @@ enum DefaultArchiveApp {
     /// books among them) and disc images are left out: nobody means to
     /// open those with an archive app, and disc images keep mounting.
     static let allFormats: [ArchiveFormatChoice] = {
-        let documentTypes = Bundle.main.object(forInfoDictionaryKey: "CFBundleDocumentTypes")
+        let documentTypes =
+            Bundle.main.object(forInfoDictionaryKey: "CFBundleDocumentTypes")
             as? [[String: Any]] ?? []
         return documentTypes.compactMap { entry in
             guard let name = entry["CFBundleTypeName"] as? String,
-                  let identifiers = entry["LSItemContentTypes"] as? [String] else { return nil }
+                let identifiers = entry["LSItemContentTypes"] as? [String]
+            else { return nil }
             let types = identifiers.compactMap(UTType.init)
             guard !types.isEmpty, !types.contains(where: { $0.conforms(to: .diskImage) }),
-                  !identifiers.contains("com.lahloh.7zzUI.split-volume") else { return nil }
+                !identifiers.contains("com.lahloh.7zzUI.split-volume")
+            else { return nil }
             return ArchiveFormatChoice(name: name, typeIdentifiers: identifiers)
         }
         .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -98,7 +102,8 @@ enum DefaultArchiveApp {
     /// Name of the app that opens this format now, or nil when none does.
     static func handlerName(for format: ArchiveFormatChoice) -> String? {
         guard let type = format.contentTypes.first(where: { !opensWithUs($0) }) ?? format.contentTypes.first,
-              let handler = NSWorkspace.shared.urlForApplication(toOpen: type) else { return nil }
+            let handler = NSWorkspace.shared.urlForApplication(toOpen: type)
+        else { return nil }
         return FileManager.default.displayName(atPath: handler.path)
     }
 
@@ -127,9 +132,13 @@ enum DefaultArchiveApp {
             let ours = Bundle.main.bundleIdentifier
             let others = NSWorkspace.shared.urlsForApplications(toOpen: type)
                 .filter { Bundle(url: $0)?.bundleIdentifier != ours }
-            let target = previous.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
+            let target =
+                previous.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
                 ?? others.first
-            guard let target else { refused.append(type); continue }
+            guard let target else {
+                refused.append(type)
+                continue
+            }
             do {
                 try await NSWorkspace.shared.setDefaultApplication(at: target, toOpen: type)
             } catch {
@@ -162,7 +171,8 @@ enum DefaultArchiveApp {
     }
 
     private static var declaredTypeIdentifiers: Set<String> {
-        let documentTypes = Bundle.main.object(forInfoDictionaryKey: "CFBundleDocumentTypes")
+        let documentTypes =
+            Bundle.main.object(forInfoDictionaryKey: "CFBundleDocumentTypes")
             as? [[String: Any]] ?? []
         return Set(documentTypes.flatMap { $0["LSItemContentTypes"] as? [String] ?? [] })
     }

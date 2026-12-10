@@ -42,8 +42,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// window, as each one comes on screen -- behind the others, too, where
     /// it never becomes key.
     private func makeWindowsUnrestorable() {
-        NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification,
-                                               object: nil, queue: .main) { note in
+        NotificationCenter.default.addObserver(
+            forName: NSWindow.didChangeOcclusionStateNotification,
+            object: nil, queue: .main
+        ) { note in
             MainActor.assumeIsolated {
                 (note.object as? NSWindow)?.isRestorable = false
             }
@@ -104,9 +106,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 @MainActor
 final class ServicesProvider: NSObject {
     @objc
-    func extractArchives(_ pasteboard: NSPasteboard,
-                         userData: String?,
-                         error: AutoreleasingUnsafeMutablePointer<NSString?>) {
+    func extractArchives(
+        _ pasteboard: NSPasteboard,
+        userData: String?,
+        error: AutoreleasingUnsafeMutablePointer<NSString?>
+    ) {
         guard let urls = fileURLs(on: pasteboard) else {
             error.pointee = String(localized: "7zzUI did not receive any files.") as NSString
             return
@@ -116,9 +120,11 @@ final class ServicesProvider: NSObject {
     }
 
     @objc
-    func compressItems(_ pasteboard: NSPasteboard,
-                       userData: String?,
-                       error: AutoreleasingUnsafeMutablePointer<NSString?>) {
+    func compressItems(
+        _ pasteboard: NSPasteboard,
+        userData: String?,
+        error: AutoreleasingUnsafeMutablePointer<NSString?>
+    ) {
         guard let urls = fileURLs(on: pasteboard) else {
             error.pointee = String(localized: "7zzUI did not receive any files.") as NSString
             return
@@ -129,8 +135,10 @@ final class ServicesProvider: NSObject {
 
     private func fileURLs(on pasteboard: NSPasteboard) -> [URL]? {
         let options: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]
-        let urls = pasteboard.readObjects(forClasses: [NSURL.self],
-                                          options: options) as? [URL] ?? []
+        let urls =
+            pasteboard.readObjects(
+                forClasses: [NSURL.self],
+                options: options) as? [URL] ?? []
         return urls.isEmpty ? nil : urls
     }
 }

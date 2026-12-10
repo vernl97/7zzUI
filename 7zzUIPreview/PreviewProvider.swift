@@ -46,7 +46,8 @@ struct ArchiveListing {
         do {
             archive = try SZKArchive(at: url, passwordProvider: nil, isCancelled: nil)
         } catch let error as NSError {
-            let reason = error.domain == SZKErrorDomain && error.code == SZKError.Code.passwordRequired.rawValue
+            let reason =
+                error.domain == SZKErrorDomain && error.code == SZKError.Code.passwordRequired.rawValue
                 ? String(localized: "The list of files is encrypted. Open the archive in 7zzUI to enter the password.")
                 : error.localizedDescription
             return page(title: name, summary: escape(reason), rows: "")
@@ -59,8 +60,10 @@ struct ArchiveListing {
             let (sum, overflow) = $0.addingReportingOverflow($1.uncompressedSize?.uint64Value ?? 0)
             return overflow ? UInt64.max : sum
         }
-        let count = files.count == 1 ? String(localized: "1 file")
-                                     : String(localized: "\(files.count) files")
+        let count =
+            files.count == 1
+            ? String(localized: "1 file")
+            : String(localized: "\(files.count) files")
         var summary = "\(escape(archive.formatName)) · \(count) · \(bytes(total))"
         if let packed = archive.physicalSize?.uint64Value, total > 0 {
             summary += " · " + String(localized: "\(bytes(packed)) on disk")
@@ -70,22 +73,25 @@ struct ArchiveListing {
         }
 
         let entries = archive.entries
-        let visible: [SZKArchiveEntry] = if entries.count <= Self.maximumSorted {
-            Array(entries.sorted {
-                $0.path.localizedStandardCompare($1.path) == .orderedAscending
-            }.prefix(Self.maximumRows))
-        } else {
-            Array(entries.prefix(Self.maximumRows))
-        }
+        let visible: [SZKArchiveEntry] =
+            if entries.count <= Self.maximumSorted {
+                Array(
+                    entries.sorted {
+                        $0.path.localizedStandardCompare($1.path) == .orderedAscending
+                    }.prefix(Self.maximumRows))
+            } else {
+                Array(entries.prefix(Self.maximumRows))
+            }
         var rows = ""
         for entry in visible {
             let depth = entry.path.split(separator: "/").count - 1
             let leaf = (entry.path as NSString).lastPathComponent
             let icon = entry.isDirectory ? "📁" : (entry.isEncrypted ? "🔒" : "📄")
             let size = entry.isDirectory ? "" : (entry.uncompressedSize.map { bytes($0.uint64Value) } ?? "")
-            let date = entry.modificationDate.map {
-                $0.formatted(date: .abbreviated, time: .shortened)
-            } ?? ""
+            let date =
+                entry.modificationDate.map {
+                    $0.formatted(date: .abbreviated, time: .shortened)
+                } ?? ""
             rows += """
                 <tr><td class="name" style="padding-left:\(8 + depth * 16)px">\(icon) \(escape(leaf))</td>\
                 <td class="num">\(size)</td><td class="date">\(escape(date))</td></tr>

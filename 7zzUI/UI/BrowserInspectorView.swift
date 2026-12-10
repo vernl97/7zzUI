@@ -20,8 +20,9 @@ struct BrowserInspectorView: View {
             VStack(alignment: .leading, spacing: 16) {
                 if let level = browser.current {
                     if browser.selection.count == 1,
-                       let id = browser.selection.first,
-                       let node = level.tree.node(id) {
+                        let id = browser.selection.first,
+                        let node = level.tree.node(id)
+                    {
                         singleNodeView(node, in: level)
                     } else if browser.selection.count > 1 {
                         multiSelectionView(in: level)
@@ -76,7 +77,8 @@ struct BrowserInspectorView: View {
             InspectorRow(label: "Packed", value: node.packedSize.map(Display.bytes) ?? "--")
             InspectorRow(label: "Ratio", value: node.ratioDescription.isEmpty ? "--" : node.ratioDescription)
             InspectorRow(label: "Method", value: node.method.isEmpty ? "--" : node.method)
-            InspectorRow(label: "Modified", value: node.modified?.formatted(date: .abbreviated, time: .shortened) ?? "--")
+            InspectorRow(
+                label: "Modified", value: node.modified?.formatted(date: .abbreviated, time: .shortened) ?? "--")
             if !node.checksumDescription.isEmpty {
                 InspectorRow(label: "CRC-32", value: node.checksumDescription, monospaced: true)
             }
@@ -142,7 +144,10 @@ struct BrowserInspectorView: View {
             InspectorRow(label: "Format", value: level.archive.formatName)
             InspectorRow(
                 label: "Items",
-                value: String(localized: "\(Display.count(UInt64(tree.fileCount), .file)), \(Display.count(UInt64(tree.folderCount), .folder))")
+                value: String(
+                    localized:
+                        "\(Display.count(UInt64(tree.fileCount), .file)), \(Display.count(UInt64(tree.folderCount), .folder))"
+                )
             )
             InspectorRow(label: "Uncompressed", value: Display.bytes(tree.totalSize))
             if let packed = tree.totalPackedSize, packed > 0 {

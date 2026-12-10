@@ -8,6 +8,7 @@
 //
 
 import XCTest
+
 @testable import _7zzUI
 
 @MainActor
@@ -15,16 +16,18 @@ final class PermissionsTests: XCTestCase {
     private let finderStart = Date(timeIntervalSince1970: 1_800_000_000)
 
     func testAMenuLoadedSinceTheFinderStartedIsFine() {
-        let (status, _) = PermissionReport.finderMenuLoad(lastBeat: finderStart.addingTimeInterval(2),
-                                                          finderLaunched: finderStart)
+        let (status, _) = PermissionReport.finderMenuLoad(
+            lastBeat: finderStart.addingTimeInterval(2),
+            finderLaunched: finderStart)
         XCTAssertEqual(status, .ok)
     }
 
     func testAMenuNotLoadedSinceTheFinderRestartedIsAProblem() {
         // The case this check exists for: switched on, failed to launch, and
         // the Finder not trying again until it is relaunched.
-        let (status, detail) = PermissionReport.finderMenuLoad(lastBeat: finderStart.addingTimeInterval(-600),
-                                                               finderLaunched: finderStart)
+        let (status, detail) = PermissionReport.finderMenuLoad(
+            lastBeat: finderStart.addingTimeInterval(-600),
+            finderLaunched: finderStart)
         XCTAssertEqual(status, .problem)
         XCTAssertTrue(detail.contains("Relaunch"), detail)
     }
@@ -47,8 +50,9 @@ final class PermissionsTests: XCTestCase {
     }
 
     func testAGrantedFolderIsListedAndCanBeForgotten() throws {
-        let folder = URL(filePath: NSTemporaryDirectory()).appending(component: "Granted-\(UUID().uuidString)",
-                                                                     directoryHint: .isDirectory)
+        let folder = URL(filePath: NSTemporaryDirectory()).appending(
+            component: "Granted-\(UUID().uuidString)",
+            directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
 
@@ -62,8 +66,9 @@ final class PermissionsTests: XCTestCase {
     }
 
     func testAFolderThatIsGoneNeedsAttention() throws {
-        let folder = URL(filePath: NSTemporaryDirectory()).appending(component: "Gone-\(UUID().uuidString)",
-                                                                     directoryHint: .isDirectory)
+        let folder = URL(filePath: NSTemporaryDirectory()).appending(
+            component: "Gone-\(UUID().uuidString)",
+            directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         FolderAccess.shared.grant(folder)
         defer { FolderAccess.shared.forget(folder) }

@@ -96,12 +96,14 @@ final class StylerView: NSView {
         lockLastColumnEdge(table)
         let index = header.column(at: point)
         if index >= 0, index < table.tableColumns.count,
-           let first = table.tableColumns.first(where: { !$0.isHidden }) {
+            let first = table.tableColumns.first(where: { !$0.isHidden })
+        {
             lockedFirst = (table, first, table.allowsColumnReordering)
             if table.tableColumns[index] === first { table.allowsColumnReordering = false }
         }
         guard index >= 0, index < table.tableColumns.count,
-              let cell = table.tableColumns[index].headerCell as? FinderHeaderCell else { return }
+            let cell = table.tableColumns[index].headerCell as? FinderHeaderCell
+        else { return }
         let frame = header.headerRect(ofColumn: index)
         pressedCell = (cell, frame, header)
         cell.setPressed(true, frame: frame, in: header)
@@ -119,7 +121,8 @@ final class StylerView: NSView {
     private func lockLastColumnEdge(_ table: NSTableView) {
         let visible = table.tableColumns.filter { !$0.isHidden }
         for column in visible {
-            let mask: NSTableColumn.ResizingOptions = column === visible.last
+            let mask: NSTableColumn.ResizingOptions =
+                column === visible.last
                 ? .autoresizingMask : [.autoresizingMask, .userResizingMask]
             if column.resizingMask != mask { column.resizingMask = mask }
         }
@@ -177,7 +180,7 @@ final class FinderHeaderCell: NSTableHeaderCell {
     func setPressed(_ flag: Bool, frame: NSRect, in view: NSView) {
         guard isPressed != flag else { return }
         isPressed = flag
-        view.setNeedsDisplay(view.bounds) // whole header: the neighbour's divider changes too
+        view.setNeedsDisplay(view.bounds)  // whole header: the neighbour's divider changes too
         view.displayIfNeeded()
     }
 
@@ -186,7 +189,9 @@ final class FinderHeaderCell: NSTableHeaderCell {
         setPressed(flag, frame: cellFrame, in: controlView)
     }
 
-    override func trackMouse(with theEvent: NSEvent, in cellFrame: NSRect, of controlView: NSView, untilMouseUp flag: Bool) -> Bool {
+    override func trackMouse(
+        with theEvent: NSEvent, in cellFrame: NSRect, of controlView: NSView, untilMouseUp flag: Bool
+    ) -> Bool {
         setPressed(true, frame: cellFrame, in: controlView)
         defer { setPressed(false, frame: cellFrame, in: controlView) }
         return super.trackMouse(with: theEvent, in: cellFrame, of: controlView, untilMouseUp: flag)
@@ -218,11 +223,13 @@ final class FinderHeaderCell: NSTableHeaderCell {
         // cells underneath (like Size) are trailing-aligned.
         paragraph.alignment = .natural
         paragraph.lineBreakMode = .byTruncatingTail
-        let text = NSAttributedString(string: stringValue, attributes: [
-            .font: font ?? NSFont.systemFont(ofSize: NSFont.smallSystemFontSize, weight: .medium),
-            .foregroundColor: (isSorted || pressed) ? NSColor.labelColor : NSColor.secondaryLabelColor,
-            .paragraphStyle: paragraph,
-        ])
+        let text = NSAttributedString(
+            string: stringValue,
+            attributes: [
+                .font: font ?? NSFont.systemFont(ofSize: NSFont.smallSystemFontSize, weight: .medium),
+                .foregroundColor: (isSorted || pressed) ? NSColor.labelColor : NSColor.secondaryLabelColor,
+                .paragraphStyle: paragraph,
+            ])
 
         // Align the first visible column header directly under the green traffic
         // light when the window has one, and draw hairline dividers between
@@ -232,20 +239,24 @@ final class FinderHeaderCell: NSTableHeaderCell {
         // short dividers on either side of it are skipped.
         let previousPressed: Bool = {
             guard let table, let column, let i = table.tableColumns.firstIndex(of: column), i > 0,
-                  let previous = table.tableColumns[i - 1].headerCell as? FinderHeaderCell else { return false }
+                let previous = table.tableColumns[i - 1].headerCell as? FinderHeaderCell
+            else { return false }
             return previous.isPressed
         }()
         if !isFirstVisible && !pressed && !previousPressed {
             NSColor.separatorColor.setFill()
-            NSRect(x: cellFrame.minX, y: cellFrame.minY + 5,
-                   width: 1, height: max(0, cellFrame.height - 10)).fill()
+            NSRect(
+                x: cellFrame.minX, y: cellFrame.minY + 5,
+                width: 1, height: max(0, cellFrame.height - 10)
+            ).fill()
         }
         var frame = cellFrame.insetBy(dx: 6, dy: 0)
         if isFirstVisible,
-           let window = controlView.window,
-           let zoomButton = window.standardWindowButton(.zoomButton),
-           !zoomButton.isHidden,
-           zoomButton.superview != nil {
+            let window = controlView.window,
+            let zoomButton = window.standardWindowButton(.zoomButton),
+            !zoomButton.isHidden,
+            zoomButton.superview != nil
+        {
             let zoomInHeader = controlView.convert(zoomButton.bounds, from: zoomButton)
             let targetX = zoomInHeader.minX - 8
             if targetX > frame.minX, targetX < cellFrame.maxX - 24 {
@@ -256,12 +267,15 @@ final class FinderHeaderCell: NSTableHeaderCell {
         }
         if isSorted { frame.size.width -= 14 }
         let height = text.size().height
-        text.draw(in: NSRect(x: frame.minX, y: frame.midY - height / 2,
-                             width: max(0, frame.width), height: height))
+        text.draw(
+            in: NSRect(
+                x: frame.minX, y: frame.midY - height / 2,
+                width: max(0, frame.width), height: height))
 
         if isSorted, let sorting {
-            drawSortIndicator(withFrame: cellFrame, in: controlView,
-                              ascending: sorting.ascending, priority: 0)
+            drawSortIndicator(
+                withFrame: cellFrame, in: controlView,
+                ascending: sorting.ascending, priority: 0)
         }
     }
 }

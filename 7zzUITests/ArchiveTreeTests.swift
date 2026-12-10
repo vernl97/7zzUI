@@ -9,6 +9,7 @@
 //
 
 import XCTest
+
 @testable import _7zzUI
 
 final class ArchiveTreeTests: XCTestCase {
@@ -17,7 +18,7 @@ final class ArchiveTreeTests: XCTestCase {
 
     func testFoldersTheArchiveNeverMentionsAreImplied() throws {
         let tree = ArchiveTree(records: [
-            EntryRecord(index: 0, path: "a/b/c.txt", size: 10, packedSize: 4),
+            EntryRecord(index: 0, path: "a/b/c.txt", size: 10, packedSize: 4)
         ])
         let a = try XCTUnwrap(tree.roots.first)
         XCTAssertEqual(a.name, "a")
@@ -104,7 +105,7 @@ final class ArchiveTreeTests: XCTestCase {
 
     func testAnImpliedFolderSelectsItsContentsOnly() throws {
         let tree = ArchiveTree(records: [
-            EntryRecord(index: 7, path: "implied/file", size: 1),
+            EntryRecord(index: 7, path: "implied/file", size: 1)
         ])
         let implied = try XCTUnwrap(tree.roots.first)
         XCTAssertEqual(tree.entryIndexes(for: [implied.id]), IndexSet([7]))
@@ -162,8 +163,9 @@ final class ArchiveTreeTests: XCTestCase {
         XCTAssertEqual(names(.documents), ["notes.txt"])
         XCTAssertEqual(names(.archives), ["backup.tar.gz"])
         XCTAssertEqual(names(.encrypted), ["secret.bin"])
-        XCTAssertEqual(tree.matches("cat", filter: .sourceCode, comparators: []).count, 0,
-                       "search and filter narrow together")
+        XCTAssertEqual(
+            tree.matches("cat", filter: .sourceCode, comparators: []).count, 0,
+            "search and filter narrow together")
     }
 
     // MARK: - Display

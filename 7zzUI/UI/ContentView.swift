@@ -41,7 +41,11 @@ struct ContentView: View {
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: dropSide)
         .animation(reduceMotion ? nil : .default, value: isEmpty)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.width
+        } action: {
+            width = $0
+        }
         // Item providers rather than `dropDestination(for:)`: a Finder drag
         // arrives as `public.file-url` plus a sandbox extension for each
         // item, and this is the path that hands both over intact. One
@@ -103,10 +107,13 @@ struct ContentView: View {
     private var subtitle: String {
         var parts: [String] = []
         if !model.stagedArchives.isEmpty {
-            parts.append(String(AttributedString(localized: "^[\(model.stagedArchives.count) archive](inflect: true)").characters))
+            parts.append(
+                String(
+                    AttributedString(localized: "^[\(model.stagedArchives.count) archive](inflect: true)").characters))
         }
         if !model.stagedItems.isEmpty {
-            parts.append(String(AttributedString(localized: "^[\(model.stagedItems.count) item](inflect: true)").characters))
+            parts.append(
+                String(AttributedString(localized: "^[\(model.stagedItems.count) item](inflect: true)").characters))
         }
         return parts.joined(separator: " · ")
     }
@@ -152,7 +159,7 @@ private struct WindowDropDelegate: DropDelegate {
         Task {
             let urls = await fileURLs(from: providers)
             switch target {
-            case .extract:  model.acceptDrop(urls)
+            case .extract: model.acceptDrop(urls)
             case .compress: model.stage(urls)
             }
         }
@@ -170,10 +177,12 @@ private struct DropOverlay: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            DropChoice(title: "Extract", subtitle: "Gather archives to extract",
-                       symbol: "arrow.down.document", isActive: side == .extract)
-            DropChoice(title: "Compress", subtitle: "Gather into a new archive",
-                       symbol: "archivebox", isActive: side == .compress)
+            DropChoice(
+                title: "Extract", subtitle: "Gather archives to extract",
+                symbol: "arrow.down.document", isActive: side == .extract)
+            DropChoice(
+                title: "Compress", subtitle: "Gather into a new archive",
+                symbol: "archivebox", isActive: side == .compress)
         }
         .padding(16)
         .background(.regularMaterial)

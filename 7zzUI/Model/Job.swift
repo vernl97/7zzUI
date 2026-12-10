@@ -128,7 +128,7 @@ final class Job: Identifiable {
     var isExtraction: Bool {
         switch request {
         case .extract, .extractEntries: true
-        case .compress, .test:          false
+        case .compress, .test: false
         }
     }
 
@@ -144,7 +144,7 @@ final class Job: Identifiable {
     var browsableArchive: URL? {
         switch request {
         case .extract(let archive, _, _), .test(let archive): archive
-        default:                                         nil
+        default: nil
         }
     }
 
@@ -223,7 +223,8 @@ final class Job: Identifiable {
         rate.record(progress.completedBytes)
         archiveRate.record(progress.archiveBytesRead)
         bytesPerSecond = rate.bytesPerSecond
-        secondsRemaining = totalBytes > 0
+        secondsRemaining =
+            totalBytes > 0
             ? rate.secondsRemaining(completed: completedBytes, total: totalBytes)
             : archiveRate.secondsRemaining(completed: archiveBytesRead, total: archiveSize)
     }
@@ -307,7 +308,8 @@ final class Job: Identifiable {
     var skippedDetail: String? {
         guard let errors = outcome?.entryErrors, !errors.isEmpty else { return nil }
         let lines = errors.prefix(20).map { error in
-            let name = (error.userInfo[NSFilePathErrorKey] as? String)
+            let name =
+                (error.userInfo[NSFilePathErrorKey] as? String)
                 .map { ($0 as NSString).lastPathComponent } ?? "?"
             return "\(name): \(error.archiveDescription.lowercased())"
         }
@@ -334,15 +336,18 @@ final class Job: Identifiable {
                 parts.append(Display.remaining(secondsRemaining))
             }
             if parts.isEmpty {
-                parts.append(isExtraction || isTest ? String(localized: "Reading the archive") : String(localized: "Scanning"))
+                parts.append(
+                    isExtraction || isTest ? String(localized: "Reading the archive") : String(localized: "Scanning"))
             }
             return parts.joined(separator: " · ")
         case .paused:
             if totalBytes > 0 {
-                return "\(String(localized: "Paused")) · \(String(localized: "\(Display.bytes(completedBytes)) of \(Display.bytes(totalBytes))"))"
+                return
+                    "\(String(localized: "Paused")) · \(String(localized: "\(Display.bytes(completedBytes)) of \(Display.bytes(totalBytes))"))"
             }
             if archiveSize > 0, archiveBytesRead > 0 {
-                return "\(String(localized: "Paused")) · \(String(localized: "\(Display.bytes(archiveBytesRead)) of \(Display.bytes(archiveSize))"))"
+                return
+                    "\(String(localized: "Paused")) · \(String(localized: "\(Display.bytes(archiveBytesRead)) of \(Display.bytes(archiveSize))"))"
             }
             return String(localized: "Paused")
         case .finished:
@@ -377,10 +382,10 @@ nonisolated extension Error {
 }
 
 #if DEBUG
-extension Job {
-    /// Previews have no transfer to measure a rate from.
-    func seedSecondsRemainingForPreview(_ seconds: TimeInterval) {
-        secondsRemaining = seconds
+    extension Job {
+        /// Previews have no transfer to measure a rate from.
+        func seedSecondsRemainingForPreview(_ seconds: TimeInterval) {
+            secondsRemaining = seconds
+        }
     }
-}
 #endif

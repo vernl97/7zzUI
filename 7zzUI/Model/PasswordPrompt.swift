@@ -21,8 +21,10 @@ final class PasswordPrompt: Identifiable {
 
     private var finish: ((PasswordAnswer?) -> Void)?
 
-    init(archiveName: String, incorrect: Bool, offersKeychain: Bool,
-         finish: @escaping (PasswordAnswer?) -> Void) {
+    init(
+        archiveName: String, incorrect: Bool, offersKeychain: Bool,
+        finish: @escaping (PasswordAnswer?) -> Void
+    ) {
         self.archiveName = archiveName
         self.incorrect = incorrect
         self.offersKeychain = offersKeychain

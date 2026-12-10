@@ -8,6 +8,7 @@
 
 import Security
 import XCTest
+
 @testable import _7zzUI
 
 /// True when the test host is signed with a real team ID (local Xcode builds)
@@ -19,9 +20,11 @@ nonisolated func hasSignedTeamIdentifier() -> Bool {
     var staticCode: SecStaticCode?
     guard SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode else { return false }
     var info: CFDictionary?
-    guard SecCodeCopySigningInformation(staticCode, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
-          let dict = info as? [String: Any],
-          let team = dict[kSecCodeInfoTeamIdentifier as String] as? String
+    guard
+        SecCodeCopySigningInformation(staticCode, SecCSFlags(rawValue: kSecCSSigningInformation), &info)
+            == errSecSuccess,
+        let dict = info as? [String: Any],
+        let team = dict[kSecCodeInfoTeamIdentifier as String] as? String
     else { return false }
     return !team.isEmpty
 }

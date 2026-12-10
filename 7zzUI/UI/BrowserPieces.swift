@@ -179,9 +179,12 @@ struct StatusBar: View {
                             }
                             if browser.levels.count > 1 {
                                 (level.isInPlace ? Text("Read in place") : Text("Unpacked to a temporary file"))
-                                    .help(level.isInPlace
-                                          ? Text("Read straight out of the archive around it")
-                                          : Text("The archive around it compresses its contents, so this one was unpacked first"))
+                                    .help(
+                                        level.isInPlace
+                                            ? Text("Read straight out of the archive around it")
+                                            : Text(
+                                                "The archive around it compresses its contents, so this one was unpacked first"
+                                            ))
                             }
                         }
                     }
@@ -200,7 +203,10 @@ struct StatusBar: View {
             if browser.isShowingMatches {
                 return Display.count(UInt64(browser.matches.count), .match)
             }
-            return String(localized: "\(Display.count(UInt64(tree.fileCount), .file)), \(Display.count(UInt64(tree.folderCount), .folder))")
+            return String(
+                localized:
+                    "\(Display.count(UInt64(tree.fileCount), .file)), \(Display.count(UInt64(tree.folderCount), .folder))"
+            )
         }
         return String(localized: "\(browser.selection.count) selected — \(browser.extractionSummary)")
     }

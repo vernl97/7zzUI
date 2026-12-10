@@ -6,8 +6,9 @@
 //  engine as "everything", as a wild pointer, or as a C++ exception.
 //
 
-import XCTest
 import SevenZipKit
+import XCTest
+
 @testable import _7zzUI
 
 final class EngineSafetyTests: XCTestCase {
@@ -59,7 +60,7 @@ final class EngineSafetyTests: XCTestCase {
 
     func testAStringWithNoUTF8FormIsRefused() async throws {
         let archive = try await makeArchive()
-        let lone = String(utf16CodeUnits: [0xD800], count: 1)   // unpaired surrogate
+        let lone = String(utf16CodeUnits: [0xD800], count: 1)  // unpaired surrogate
         do {
             _ = try await archive.hash(nil, methods: [lone])
             XCTFail("expected a failure")

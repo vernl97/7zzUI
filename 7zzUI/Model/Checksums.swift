@@ -80,15 +80,17 @@ final class ChecksumModel {
 
     /// Everything the engine offers, in the order people look for them.
     static var availableMethods: [String] {
-        let preferred = ["CRC32", "CRC64", "MD5", "SHA1", "SHA256", "SHA384", "SHA512",
-                         "SHA3-256", "XXH64", "BLAKE2sp"]
+        let preferred = [
+            "CRC32", "CRC64", "MD5", "SHA1", "SHA256", "SHA384", "SHA512",
+            "SHA3-256", "XXH64", "BLAKE2sp",
+        ]
         let engine = SevenZip.hashMethods
         return preferred.filter(engine.contains) + engine.filter { !preferred.contains($0) }.sorted()
     }
 
     func toggle(_ method: String) {
         if let position = methods.firstIndex(of: method) {
-            guard methods.count > 1 else { return }   // one at least
+            guard methods.count > 1 else { return }  // one at least
             methods.remove(at: position)
         } else {
             // Keep the display order, whatever order they were ticked in.
@@ -136,13 +138,14 @@ final class ChecksumModel {
                     if generation == run { report = result }
                 case .entries(let archive, let indexes, _, let password):
                     let provider: PasswordProvider? = password.map { value in { @Sendable in value } }
-                    let result = try await archive.hash(indexes, methods: methods,
-                                                        password: provider, onProgress: progress)
+                    let result = try await archive.hash(
+                        indexes, methods: methods,
+                        password: provider, onProgress: progress)
                     if generation == run { report = result }
                 }
             } catch is CancellationError {
                 if generation == run { wasStopped = true }
-            } catch where error.sevenZipCode == .cancelled {
+            } catch  where error.sevenZipCode == .cancelled {
                 if generation == run { wasStopped = true }
             } catch {
                 if generation == run { problem = error.archiveDescription }
@@ -297,9 +300,11 @@ nonisolated struct TestReport: Sendable, Identifiable {
         for item in report.items where !item.isDirectory {
             seen.insert(item.path)
             let problem = problems[item.path]
-            rows.append(Row(id: rows.count, path: item.path, size: item.size,
-                            checksum: problem == nil ? (item.digests.first ?? "") : "",
-                            problem: problem))
+            rows.append(
+                Row(
+                    id: rows.count, path: item.path, size: item.size,
+                    checksum: problem == nil ? (item.digests.first ?? "") : "",
+                    problem: problem))
         }
         // An entry that failed before it produced any data never reaches
         // the hash; it still belongs in the report.
@@ -312,17 +317,21 @@ nonisolated struct TestReport: Sendable, Identifiable {
 
     var summary: String {
         if isHealthy {
-            return String(localized: "All \(Display.count(UInt64(fileCount), .file)) are intact (\(Display.bytes(byteCount))).")
+            return String(
+                localized: "All \(Display.count(UInt64(fileCount), .file)) are intact (\(Display.bytes(byteCount))).")
         }
-        return String(localized: "\(Display.count(UInt64(failedCount), .problem)) in \(Display.count(UInt64(fileCount), .file)).")
+        return String(
+            localized: "\(Display.count(UInt64(failedCount), .problem)) in \(Display.count(UInt64(fileCount), .file)).")
     }
 
     /// Plain text, for saving next to the archive or pasting into a ticket.
     var text: String {
-        var lines = [String(localized: "7zzUI integrity report"),
-                     String(localized: "Archive: \(archiveName)"),
-                     String(localized: "Tested: \(date.formatted(date: .long, time: .standard))"),
-                     String(localized: "Result: \(summary)"), ""]
+        var lines = [
+            String(localized: "7zzUI integrity report"),
+            String(localized: "Archive: \(archiveName)"),
+            String(localized: "Tested: \(date.formatted(date: .long, time: .standard))"),
+            String(localized: "Result: \(summary)"), "",
+        ]
         lines += generalProblems.map { "ERROR  \($0)" }
         for row in rows {
             if let problem = row.problem {

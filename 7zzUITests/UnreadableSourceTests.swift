@@ -7,8 +7,9 @@
 //  not fail the archive that holds everything else.
 //
 
-import XCTest
 import SevenZipKit
+import XCTest
+
 @testable import _7zzUI
 
 final class UnreadableSourceTests: XCTestCase {
@@ -50,8 +51,9 @@ final class UnreadableSourceTests: XCTestCase {
         let outcome = try await Archive.create(at: archive, from: [fixtures.tree], format: format)
 
         XCTAssertEqual(outcome.entryErrors.count, 1)
-        XCTAssertEqual((outcome.entryErrors.first?.userInfo[NSFilePathErrorKey] as? String)
-            .map { ($0 as NSString).lastPathComponent }, "secret.txt")
+        XCTAssertEqual(
+            (outcome.entryErrors.first?.userInfo[NSFilePathErrorKey] as? String)
+                .map { ($0 as NSString).lastPathComponent }, "secret.txt")
         XCTAssertEqual(outcome.entryErrors.first?.sevenZipCode, .unreadable)
 
         // Everything else went in. The skipped file is not there at all — not
@@ -86,8 +88,9 @@ final class UnreadableSourceTests: XCTestCase {
         let (readable, unreadable) = JobQueue.partitionReadable([fixtures.tree, closed])
         XCTAssertEqual(readable, [fixtures.tree])
         XCTAssertEqual(unreadable.count, 1)
-        XCTAssertEqual(unreadable.first?.userInfo[NSFilePathErrorKey] as? String,
-                       closed.path(percentEncoded: false))
+        XCTAssertEqual(
+            unreadable.first?.userInfo[NSFilePathErrorKey] as? String,
+            closed.path(percentEncoded: false))
         XCTAssertEqual(unreadable.first?.sevenZipCode, .unreadable)
     }
 
@@ -101,8 +104,9 @@ final class UnreadableSourceTests: XCTestCase {
     @MainActor
     func testTheRowSaysWhatWasSkipped() throws {
         let job = Job(.test(archive: fixtures.path("x.7z")))
-        let error = NSError(domain: SZKErrorDomain, code: SZKError.Code.unreadable.rawValue,
-                            userInfo: [NSFilePathErrorKey: "/Users/someone/Pictures/Photos Library.photoslibrary"])
+        let error = NSError(
+            domain: SZKErrorDomain, code: SZKError.Code.unreadable.rawValue,
+            userInfo: [NSFilePathErrorKey: "/Users/someone/Pictures/Photos Library.photoslibrary"])
         job.begin()
         job.finish(ArchiveOutcome(files: 10, entryErrors: [error]), at: fixtures.path("x.7z"))
         XCTAssertTrue(job.finishedWithSkips)

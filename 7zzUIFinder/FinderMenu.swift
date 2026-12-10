@@ -16,9 +16,9 @@ import OSLog
 final class FinderMenu: FIFinderSync {
     /// The bundle that carries this extension: `7zzUI.app/Contents/PlugIns/…`.
     private let appURL = Bundle.main.bundleURL
-        .deletingLastPathComponent()   // PlugIns
-        .deletingLastPathComponent()   // Contents
-        .deletingLastPathComponent()   // 7zzUI.app
+        .deletingLastPathComponent()  // PlugIns
+        .deletingLastPathComponent()  // Contents
+        .deletingLastPathComponent()  // 7zzUI.app
 
     override init() {
         super.init()
@@ -36,8 +36,10 @@ final class FinderMenu: FIFinderSync {
     }
 
     private func updateDirectories() {
-        let volumes = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil,
-                                                             options: [.skipHiddenVolumes]) ?? []
+        let volumes =
+            FileManager.default.mountedVolumeURLs(
+                includingResourceValuesForKeys: nil,
+                options: [.skipHiddenVolumes]) ?? []
         FIFinderSyncController.default().directoryURLs = Set(volumes + [URL(filePath: "/")])
     }
 
@@ -45,7 +47,7 @@ final class FinderMenu: FIFinderSync {
 
     override func menu(for menuKind: FIMenuKind) -> NSMenu? {
         guard menuKind == .contextualMenuForItems,
-              let items = FIFinderSyncController.default().selectedItemURLs(), !items.isEmpty
+            let items = FIFinderSyncController.default().selectedItemURLs(), !items.isEmpty
         else { return nil }
         FinderMenuHeartbeat.beat()
 
@@ -78,9 +80,11 @@ final class FinderMenu: FIFinderSync {
         guard let format = action.quickFormat else { return action.title }
         // The app keeps a plain file's own extension (`notes.txt.zip`) and only
         // drops one that is itself an archive's, so the title says the same.
-        let stem = items.count == 1
-            ? (Self.looksLikeArchive(items[0]) ? items[0].deletingPathExtension().lastPathComponent
-                                               : items[0].lastPathComponent)
+        let stem =
+            items.count == 1
+            ? (Self.looksLikeArchive(items[0])
+                ? items[0].deletingPathExtension().lastPathComponent
+                : items[0].lastPathComponent)
             : String(localized: "Archive")
         return String(localized: "Add to “\(stem).\(format)”")
     }
@@ -128,8 +132,10 @@ final class FinderMenu: FIFinderSync {
         // Services will not pass on what the sender has no access to.
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = true
-        NSWorkspace.shared.open([request], withApplicationAt: appURL,
-                                configuration: configuration) { [log] _, error in
+        NSWorkspace.shared.open(
+            [request], withApplicationAt: appURL,
+            configuration: configuration
+        ) { [log] _, error in
             if let error {
                 FinderHandoff.discard(request)
                 log.error("could not open 7zzUI: \(error.localizedDescription, privacy: .public)")

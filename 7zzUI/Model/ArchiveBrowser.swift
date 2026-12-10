@@ -76,8 +76,9 @@ final class ArchiveBrowser {
 
     var selection: Set<ArchiveNode.ID> = []
     var sortOrder: [KeyPathComparator<ArchiveNode>] = [
-        KeyPathComparator(\ArchiveNode.name, comparator: .localizedStandard),
-    ] {
+        KeyPathComparator(\ArchiveNode.name, comparator: .localizedStandard)
+    ]
+    {
         didSet { resort() }
     }
     var searchText = "" {
@@ -135,8 +136,10 @@ final class ArchiveBrowser {
     /// Scratch subfolders queued for deletion once active drags finish reading.
     private var deferredDeletions: [URL] = []
 
-    init(url: URL, preferences: Preferences, queue: JobQueue,
-         interaction: (any JobInteraction)? = nil) {
+    init(
+        url: URL, preferences: Preferences, queue: JobQueue,
+        interaction: (any JobInteraction)? = nil
+    ) {
         self.url = url
         self.preferences = preferences
         self.queue = queue
@@ -186,21 +189,25 @@ final class ArchiveBrowser {
                 // dropped, and every extract or preview asked again. Not
                 // kept when nothing is encrypted, or an add would encrypt
                 // new entries with a stale one.
-                let needsPassword = archive.hasEncryptedHeader
+                let needsPassword =
+                    archive.hasEncryptedHeader
                     || archive.entries.contains(where: \.isEncrypted)
-                let level = await makeLevel(archive, title: url.lastPathComponent,
-                                            password: needsPassword ? password : nil,
-                                            isInPlace: false)
+                let level = await makeLevel(
+                    archive, title: url.lastPathComponent,
+                    password: needsPassword ? password : nil,
+                    isInPlace: false)
                 withoutHistory { levels = [level] }
                 phase = .ready
                 if editor == nil { editor = ArchiveEditor(url: url, scratch: scratch) }
                 break
-            } catch where error.isPasswordProblem {
+            } catch  where error.isPasswordProblem {
                 // A saved password the archive refused is stale; drop it so
                 // it does not fail again on every open.
                 await discardStaleKeychainPassword(password)
-                guard let answer = await askPassword(for: url.lastPathComponent, incorrect: incorrect,
-                                                     offersKeychain: preferences.offersKeychain)
+                guard
+                    let answer = await askPassword(
+                        for: url.lastPathComponent, incorrect: incorrect,
+                        offersKeychain: preferences.offersKeychain)
                 else {
                     phase = .failed(String(localized: "This archive is encrypted."))
                     return
@@ -215,7 +222,8 @@ final class ArchiveBrowser {
         }
 
         if let wrapped = Self.wrappedArchive(in: levels[0].archive),
-           let node = levels[0].tree.allNodes.first(where: { $0.record?.index == wrapped }) {
+            let node = levels[0].tree.allNodes.first(where: { $0.record?.index == wrapped })
+        {
             await descend(into: node)
             // Going straight through the compressor is not a step to undo.
             backHistory = []
@@ -228,11 +236,11 @@ final class ArchiveBrowser {
     /// that happens to contain one zip is still a zip you may want to see.
     nonisolated static func wrappedArchive(in archive: Archive) -> Int? {
         guard compressorFormats.contains(archive.formatName),
-              archive.entries.count == 1,
-              let only = archive.entries.first,
-              !only.isDirectory,
-              ArchiveNaming.droppedArchiveExtensions.contains(
-                  (only.path as NSString).pathExtension.lowercased())
+            archive.entries.count == 1,
+            let only = archive.entries.first,
+            !only.isDirectory,
+            ArchiveNaming.droppedArchiveExtensions.contains(
+                (only.path as NSString).pathExtension.lowercased())
         else { return nil }
         return Int(only.index)
     }
@@ -242,14 +250,17 @@ final class ArchiveBrowser {
         "gzip", "bzip2", "xz", "zstd", "lzma", "lzma86", "Z",
     ]
 
-    private func makeLevel(_ archive: Archive, title: String, password: String?,
-                           isInPlace: Bool) async -> Level {
+    private func makeLevel(
+        _ archive: Archive, title: String, password: String?,
+        isInPlace: Bool
+    ) async -> Level {
         var tree = await Task.detached(priority: .userInitiated) {
             ArchiveTree(entries: archive.entries)
         }.value
         tree.sort(using: sortOrder)
-        return Level(archive: archive, tree: tree, title: title, password: password,
-                     isInPlace: isInPlace)
+        return Level(
+            archive: archive, tree: tree, title: title, password: password,
+            isInPlace: isInPlace)
     }
 
     // MARK: - Nested archives
@@ -258,8 +269,9 @@ final class ArchiveBrowser {
     /// than preview it. The same narrow list a drop uses — `.exe` opens in
     /// the engine, but a person double-clicking one wants to look at it.
     func looksLikeArchive(_ node: ArchiveNode) -> Bool {
-        !node.isDirectory && ArchiveNaming.droppedArchiveExtensions.contains(
-            (node.name as NSString).pathExtension.lowercased())
+        !node.isDirectory
+            && ArchiveNaming.droppedArchiveExtensions.contains(
+                (node.name as NSString).pathExtension.lowercased())
     }
 
     /// Opens `node` as an archive and pushes it onto the stack.
@@ -270,7 +282,7 @@ final class ArchiveBrowser {
     /// compressed stream cannot be read from the middle.
     func descend(into node: ArchiveNode) async {
         guard let level = current, let index = node.record?.index, !node.isDirectory,
-              activity == nil
+            activity == nil
         else { return }
 
         // In place first. The parent's password is not a guess worth making:
@@ -282,15 +294,16 @@ final class ArchiveBrowser {
                 let nested = try await level.archive.openEntry(index, password: provider(password))
                 push(await makeLevel(nested, title: node.name, password: password, isInPlace: true))
                 return
-            } catch where error.sevenZipCode == .unsupported {
+            } catch  where error.sevenZipCode == .unsupported {
                 // The ordinary case for anything compressed. Unpack it.
                 break inPlace
-            } catch where error.isPasswordProblem {
+            } catch  where error.isPasswordProblem {
                 guard let answer = await askPassword(for: node.name, incorrect: incorrect) else { return }
                 password = answer.password
                 incorrect = true
             } catch {
-                problem = String(localized: "“\(node.name)” could not be opened: \(error.archiveDescription.lowercased()).")
+                problem = String(
+                    localized: "“\(node.name)” could not be opened: \(error.archiveDescription.lowercased()).")
                 return
             }
         }
@@ -301,11 +314,13 @@ final class ArchiveBrowser {
         while true {
             do {
                 let nested = try await Archive.open(file, password: provider(password))
-                push(await makeLevel(nested, title: node.name,
-                                     password: nested.hasEncryptedHeader ? password : nil,
-                                     isInPlace: false))
+                push(
+                    await makeLevel(
+                        nested, title: node.name,
+                        password: nested.hasEncryptedHeader ? password : nil,
+                        isInPlace: false))
                 return
-            } catch where error.isPasswordProblem {
+            } catch  where error.isPasswordProblem {
                 guard let answer = await askPassword(for: node.name, incorrect: incorrect) else { return }
                 password = answer.password
                 incorrect = true
@@ -339,7 +354,8 @@ final class ArchiveBrowser {
         let target = ArchiveTree.components(of: path)
         let from = ArchiveTree.components(of: previous)
         if from.count > target.count, Array(from.prefix(target.count)) == target,
-           let left = levels[last].tree.folder(at: from.prefix(target.count + 1).joined(separator: "/")) {
+            let left = levels[last].tree.folder(at: from.prefix(target.count + 1).joined(separator: "/"))
+        {
             selection = [left.id]
         } else {
             selection = []
@@ -409,7 +425,8 @@ final class ArchiveBrowser {
 
     private func recordVisit(leaving old: [Level]) {
         guard !isRewritingHistory, !old.isEmpty else { return }
-        let moved = old.map(\.id) != levels.map(\.id)
+        let moved =
+            old.map(\.id) != levels.map(\.id)
             || old.map(\.folderPath) != levels.map(\.folderPath)
         guard moved else { return }
         backHistory.append(old)
@@ -434,7 +451,7 @@ final class ArchiveBrowser {
     /// The selected file, for the space bar.
     var previewableSelection: ArchiveNode? {
         guard selection.count == 1, let id = selection.first,
-              let node = current?.tree.node(id), !node.isDirectory
+            let node = current?.tree.node(id), !node.isDirectory
         else { return nil }
         return node
     }
@@ -454,11 +471,12 @@ final class ArchiveBrowser {
 
     private func discardExtracted() {
         let root = scratch.standardizedFileURL.pathComponents
-        let folders = Set(extracted.values.compactMap { url -> URL? in
-            let parts = url.standardizedFileURL.pathComponents
-            guard parts.count > root.count, Array(parts.prefix(root.count)) == root else { return nil }
-            return scratch.appending(component: parts[root.count], directoryHint: .isDirectory)
-        })
+        let folders = Set(
+            extracted.values.compactMap { url -> URL? in
+                let parts = url.standardizedFileURL.pathComponents
+                guard parts.count > root.count, Array(parts.prefix(root.count)) == root else { return nil }
+                return scratch.appending(component: parts[root.count], directoryHint: .isDirectory)
+            })
         extracted = [:]
         guard !folders.isEmpty else { return }
         if readers > 0 {
@@ -473,22 +491,27 @@ final class ArchiveBrowser {
         guard node.isDirectory || !indexes.isEmpty else { return nil }
         let key = "\(level.id)/\(node.id)"
         if let cached = extracted[key],
-           FileManager.default.fileExists(atPath: cached.path(percentEncoded: false)) {
+            FileManager.default.fileExists(atPath: cached.path(percentEncoded: false))
+        {
             return cached
         }
 
-        let folder = scratch.appending(component: "\(level.id.uuidString.prefix(8))-\(node.id)",
-                                       directoryHint: .isDirectory)
+        let folder = scratch.appending(
+            component: "\(level.id.uuidString.prefix(8))-\(node.id)",
+            directoryHint: .isDirectory)
         // A folder keeps the path it has in the archive, so a folder only
         // implied by the paths beneath it arrives with its name all the same.
-        let expected = node.isDirectory ? folder.appending(path: node.path, directoryHint: .isDirectory)
-                                        : folder.appending(component: node.name)
+        let expected =
+            node.isDirectory
+            ? folder.appending(path: node.path, directoryHint: .isDirectory)
+            : folder.appending(component: node.name)
         if indexes.isEmpty {
             // A folder with nothing in it: nothing for the engine to do.
             do {
                 try FileManager.default.createDirectory(at: expected, withIntermediateDirectories: true)
             } catch {
-                problem = String(localized: "“\(node.name)” could not be unpacked: \(error.localizedDescription.lowercased())")
+                problem = String(
+                    localized: "“\(node.name)” could not be unpacked: \(error.localizedDescription.lowercased())")
                 return nil
             }
             extracted[key] = expected
@@ -506,11 +529,12 @@ final class ArchiveBrowser {
             let activity = BrowserActivity(title: String(localized: "Unpacking “\(node.name)”"))
             let attempt = password
             let result: Result<ArchiveOutcome, any Error> = await perform(activity) {
-                try await level.archive.extract(indexes, to: folder,
-                                                paths: node.isDirectory ? .fullPaths : .flatten,
-                                                overwrite: .overwrite,
-                                                password: self.provider(attempt),
-                                                onProgress: self.progressSink(activity))
+                try await level.archive.extract(
+                    indexes, to: folder,
+                    paths: node.isDirectory ? .fullPaths : .flatten,
+                    overwrite: .overwrite,
+                    password: self.provider(attempt),
+                    onProgress: self.progressSink(activity))
             }
             switch result {
             case .success(let outcome) where outcome.entryErrors.isEmpty:
@@ -521,8 +545,9 @@ final class ArchiveBrowser {
                 var arrived = expected
                 if !FileManager.default.fileExists(atPath: expected.path(percentEncoded: false)) {
                     guard !node.isDirectory,
-                          let only = (try? FileManager.default.contentsOfDirectory(
-                              at: folder, includingPropertiesForKeys: nil))?.first
+                        let only =
+                            (try? FileManager.default.contentsOfDirectory(
+                                at: folder, includingPropertiesForKeys: nil))?.first
                     else {
                         problem = String(localized: "“\(node.name)” could not be unpacked under its own name.")
                         return nil
@@ -532,7 +557,8 @@ final class ArchiveBrowser {
                 extracted[key] = arrived
                 return arrived
             case .success(let outcome):
-                let reason = outcome.entryErrors.first?.archiveDescription.lowercased()
+                let reason =
+                    outcome.entryErrors.first?.archiveDescription.lowercased()
                     ?? String(localized: "unknown error")
                 problem = String(localized: "“\(node.name)” could not be unpacked: \(reason).")
                 return nil
@@ -546,7 +572,8 @@ final class ArchiveBrowser {
             case .failure(let error) where error is CancellationError || error.sevenZipCode == .cancelled:
                 return nil
             case .failure(let error):
-                problem = String(localized: "“\(node.name)” could not be unpacked: \(error.archiveDescription.lowercased()).")
+                problem = String(
+                    localized: "“\(node.name)” could not be unpacked: \(error.archiveDescription.lowercased()).")
                 return nil
             }
         }
@@ -566,9 +593,11 @@ final class ArchiveBrowser {
         await serialized {
             guard !self.isClosing else { return nil }
             guard let level = self.levels.first(where: { $0.id == level }),
-                  level.tree.node(node.id) === node
+                level.tree.node(node.id) === node
             else {
-                self.problem = String(localized: "“\(node.name)” is no longer where it was: the archive has changed since the drag began.")
+                self.problem = String(
+                    localized: "“\(node.name)” is no longer where it was: the archive has changed since the drag began."
+                )
                 return nil
             }
             return await self.extractForViewing(node, in: level)
@@ -618,13 +647,17 @@ final class ArchiveBrowser {
         } else {
             title = String(localized: "\(Display.count(UInt64(selection.count), .item)) from \(level.title)")
         }
-        queue.enqueue([.extractEntries(EntrySelection(archive: level.archive,
-                                                      archiveName: level.title,
-                                                      indexes: indexes,
-                                                      destination: folder,
-                                                      password: password,
-                                                      title: title,
-                                                      keychainURL: levels.count == 1 ? url : nil))])
+        queue.enqueue([
+            .extractEntries(
+                EntrySelection(
+                    archive: level.archive,
+                    archiveName: level.title,
+                    indexes: indexes,
+                    destination: folder,
+                    password: password,
+                    title: title,
+                    keychainURL: levels.count == 1 ? url : nil))
+        ])
     }
 
     /// The folder the root archive sits in: the natural default for both the
@@ -639,9 +672,11 @@ final class ArchiveBrowser {
         guard let level = current else { return }
         let indexes = selection.isEmpty ? nil : level.tree.entryIndexes(for: selection)
         var password = level.password
-        if password == nil, level.archive.entries.contains(where: {
-            $0.isEncrypted && (indexes?.contains(Int($0.index)) ?? true)
-        }) {
+        if password == nil,
+            level.archive.entries.contains(where: {
+                $0.isEncrypted && (indexes?.contains(Int($0.index)) ?? true)
+            })
+        {
             guard let answer = await askPassword(for: level.title, incorrect: false) else { return }
             password = answer.password
         }
@@ -650,9 +685,10 @@ final class ArchiveBrowser {
             let activity = BrowserActivity(title: String(localized: "Testing “\(level.title)”"))
             let attempt = password
             let result: Result<HashReport, any Error> = await perform(activity) {
-                try await level.archive.hash(indexes, methods: ["CRC32"],
-                                             password: self.provider(attempt),
-                                             onProgress: self.progressSink(activity))
+                try await level.archive.hash(
+                    indexes, methods: ["CRC32"],
+                    password: self.provider(attempt),
+                    onProgress: self.progressSink(activity))
             }
             switch result {
             case .success(let report):
@@ -680,7 +716,8 @@ final class ArchiveBrowser {
             case .failure(let error) where error is CancellationError || error.sevenZipCode == .cancelled:
                 return
             case .failure(let error):
-                problem = String(localized: "Testing “\(level.title)” did not work: \(error.archiveDescription.lowercased()).")
+                problem = String(
+                    localized: "Testing “\(level.title)” did not work: \(error.archiveDescription.lowercased()).")
                 return
             }
         }
@@ -691,16 +728,22 @@ final class ArchiveBrowser {
         guard let level = current else { return }
         let indexes = selection.isEmpty ? nil : level.tree.entryIndexes(for: selection)
         var password = level.password
-        if password == nil, level.archive.entries.contains(where: {
-            $0.isEncrypted && (indexes?.contains(Int($0.index)) ?? true)
-        }) {
+        if password == nil,
+            level.archive.entries.contains(where: {
+                $0.isEncrypted && (indexes?.contains(Int($0.index)) ?? true)
+            })
+        {
             guard let answer = await askPassword(for: level.title, incorrect: false) else { return }
             password = answer.password
         }
-        let title = selection.count == 1 ? (level.tree.node(selection.first!)?.name ?? level.title)
-                                         : level.title
-        checksums = ChecksumModel(source: .entries(archive: level.archive, indexes: indexes,
-                                                   title: title, password: password))
+        let title =
+            selection.count == 1
+            ? (level.tree.node(selection.first!)?.name ?? level.title)
+            : level.title
+        checksums = ChecksumModel(
+            source: .entries(
+                archive: level.archive, indexes: indexes,
+                title: title, password: password))
     }
 
     // MARK: - Editing
@@ -730,11 +773,14 @@ final class ArchiveBrowser {
         guard let tree = current?.tree else { return }
         let indexes = tree.entryIndexes(for: ids)
         guard !indexes.isEmpty else { return }
-        let title = ids.count == 1 ? String(localized: "Delete “\(tree.node(ids.first!)?.name ?? "")”")
-                                   : String(localized: "Delete \(ids.count) Items")
+        let title =
+            ids.count == 1
+            ? String(localized: "Delete “\(tree.node(ids.first!)?.name ?? "")”")
+            : String(localized: "Delete \(ids.count) Items")
         await edit(title) { archive, destination, password, activity in
-            try await archive.writeDeleting(indexes, to: destination, password: password,
-                                            onProgress: self.progressSink(activity))
+            try await archive.writeDeleting(
+                indexes, to: destination, password: password,
+                onProgress: self.progressSink(activity))
         }
     }
 
@@ -747,7 +793,8 @@ final class ArchiveBrowser {
         if trimmed == "." || trimmed == ".." { return String(localized: "That name is reserved.") }
         let path = Self.path(replacingLastComponentOf: node.path, with: trimmed)
         if trimmed != node.name,
-           current?.tree.allNodes.contains(where: { $0.path == path && $0.id != node.id }) == true {
+            current?.tree.allNodes.contains(where: { $0.path == path && $0.id != node.id }) == true
+        {
             return String(localized: "“\(trimmed)” is already taken.")
         }
         return nil
@@ -766,8 +813,9 @@ final class ArchiveBrowser {
         }
         guard !renames.isEmpty else { return }
         await edit(String(localized: "Rename “\(node.name)”")) { archive, destination, password, activity in
-            try await archive.writeRenaming(renames, to: destination, password: password,
-                                            onProgress: self.progressSink(activity))
+            try await archive.writeRenaming(
+                renames, to: destination, password: password,
+                onProgress: self.progressSink(activity))
         }
     }
 
@@ -777,8 +825,10 @@ final class ArchiveBrowser {
         guard !sources.isEmpty, let level = current else { return }
         let folderPath = folder.map { $0.isDirectory ? $0.path : ($0.path as NSString).deletingLastPathComponent } ?? ""
         let onlyIfNewer = preferences.onlyReplaceOlder
-        let title = sources.count == 1 ? String(localized: "Add “\(sources[0].lastPathComponent)”")
-                                       : String(localized: "Add \(sources.count) Items")
+        let title =
+            sources.count == 1
+            ? String(localized: "Add “\(sources[0].lastPathComponent)”")
+            : String(localized: "Add \(sources.count) Items")
 
         // New entries in an encrypted archive should be encrypted too, and
         // that takes the password up front: the engine will not ask for the
@@ -792,9 +842,10 @@ final class ArchiveBrowser {
         await edit(title, password: password) { archive, destination, password, activity in
             let scoped = sources.filter { $0.startAccessingSecurityScopedResource() }
             defer { scoped.forEach { $0.stopAccessingSecurityScopedResource() } }
-            return try await archive.writeAdding(sources, inFolder: folderPath, onlyIfNewer: onlyIfNewer,
-                                                 to: destination, password: password,
-                                                 onProgress: self.progressSink(activity))
+            return try await archive.writeAdding(
+                sources, inFolder: folderPath, onlyIfNewer: onlyIfNewer,
+                to: destination, password: password,
+                onProgress: self.progressSink(activity))
         }
     }
 
@@ -808,13 +859,15 @@ final class ArchiveBrowser {
 
     /// Runs one edit: ask for what it needs, write, swap, reopen, remember
     /// how to undo it.
-    private func edit(_ title: String, password initial: String? = nil,
-                      // `write` gets its own activity: by the time it reports progress a
-                      // preview may have started, and `self.activity` would be that one.
-                      write: @escaping @MainActor (Archive, URL, String?, BrowserActivity) async throws -> ArchiveOutcome) async {
+    private func edit(
+        _ title: String, password initial: String? = nil,
+        // `write` gets its own activity: by the time it reports progress a
+        // preview may have started, and `self.activity` would be that one.
+        write: @escaping @MainActor (Archive, URL, String?, BrowserActivity) async throws -> ArchiveOutcome
+    ) async {
         await serialized {
             guard self.editBlockedReason == nil, let editor = self.editor,
-                  let level = self.levels.first
+                let level = self.levels.first
             else { return }
             var password = initial ?? level.password
             var incorrect = false
@@ -833,10 +886,13 @@ final class ArchiveBrowser {
                     return
                 case .failure(ArchiveEditError.folderNotWritable(let folder)):
                     guard let interaction = self.interaction,
-                          await interaction.askWritableFolder(
-                              message: String(localized: "To change “\(level.title)”, 7zzUI needs permission to write into the folder it is in. Choose “\(folder.lastPathComponent)”."),
-                              suggesting: folder) != nil,
-                          FolderAccess.shared.prepare(folder)
+                        await interaction.askWritableFolder(
+                            message: String(
+                                localized:
+                                    "To change “\(level.title)”, 7zzUI needs permission to write into the folder it is in. Choose “\(folder.lastPathComponent)”."
+                            ),
+                            suggesting: folder) != nil,
+                        FolderAccess.shared.prepare(folder)
                     else {
                         self.problem = ArchiveEditError.folderNotWritable(folder).localizedDescription
                         return
@@ -849,7 +905,10 @@ final class ArchiveBrowser {
                 case .failure(let error) where error is CancellationError || error.sevenZipCode == .cancelled:
                     return
                 case .failure(let error):
-                    self.problem = String(localized: "\(title) did not work: \(error.archiveDescription.lowercased()). The archive has not been changed.")
+                    self.problem = String(
+                        localized:
+                            "\(title) did not work: \(error.archiveDescription.lowercased()). The archive has not been changed."
+                    )
                     return
                 }
             }
@@ -859,10 +918,11 @@ final class ArchiveBrowser {
     private func history(back: Bool) async {
         await serialized {
             guard let editor = self.editor,
-                  back ? editor.canUndo : editor.canRedo
+                back ? editor.canUndo : editor.canRedo
             else { return }
             let title = (back ? editor.undoSteps.last : editor.redoSteps.last)?.title ?? ""
-            let activity = BrowserActivity(title: back ? String(localized: "Undoing \(title)") : String(localized: "Redoing \(title)"))
+            let activity = BrowserActivity(
+                title: back ? String(localized: "Undoing \(title)") : String(localized: "Redoing \(title)"))
             let result = await self.perform(activity) {
                 try await back ? editor.undo() : editor.redo()
             }
@@ -870,8 +930,10 @@ final class ArchiveBrowser {
             case .success:
                 await self.reopen(password: self.levels.first?.password)
             case .failure(let error):
-                self.problem = back ? String(localized: "Could not undo \(title): \(error.localizedDescription)")
-                                    : String(localized: "Could not redo \(title): \(error.localizedDescription)")
+                self.problem =
+                    back
+                    ? String(localized: "Could not undo \(title): \(error.localizedDescription)")
+                    : String(localized: "Could not redo \(title): \(error.localizedDescription)")
                 // History that did not replay is history that cannot be
                 // trusted to replay later either.
                 self.undoManager?.removeAllActions(withTarget: self)
@@ -897,8 +959,9 @@ final class ArchiveBrowser {
     private func reopen(password: String?) async {
         do {
             let archive = try await Archive.open(url, password: provider(password))
-            var level = await makeLevel(archive, title: url.lastPathComponent,
-                                        password: password, isInPlace: false)
+            var level = await makeLevel(
+                archive, title: url.lastPathComponent,
+                password: password, isInPlace: false)
             // Stay in the folder that was open, or as near it as still exists.
             var folder = levels.first?.folderPath ?? ""
             while !folder.isEmpty, level.tree.folder(at: folder) == nil {
@@ -984,8 +1047,9 @@ final class ArchiveBrowser {
         // Nothing reading: move aside at once (so `scratch` is gone as the
         // window closes) and delete the tree off the main actor.
         if readers == 0, pendingEdits == 0 {
-            let doomed = Self.scratchRoot.appending(component: ".removing-\(UUID().uuidString)",
-                                                    directoryHint: .isDirectory)
+            let doomed = Self.scratchRoot.appending(
+                component: ".removing-\(UUID().uuidString)",
+                directoryHint: .isDirectory)
             let moved = (try? FileManager.default.moveItem(at: scratch, to: doomed)) != nil
             editor?.discardHistory()
             deferredDeletions = []
@@ -1040,14 +1104,16 @@ final class ArchiveBrowser {
 
     /// Runs `work` as one of the browser's activities, so the window can show
     /// it and the person can stop it. It removes only itself when done.
-    private func perform<T: Sendable>(_ activity: BrowserActivity,
-                                      _ work: @escaping @MainActor () async throws -> T)
-        async -> Result<T, any Error> {
+    private func perform<T: Sendable>(
+        _ activity: BrowserActivity,
+        _ work: @escaping @MainActor () async throws -> T
+    )
+        async -> Result<T, any Error>
+    {
         activities.append(activity)
         defer { activities.removeAll { $0 === activity } }
         let task = Task { @MainActor in
-            do { return Result<T, any Error>.success(try await work()) }
-            catch { return .failure(error) }
+            do { return Result<T, any Error>.success(try await work()) } catch { return .failure(error) }
         }
         activity.onCancel = { task.cancel() }
         return await withTaskCancellationHandler {
@@ -1070,16 +1136,20 @@ final class ArchiveBrowser {
 
     /// The keychain is only offered for the archive file itself: a password
     /// keyed to a path inside a scratch folder would be forgotten at once.
-    private func askPassword(for name: String, incorrect: Bool,
-                             offersKeychain: Bool = false) async -> PasswordAnswer? {
+    private func askPassword(
+        for name: String, incorrect: Bool,
+        offersKeychain: Bool = false
+    ) async -> PasswordAnswer? {
         // A second prompt must not overwrite a pending one: the first
         // continuation would never resume. Cancelling answers it with nil.
         passwordPrompt?.cancel()
         let holder = PromptHolder()
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
-                let prompt = PasswordPrompt(archiveName: name, incorrect: incorrect,
-                                            offersKeychain: offersKeychain) { [weak self, weak holder] answer in
+                let prompt = PasswordPrompt(
+                    archiveName: name, incorrect: incorrect,
+                    offersKeychain: offersKeychain
+                ) { [weak self, weak holder] answer in
                     // Only clear our own sheet: a cancelled older prompt
                     // finishing late must not close its replacement.
                     if let self, let prompt = holder?.prompt, self.passwordPrompt === prompt {

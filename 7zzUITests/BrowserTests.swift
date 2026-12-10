@@ -8,8 +8,9 @@
 //  it, unpacked where it does not.
 //
 
-import XCTest
 import SevenZipKit
+import XCTest
+
 @testable import _7zzUI
 
 @MainActor
@@ -48,17 +49,20 @@ final class BrowserTests: XCTestCase {
         let nested = try XCTUnwrap(archive.entries.first { $0.path == "tree/sub/nested.txt" })
 
         let flat = fixtures.path("one-file")
-        try await archive.extract(IndexSet(integer: Int(nested.index)), to: flat,
-                                  relativeToCommonParent: true)
-        XCTAssertEqual(try String(contentsOf: flat.appending(component: "nested.txt"), encoding: .utf8),
-                       Fixtures.files["sub/nested.txt"])
+        try await archive.extract(
+            IndexSet(integer: Int(nested.index)), to: flat,
+            relativeToCommonParent: true)
+        XCTAssertEqual(
+            try String(contentsOf: flat.appending(component: "nested.txt"), encoding: .utf8),
+            Fixtures.files["sub/nested.txt"])
         XCTAssertFalse(exists(flat.appending(path: "tree")))
 
         // A folder keeps its own name, and only loses the ones above it.
         let folder = try XCTUnwrap(archive.entries.first { $0.path == "tree/sub" })
         let withFolder = fixtures.path("one-folder")
-        try await archive.extract(IndexSet([Int(folder.index), Int(nested.index)]), to: withFolder,
-                                  relativeToCommonParent: true)
+        try await archive.extract(
+            IndexSet([Int(folder.index), Int(nested.index)]), to: withFolder,
+            relativeToCommonParent: true)
         XCTAssertTrue(exists(withFolder.appending(path: "sub/nested.txt")))
     }
 
@@ -77,8 +81,10 @@ final class BrowserTests: XCTestCase {
         let destination = fixtures.path("from-nested")
         let outcome = try await nested.extract(to: destination)
         XCTAssertTrue(outcome.entryErrors.isEmpty, "\(outcome.entryErrors)")
-        XCTAssertEqual(Fixtures.differences(between: fixtures.tree,
-                                            and: destination.appending(component: "tree")), [])
+        XCTAssertEqual(
+            Fixtures.differences(
+                between: fixtures.tree,
+                and: destination.appending(component: "tree")), [])
     }
 
     func testACompressedContainerCannotOpenAnEntryInPlace() async throws {
@@ -113,8 +119,9 @@ final class BrowserTests: XCTestCase {
 
     func testBackAndForwardRetraceWhereTheWindowWent() async throws {
         let zip = try await make("inner.zip", from: [fixtures.tree])
-        let browser = ArchiveBrowser(url: try await make("outer.7z", from: [zip]),
-                                     preferences: preferences, queue: queue)
+        let browser = ArchiveBrowser(
+            url: try await make("outer.7z", from: [zip]),
+            preferences: preferences, queue: queue)
         await browser.open()
         XCTAssertFalse(browser.canGoBackInHistory, "opening is not a step back from anything")
 
@@ -144,8 +151,9 @@ final class BrowserTests: XCTestCase {
 
     func testAZipInsideA7zIsUnpackedAndOpened() async throws {
         let zip = try await make("inner.zip", from: [fixtures.tree])
-        let browser = ArchiveBrowser(url: try await make("outer.7z", from: [zip]),
-                                     preferences: preferences, queue: queue)
+        let browser = ArchiveBrowser(
+            url: try await make("outer.7z", from: [zip]),
+            preferences: preferences, queue: queue)
         await browser.open()
         XCTAssertEqual(browser.levels.count, 1, "a 7z holding a zip is not a wrapper to skip")
 
@@ -161,8 +169,9 @@ final class BrowserTests: XCTestCase {
     }
 
     func testPreviewUnpacksOneFileAndOnlyOnce() async throws {
-        let browser = ArchiveBrowser(url: try await make("tree.7z", from: [fixtures.tree]),
-                                     preferences: preferences, queue: queue)
+        let browser = ArchiveBrowser(
+            url: try await make("tree.7z", from: [fixtures.tree]),
+            preferences: preferences, queue: queue)
         await browser.open()
         let hello = try XCTUnwrap(browser.current?.tree.allNodes.first { $0.path == "tree/hello.txt" })
 
@@ -201,8 +210,9 @@ final class BrowserTests: XCTestCase {
     }
 
     func testExtractingASelectionGoesThroughTheQueue() async throws {
-        let browser = ArchiveBrowser(url: try await make("tree.7z", from: [fixtures.tree]),
-                                     preferences: preferences, queue: queue)
+        let browser = ArchiveBrowser(
+            url: try await make("tree.7z", from: [fixtures.tree]),
+            preferences: preferences, queue: queue)
         await browser.open()
         let tree = try XCTUnwrap(browser.current?.tree)
         let sub = try XCTUnwrap(tree.allNodes.first { $0.path == "tree/sub" })
@@ -227,8 +237,9 @@ final class BrowserTests: XCTestCase {
         // The inner tar has no file of its own to reopen: the job must work
         // from the archive the browser already has open.
         let inner = try await make("inner.tar", from: [fixtures.tree])
-        let browser = ArchiveBrowser(url: try await make("outer.tar", from: [inner]),
-                                     preferences: preferences, queue: queue)
+        let browser = ArchiveBrowser(
+            url: try await make("outer.tar", from: [inner]),
+            preferences: preferences, queue: queue)
         await browser.open()
         await browser.descend(into: try XCTUnwrap(browser.roots.first))
         XCTAssertTrue(try XCTUnwrap(browser.current).isInPlace)
@@ -239,14 +250,17 @@ final class BrowserTests: XCTestCase {
         let job = try XCTUnwrap(queue.jobs.last)
         try await finish(job)
         XCTAssertEqual(job.state, .finished, job.statusLine)
-        XCTAssertEqual(Fixtures.differences(between: fixtures.tree,
-                                            and: folder.appending(component: "tree")), [])
+        XCTAssertEqual(
+            Fixtures.differences(
+                between: fixtures.tree,
+                and: folder.appending(component: "tree")), [])
         browser.close()
     }
 
     func testFoldersOpenLikeFinderAndUpComesBackOut() async throws {
-        let browser = ArchiveBrowser(url: try await make("tree.zip", from: [fixtures.tree]),
-                                     preferences: preferences, queue: queue)
+        let browser = ArchiveBrowser(
+            url: try await make("tree.zip", from: [fixtures.tree]),
+            preferences: preferences, queue: queue)
         await browser.open()
         XCTAssertFalse(browser.canGoUp)
 
@@ -272,8 +286,9 @@ final class BrowserTests: XCTestCase {
     }
 
     func testSearchingAndFilteringShowAFlatList() async throws {
-        let browser = ArchiveBrowser(url: try await make("tree.zip", from: [fixtures.tree]),
-                                     preferences: preferences, queue: queue)
+        let browser = ArchiveBrowser(
+            url: try await make("tree.zip", from: [fixtures.tree]),
+            preferences: preferences, queue: queue)
         await browser.open()
         XCTAssertFalse(browser.isShowingMatches)
 
@@ -282,8 +297,9 @@ final class BrowserTests: XCTestCase {
 
         browser.searchText = ""
         browser.filter = .documents
-        XCTAssertEqual(Set(browser.matches.map(\.name)),
-                       ["hello.txt", "nested.txt", "unicode-é☃.txt"])
+        XCTAssertEqual(
+            Set(browser.matches.map(\.name)),
+            ["hello.txt", "nested.txt", "unicode-é☃.txt"])
         browser.filter = .everything
         XCTAssertTrue(browser.matches.isEmpty)
         browser.close()
@@ -295,8 +311,9 @@ final class BrowserTests: XCTestCase {
     // once the drop lands is this, and this can be checked.
 
     func testDraggingAFileOutDeliversItsBytesAndUnpacksItOnce() async throws {
-        let browser = ArchiveBrowser(url: try await make("tree.7z", from: [fixtures.tree]),
-                                     preferences: preferences, queue: queue)
+        let browser = ArchiveBrowser(
+            url: try await make("tree.7z", from: [fixtures.tree]),
+            preferences: preferences, queue: queue)
         await browser.open()
         let level = try XCTUnwrap(browser.current)
         let hello = try XCTUnwrap(level.tree.allNodes.first { $0.path == "tree/hello.txt" })
@@ -305,8 +322,9 @@ final class BrowserTests: XCTestCase {
         let source = try XCTUnwrap(sourceDrag)
         XCTAssertTrue(source.path.hasPrefix(browser.scratch.path))
         let dropped = fixtures.path("Desktop").appending(component: hello.name)
-        try FileManager.default.createDirectory(at: dropped.deletingLastPathComponent(),
-                                                withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: dropped.deletingLastPathComponent(),
+            withIntermediateDirectories: true)
         try DragOutController.deliver(source, to: dropped)
         XCTAssertEqual(try String(contentsOf: dropped, encoding: .utf8), Fixtures.files["hello.txt"])
 
@@ -316,8 +334,9 @@ final class BrowserTests: XCTestCase {
     }
 
     func testDraggingAFolderOutBringsEverythingInsideIt() async throws {
-        let browser = ArchiveBrowser(url: try await make("tree.7z", from: [fixtures.tree]),
-                                     preferences: preferences, queue: queue)
+        let browser = ArchiveBrowser(
+            url: try await make("tree.7z", from: [fixtures.tree]),
+            preferences: preferences, queue: queue)
         await browser.open()
         let level = try XCTUnwrap(browser.current)
         let tree = try XCTUnwrap(level.tree.allNodes.first { $0.path == "tree" })
@@ -326,8 +345,9 @@ final class BrowserTests: XCTestCase {
         let source = try XCTUnwrap(sourceDrag)
         XCTAssertEqual(source.lastPathComponent, "tree")
         let dropped = fixtures.path("Desktop").appending(component: "tree")
-        try FileManager.default.createDirectory(at: dropped.deletingLastPathComponent(),
-                                                withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: dropped.deletingLastPathComponent(),
+            withIntermediateDirectories: true)
         try DragOutController.deliver(source, to: dropped)
         XCTAssertEqual(Fixtures.differences(between: fixtures.tree, and: dropped), [])
 
@@ -355,14 +375,16 @@ final class BrowserTests: XCTestCase {
         let sourceDrag = await browser.fileForDrag(sub, from: level.id)
         let source = try XCTUnwrap(sourceDrag)
         XCTAssertEqual(source.lastPathComponent, "sub")
-        XCTAssertEqual(try String(contentsOf: source.appending(component: "nested.txt"), encoding: .utf8),
-                       Fixtures.files["sub/nested.txt"])
+        XCTAssertEqual(
+            try String(contentsOf: source.appending(component: "nested.txt"), encoding: .utf8),
+            Fixtures.files["sub/nested.txt"])
         browser.close()
     }
 
     func testADragFromBeforeAnEditPromisesNothing() async throws {
-        let browser = ArchiveBrowser(url: try await make("tree.7z", from: [fixtures.tree]),
-                                     preferences: preferences, queue: queue)
+        let browser = ArchiveBrowser(
+            url: try await make("tree.7z", from: [fixtures.tree]),
+            preferences: preferences, queue: queue)
         await browser.open()
         let before = try XCTUnwrap(browser.current)
         let hello = try XCTUnwrap(before.tree.allNodes.first { $0.path == "tree/hello.txt" })
@@ -408,7 +430,10 @@ final class BrowserTests: XCTestCase {
     private func finish(_ job: Job, timeout: TimeInterval = 60) async throws {
         let deadline = Date().addingTimeInterval(timeout)
         while !job.isFinished {
-            if Date() > deadline { XCTFail("\(job.title) never finished: \(job.statusLine)"); return }
+            if Date() > deadline {
+                XCTFail("\(job.title) never finished: \(job.statusLine)")
+                return
+            }
             try await Task.sleep(for: .milliseconds(20))
         }
     }

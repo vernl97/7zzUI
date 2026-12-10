@@ -38,11 +38,11 @@ nonisolated enum Display {
     /// that reads `1m 43s` claims a precision the measurement does not have.
     static func remaining(_ seconds: TimeInterval) -> String {
         switch seconds {
-        case ..<2:     String(localized: "a moment left")
-        case ..<60:    String(localized: "\(Int(seconds.rounded())) seconds left")
-        case ..<120:   String(localized: "about a minute left")
-        case ..<3600:  String(localized: "about \(Int((seconds / 60).rounded())) minutes left")
-        default:       String(localized: "about \(Int((seconds / 3600).rounded())) hours left")
+        case ..<2: String(localized: "a moment left")
+        case ..<60: String(localized: "\(Int(seconds.rounded())) seconds left")
+        case ..<120: String(localized: "about a minute left")
+        case ..<3600: String(localized: "about \(Int((seconds / 60).rounded())) minutes left")
+        default: String(localized: "about \(Int((seconds / 3600).rounded())) hours left")
         }
     }
 
@@ -73,12 +73,12 @@ nonisolated enum Display {
     static func count(_ n: UInt64, _ noun: Noun) -> String {
         let n = Int(clamping: n)
         return switch noun {
-        case .file:    String(localized: "\(n) files")
-        case .folder:  String(localized: "\(n) folders")
-        case .item:    String(localized: "\(n) items")
-        case .match:   String(localized: "\(n) matches")
+        case .file: String(localized: "\(n) files")
+        case .folder: String(localized: "\(n) folders")
+        case .item: String(localized: "\(n) items")
+        case .match: String(localized: "\(n) matches")
         case .problem: String(localized: "\(n) problems")
-        case .thread:  String(localized: "\(n) threads")
+        case .thread: String(localized: "\(n) threads")
         }
     }
 }

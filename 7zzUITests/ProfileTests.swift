@@ -6,8 +6,9 @@
 //  cost, and that a saved one comes back the way it was saved.
 //
 
-import XCTest
 import SevenZipKit
+import XCTest
+
 @testable import _7zzUI
 
 @MainActor
@@ -43,8 +44,9 @@ final class ProfileTests: XCTestCase {
     }
 
     func testEveryChoiceBecomesAnEngineProperty() {
-        var profile = CompressionProfile(name: "Text", format: "7z", level: 7, method: .ppmd,
-                                         dictionary: 16 << 20, solid: .off, threads: 2)
+        var profile = CompressionProfile(
+            name: "Text", format: "7z", level: 7, method: .ppmd,
+            dictionary: 16 << 20, solid: .off, threads: 2)
         XCTAssertEqual(profile.methodProperties, ["m": "PPMd", "mem": "16384k", "s": "off", "mt": "2"])
 
         profile.method = .lzma2
@@ -55,8 +57,9 @@ final class ProfileTests: XCTestCase {
 
     func testAMethodTheFormatLacksIsNotPassedOn() {
         // LZMA2 is 7z's; zip has LZMA but not LZMA2. Solid is 7z-only too.
-        let profile = CompressionProfile(name: "x", format: "zip", level: 5, method: .lzma2,
-                                         dictionary: 1 << 20, solid: .off)
+        let profile = CompressionProfile(
+            name: "x", format: "zip", level: 5, method: .lzma2,
+            dictionary: 1 << 20, solid: .off)
         XCTAssertNil(profile.methodProperties["m"])
         XCTAssertNil(profile.methodProperties["s"])
         XCTAssertEqual(profile.effectiveMethod, .deflate)
@@ -95,8 +98,9 @@ final class ProfileTests: XCTestCase {
         // One thread, level 5, 32 MB dictionary, worked by hand through
         // CompressDialog.cpp: hash 16 MB·4, dictionary 32 MB·4 twice, 2 MB,
         // plus a block of dict + 64 KB, grown by half.
-        let profile = CompressionProfile(name: "", format: "zip", level: 5, method: .lzma,
-                                         dictionary: 32 << 20, threads: 1)
+        let profile = CompressionProfile(
+            name: "", format: "zip", level: 5, method: .lzma,
+            dictionary: 32 << 20, threads: 1)
         let estimate = try XCTUnwrap(MemoryEstimate(profile))
         let hash: UInt64 = (16 << 20) * 4
         let perThread = hash + (32 << 20) * 8 + (2 << 20)
@@ -191,13 +195,14 @@ final class ProfileTests: XCTestCase {
         try "junk".write(to: fixtures.tree.appending(path: ".DS_Store"), atomically: true, encoding: .utf8)
         let queue = JobQueue(preferences: preferences)
         let output = fixtures.path("out/split.7z")
-        try FileManager.default.createDirectory(at: output.deletingLastPathComponent(),
-                                                withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: output.deletingLastPathComponent(),
+            withIntermediateDirectories: true)
         let request = CompressionRequest(
             sources: [fixtures.tree], output: output, formatName: "7z",
             profile: CompressionProfile(name: "", format: "7z", level: 5, method: .ppmd),
             password: nil, encryptsHeader: false,
-            volumeSize: 100 << 10,   // the 300 KB blob needs several
+            volumeSize: 100 << 10,  // the 300 KB blob needs several
             excludedNames: preferences.creationExclusions)
 
         let job = try XCTUnwrap(queue.enqueue([.compress(request)]).first)
@@ -207,8 +212,9 @@ final class ProfileTests: XCTestCase {
 
         let first = try XCTUnwrap(job.resultURL)
         XCTAssertEqual(first.lastPathComponent, "split.7z.001", "the first volume is the result")
-        XCTAssertTrue(FileManager.default.fileExists(
-            atPath: output.appendingPathExtension("002").path(percentEncoded: false)))
+        XCTAssertTrue(
+            FileManager.default.fileExists(
+                atPath: output.appendingPathExtension("002").path(percentEncoded: false)))
 
         let archive = try await Archive.open(first)
         XCTAssertGreaterThan(archive.volumeCount, 1)
@@ -248,8 +254,9 @@ final class ProfileTests: XCTestCase {
     // MARK: - Custom Parameters
 
     func testCustomParametersParseIntoMethodProperties() {
-        var profile = CompressionProfile(name: "Custom", format: "7z", level: 5,
-                                         method: .lzma2, dictionary: 1 << 20, solid: .wholeArchive)
+        var profile = CompressionProfile(
+            name: "Custom", format: "7z", level: 5,
+            method: .lzma2, dictionary: 1 << 20, solid: .wholeArchive)
         profile.parameters = "f=BCJ2 -mfb=64 qs =bad s=off d=64k"
 
         let props = profile.methodProperties
@@ -279,12 +286,14 @@ final class ProfileTests: XCTestCase {
     }
 
     func testCustomParametersReachTheArchive() async throws {
-        let profile = CompressionProfile(name: "Custom", format: "7z", level: 5,
-                                         parameters: "m=PPMd s=off")
+        let profile = CompressionProfile(
+            name: "Custom", format: "7z", level: 5,
+            parameters: "m=PPMd s=off")
         let output = fixtures.path("custom-params.7z")
-        try await Archive.create(at: output, from: [fixtures.tree], format: "7z",
-                                 level: profile.compressionLevel,
-                                 methodProperties: profile.methodProperties)
+        try await Archive.create(
+            at: output, from: [fixtures.tree], format: "7z",
+            level: profile.compressionLevel,
+            methodProperties: profile.methodProperties)
         let archive = try await Archive.open(output)
         let method = archive.entries.first { $0.path == "tree/hello.txt" }?.method ?? ""
         XCTAssertTrue(method.uppercased().hasPrefix("PPMD"), method)

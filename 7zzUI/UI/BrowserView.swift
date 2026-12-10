@@ -22,10 +22,12 @@ struct BrowserWindow: View {
     @State private var browser: ArchiveBrowser
 
     init(target: BrowserTarget, model: AppModel) {
-        _browser = State(initialValue: ArchiveBrowser(url: target.url,
-                                                      preferences: model.preferences,
-                                                      queue: model.queue,
-                                                      interaction: model))
+        _browser = State(
+            initialValue: ArchiveBrowser(
+                url: target.url,
+                preferences: model.preferences,
+                queue: model.queue,
+                interaction: model))
     }
 
     var body: some View {
@@ -38,8 +40,9 @@ struct BrowserWindow: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed(let reason):
                 ContentUnavailableView {
-                    Label("Could not open “\(browser.url.lastPathComponent)”",
-                          systemImage: "exclamationmark.triangle")
+                    Label(
+                        "Could not open “\(browser.url.lastPathComponent)”",
+                        systemImage: "exclamationmark.triangle")
                 } description: {
                     Text(reason)
                 } actions: {
@@ -54,9 +57,12 @@ struct BrowserWindow: View {
         .navigationSubtitle(subtitle)
         .navigationDocument(browser.url)
         .sheet(item: $browser.passwordPrompt) { PasswordSheet(prompt: $0) }
-        .alert("Something went wrong",
-               isPresented: Binding(get: { browser.problem != nil },
-                                    set: { if !$0 { browser.problem = nil } })) {
+        .alert(
+            "Something went wrong",
+            isPresented: Binding(
+                get: { browser.problem != nil },
+                set: { if !$0 { browser.problem = nil } })
+        ) {
             Button("OK", role: .cancel) { browser.problem = nil }
         } message: {
             Text(browser.problem ?? "")
@@ -68,8 +74,10 @@ struct BrowserWindow: View {
     private var subtitle: String {
         guard let level = browser.current else { return "" }
         let tree = level.tree
-        var parts = [level.archive.formatName,
-                     Display.bytes(tree.totalSize)]
+        var parts = [
+            level.archive.formatName,
+            Display.bytes(tree.totalSize),
+        ]
         if let packed = tree.totalPackedSize, tree.totalSize > 0, packed > 0 {
             parts.append(String(localized: "\(Display.bytes(packed)) packed"))
         }
@@ -146,60 +154,63 @@ private struct BrowserContent: View {
         // The path and the status line are bars the table scrolls under,
         // not panes stacked beside it: see `edgeBar`.
         table
-        .edgeBar(.bottom, isPresent: showPathBar || showStatusBar) {
-            VStack(spacing: 0) {
-                Divider()
-                if showPathBar {
-                    PathBar(browser: browser)
-                }
-                if showPathBar && showStatusBar {
+            .edgeBar(.bottom, isPresent: showPathBar || showStatusBar) {
+                VStack(spacing: 0) {
                     Divider()
+                    if showPathBar {
+                        PathBar(browser: browser)
+                    }
+                    if showPathBar && showStatusBar {
+                        Divider()
+                    }
+                    if showStatusBar {
+                        StatusBar(browser: browser)
+                    }
                 }
-                if showStatusBar {
-                    StatusBar(browser: browser)
+                .background(.bar)
+            }
+            .inspector(isPresented: $showInspector) {
+                BrowserInspectorView(browser: browser, onExtract: chooseDestinationAndExtract)
+                    .inspectorColumnWidth(min: 220, ideal: 260, max: 360)
+            }
+            .searchable(text: $browser.searchText, placement: .toolbar, prompt: "Search")
+            .quickLookPreview($browser.previewURL)
+            .toolbar(id: "archive-browser") { toolbar }
+            .sheet(item: $renaming) { node in
+                RenameSheet(browser: browser, node: node)
+            }
+            .sheet(item: $browser.shownTestReport) { report in
+                TestReportView(report: report) { browser.shownTestReport = nil }
+            }
+            .sheet(
+                isPresented: Binding(
+                    get: { browser.checksums != nil },
+                    set: { if !$0 { browser.checksums = nil } })
+            ) {
+                if let checksums = browser.checksums {
+                    ChecksumView(model: checksums) { browser.checksums = nil }
+                        .frame(width: 820, height: 440)
                 }
             }
-            .background(.bar)
-        }
-        .inspector(isPresented: $showInspector) {
-            BrowserInspectorView(browser: browser, onExtract: chooseDestinationAndExtract)
-                .inspectorColumnWidth(min: 220, ideal: 260, max: 360)
-        }
-        .searchable(text: $browser.searchText, placement: .toolbar, prompt: "Search")
-        .quickLookPreview($browser.previewURL)
-        .toolbar(id: "archive-browser") { toolbar }
-        .sheet(item: $renaming) { node in
-            RenameSheet(browser: browser, node: node)
-        }
-        .sheet(item: $browser.shownTestReport) { report in
-            TestReportView(report: report) { browser.shownTestReport = nil }
-        }
-        .sheet(isPresented: Binding(get: { browser.checksums != nil },
-                                    set: { if !$0 { browser.checksums = nil } })) {
-            if let checksums = browser.checksums {
-                ChecksumView(model: checksums) { browser.checksums = nil }
-                    .frame(width: 820, height: 440)
+            .focusedSceneValue(\.browserActions, makeActions())
+            .onAppear {
+                browser.undoManager = undoManager
+                autoExpandSingleRootIfNeeded()
             }
-        }
-        .focusedSceneValue(\.browserActions, makeActions())
-        .onAppear {
-            browser.undoManager = undoManager
-            autoExpandSingleRootIfNeeded()
-        }
-        .onChange(of: undoManager) { browser.undoManager = undoManager }
-        .onChange(of: browser.current?.id) { _, _ in
-            // Node ids are sequential per tree, so a new level (nested
-            // archive, reload after an edit) reuses them for other folders.
-            expandedRoots = []
-            autoExpandSingleRootIfNeeded()
-        }
+            .onChange(of: undoManager) { browser.undoManager = undoManager }
+            .onChange(of: browser.current?.id) { _, _ in
+                // Node ids are sequential per tree, so a new level (nested
+                // archive, reload after an edit) reuses them for other folders.
+                expandedRoots = []
+                autoExpandSingleRootIfNeeded()
+            }
     }
 
     /// Where a drop, or Add Files…, puts things: into the one selected
     /// folder, or next to the one selected file, or the open folder.
     private var addTarget: ArchiveNode? {
         guard browser.selection.count == 1, let id = browser.selection.first,
-              let node = browser.current?.tree.node(id)
+            let node = browser.current?.tree.node(id)
         else { return browser.currentFolder }
         return node
     }
@@ -207,13 +218,16 @@ private struct BrowserContent: View {
     private var addTargetName: String {
         guard let target = addTarget else { return String(localized: "the top of the archive") }
         let folder = target.isDirectory ? target.path : (target.path as NSString).deletingLastPathComponent
-        return folder.isEmpty ? String(localized: "the top of the archive")
-                              : "“\((folder as NSString).lastPathComponent)”"
+        return folder.isEmpty
+            ? String(localized: "the top of the archive")
+            : "“\((folder as NSString).lastPathComponent)”"
     }
 
     private var table: some View {
-        Table(of: ArchiveNode.self, selection: $browser.selection,
-              sortOrder: $browser.sortOrder, columnCustomization: $columns) {
+        Table(
+            of: ArchiveNode.self, selection: $browser.selection,
+            sortOrder: $browser.sortOrder, columnCustomization: $columns
+        ) {
             TableColumn("Name", value: \.name, comparator: .localizedStandard) { node in
                 NameCell(node: node, showsPath: browser.isShowingMatches, iconSize: clampedIconSize)
             }
@@ -271,16 +285,18 @@ private struct BrowserContent: View {
             .defaultVisibility(.hidden)
 
             TableColumn("CRC", value: \.sortChecksum) { node in
-                NumberCell(text: node.checksumDescription.isEmpty ? "--" : node.checksumDescription,
-                           monospaced: true)
+                NumberCell(
+                    text: node.checksumDescription.isEmpty ? "--" : node.checksumDescription,
+                    monospaced: true)
             }
             .width(min: 70, ideal: 80)
             .customizationID("crc")
             .defaultVisibility(.hidden)
 
             TableColumn("Permissions", value: \.sortPermissions) { node in
-                NumberCell(text: node.permissionsDescription.isEmpty ? "--" : node.permissionsDescription,
-                           monospaced: true)
+                NumberCell(
+                    text: node.permissionsDescription.isEmpty ? "--" : node.permissionsDescription,
+                    monospaced: true)
             }
             .width(min: 80, ideal: 90)
             .customizationID("permissions")
@@ -291,13 +307,15 @@ private struct BrowserContent: View {
             } else {
                 ForEach(browser.roots) { root in
                     if let children = root.outlineChildren {
-                        DisclosureTableRow(root, isExpanded: Binding(
-                            get: { expandedRoots.contains(root.id) },
-                            set: { expanded in
-                                if expanded { expandedRoots.insert(root.id) }
-                                else { expandedRoots.remove(root.id) }
-                            }
-                        )) {
+                        DisclosureTableRow(
+                            root,
+                            isExpanded: Binding(
+                                get: { expandedRoots.contains(root.id) },
+                                set: { expanded in
+                                    if expanded { expandedRoots.insert(root.id) } else { expandedRoots.remove(root.id) }
+                                }
+                            )
+                        ) {
                             OutlineGroup(children, children: \.outlineChildren) { TableRow($0) }
                         }
                     } else {
@@ -353,14 +371,18 @@ private struct BrowserContent: View {
         }
         .overlay(alignment: .bottom) {
             if isDropTargeted {
-                Label(browser.canEdit
-                      ? String(localized: "Add to \(addTargetName)")
-                      : String(localized: "Cannot change this archive: \(browser.editBlockedReason ?? String(localized: "busy"))"),
-                      systemImage: browser.canEdit ? "plus.circle.fill" : "nosign")
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .floatingCapsule()
-                    .padding(.bottom, 16)
+                Label(
+                    browser.canEdit
+                        ? String(localized: "Add to \(addTargetName)")
+                        : String(
+                            localized:
+                                "Cannot change this archive: \(browser.editBlockedReason ?? String(localized: "busy"))"),
+                    systemImage: browser.canEdit ? "plus.circle.fill" : "nosign"
+                )
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .floatingCapsule()
+                .padding(.bottom, 16)
             }
         }
     }
@@ -522,8 +544,9 @@ extension BrowserContent {
         ToolbarItem(id: "add", showsByDefault: false) {
             Button("Add Files…", systemImage: "plus") { chooseFilesToAdd() }
                 .disabled(!browser.canEdit)
-                .help(browser.editBlockedReason.map { String(localized: "Cannot change this archive: \($0)") }
-                      ?? String(localized: "Add files to \(addTargetName)"))
+                .help(
+                    browser.editBlockedReason.map { String(localized: "Cannot change this archive: \($0)") }
+                        ?? String(localized: "Add files to \(addTargetName)"))
         }
         ToolbarItem(id: "delete", showsByDefault: false) {
             Button("Delete", systemImage: "trash") {
@@ -536,8 +559,10 @@ extension BrowserContent {
         ToolbarItem(id: "test", showsByDefault: false) {
             Button("Test", systemImage: "checkmark.shield") { Task { await browser.test() } }
                 .disabled(browser.activity != nil)
-                .help(browser.selection.isEmpty ? Text("Check every entry decodes intact")
-                                                : Text("Check the selected entries decode intact"))
+                .help(
+                    browser.selection.isEmpty
+                        ? Text("Check every entry decodes intact")
+                        : Text("Check the selected entries decode intact"))
         }
         ToolbarItem(id: "checksums", showsByDefault: false) {
             Button("Checksums", systemImage: "number") { Task { await browser.showChecksums() } }
@@ -552,11 +577,11 @@ extension BrowserContent {
 extension BrowserContent {
     private func autoExpandSingleRootIfNeeded() {
         guard let level = browser.current,
-              browser.currentFolder == nil,
-              browser.roots.count == 1,
-              let only = browser.roots.first,
-              only.isDirectory,
-              autoExpandedLevelID != level.id
+            browser.currentFolder == nil,
+            browser.roots.count == 1,
+            let only = browser.roots.first,
+            only.isDirectory,
+            autoExpandedLevelID != level.id
         else { return }
         expandedRoots.insert(only.id)
         autoExpandedLevelID = level.id
@@ -585,12 +610,14 @@ extension BrowserContent {
     }
 
     private func makeActions() -> BrowserActions {
-        let singleNode: ArchiveNode? = if browser.selection.count == 1,
-                                          let id = browser.selection.first {
-            browser.current?.tree.node(id)
-        } else {
-            nil
-        }
+        let singleNode: ArchiveNode? =
+            if browser.selection.count == 1,
+                let id = browser.selection.first
+            {
+                browser.current?.tree.node(id)
+            } else {
+                nil
+            }
         return BrowserActions(
             canGoBack: browser.canGoBackInHistory && browser.activity == nil,
             canGoForward: browser.canGoForwardInHistory && browser.activity == nil,
@@ -646,8 +673,9 @@ extension BrowserContent {
         panel.allowsMultipleSelection = true
         panel.message = String(localized: "Add to \(addTargetName) in “\(browser.current?.title ?? "")”:")
         panel.prompt = String(localized: "Add")
-        let onlyOlder = NSButton(checkboxWithTitle: String(localized: "Only replace entries older than the file"),
-                                 target: nil, action: nil)
+        let onlyOlder = NSButton(
+            checkboxWithTitle: String(localized: "Only replace entries older than the file"),
+            target: nil, action: nil)
         onlyOlder.state = browser.preferences.onlyReplaceOlder ? .on : .off
         panel.accessoryView = onlyOlder
         panel.isAccessoryViewDisclosed = true
@@ -672,6 +700,6 @@ extension BrowserContent {
     }
 }
 
-private extension String {
-    var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
+extension String {
+    fileprivate var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
 }

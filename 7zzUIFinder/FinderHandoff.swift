@@ -37,7 +37,7 @@ nonisolated enum FinderAction: String, Codable, CaseIterable, Identifiable, Send
     var needsArchives: Bool {
         switch self {
         case .extract, .extractTo, .extractHere, .extractToFolder, .browse, .test: true
-        case .compress, .compress7z, .compressZip, .checksums:                      false
+        case .compress, .compress7z, .compressZip, .checksums: false
         }
     }
 
@@ -45,7 +45,7 @@ nonisolated enum FinderAction: String, Codable, CaseIterable, Identifiable, Send
     /// configurable, so nobody's menu changes under them.
     var isOnByDefault: Bool {
         switch self {
-        case .extract, .browse, .test, .compress, .checksums:                 true
+        case .extract, .browse, .test, .compress, .checksums: true
         case .extractTo, .extractHere, .extractToFolder, .compress7z, .compressZip: false
         }
     }
@@ -53,24 +53,24 @@ nonisolated enum FinderAction: String, Codable, CaseIterable, Identifiable, Send
     /// The format a one-click compression writes.
     var quickFormat: String? {
         switch self {
-        case .compress7z:  "7z"
+        case .compress7z: "7z"
         case .compressZip: "zip"
-        default:           nil
+        default: nil
         }
     }
 
     var title: String {
         switch self {
-        case .extract:         String(localized: "Extract")
-        case .extractTo:       String(localized: "Extract To…")
-        case .extractHere:     String(localized: "Extract Here")
+        case .extract: String(localized: "Extract")
+        case .extractTo: String(localized: "Extract To…")
+        case .extractHere: String(localized: "Extract Here")
         case .extractToFolder: String(localized: "Extract to Folder")
-        case .browse:          String(localized: "Open Without Extracting")
-        case .test:            String(localized: "Test Archive")
-        case .compress:        String(localized: "Compress…")
-        case .compress7z:      String(localized: "Add to 7z Archive")
-        case .compressZip:     String(localized: "Add to Zip Archive")
-        case .checksums:       String(localized: "Checksums…")
+        case .browse: String(localized: "Open Without Extracting")
+        case .test: String(localized: "Test Archive")
+        case .compress: String(localized: "Compress…")
+        case .compress7z: String(localized: "Add to 7z Archive")
+        case .compressZip: String(localized: "Add to Zip Archive")
+        case .checksums: String(localized: "Checksums…")
         }
     }
 }
@@ -97,15 +97,16 @@ nonisolated struct FinderMenuSettings: Codable, Equatable, Sendable {
     /// What is saved, or the defaults when nothing is or it cannot be read.
     static func load() -> FinderMenuSettings {
         guard let file, let data = try? Data(contentsOf: file),
-              let settings = try? JSONDecoder().decode(FinderMenuSettings.self, from: data)
+            let settings = try? JSONDecoder().decode(FinderMenuSettings.self, from: data)
         else { return .standard }
         return settings
     }
 
     func save() {
         guard let file = Self.file else { return }
-        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
-                                                 withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(),
+            withIntermediateDirectories: true)
         try? JSONEncoder().encode(self).write(to: file, options: .atomic)
     }
 
@@ -139,8 +140,8 @@ nonisolated struct FinderHandoff: Codable, Sendable {
     /// One file per request, so two quick clicks cannot overwrite each other.
     static var directory: URL? {
         guard let groupID,
-              let container = FileManager.default
-                  .containerURL(forSecurityApplicationGroupIdentifier: groupID)
+            let container = FileManager.default
+                .containerURL(forSecurityApplicationGroupIdentifier: groupID)
         else { return nil }
         return container.appending(components: "Library", "Finder Requests", directoryHint: .isDirectory)
     }
@@ -171,8 +172,8 @@ nonisolated struct FinderHandoff: Codable, Sendable {
     /// the app is just about to read is never taken from under it.
     static func pruneExpired(now: Date = .now) {
         guard let directory,
-              let files = try? FileManager.default.contentsOfDirectory(
-                  at: directory, includingPropertiesForKeys: [.contentModificationDateKey])
+            let files = try? FileManager.default.contentsOfDirectory(
+                at: directory, includingPropertiesForKeys: [.contentModificationDateKey])
         else { return }
         for file in files where file.pathExtension == "json" {
             let modified = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?
@@ -193,14 +194,14 @@ nonisolated struct FinderHandoff: Codable, Sendable {
     /// other URL, an unknown id, or a note past its lifetime.
     static func take(_ url: URL, now: Date = .now) -> FinderHandoff? {
         guard url.scheme == scheme, url.host() == host,
-              let id = UUID(uuidString: url.lastPathComponent),
-              let directory
+            let id = UUID(uuidString: url.lastPathComponent),
+            let directory
         else { return nil }
         let file = directory.appending(component: "\(id.uuidString).json")
         defer { try? FileManager.default.removeItem(at: file) }
         guard let data = try? Data(contentsOf: file),
-              let handoff = try? JSONDecoder().decode(FinderHandoff.self, from: data),
-              handoff.id == id, now.timeIntervalSince(handoff.date) <= lifetime
+            let handoff = try? JSONDecoder().decode(FinderHandoff.self, from: data),
+            handoff.id == id, now.timeIntervalSince(handoff.date) <= lifetime
         else { return nil }
         return handoff
     }
@@ -224,8 +225,9 @@ nonisolated enum FinderMenuHeartbeat {
         guard let file else { return }
         // A right-click should not mean a disk write every time.
         if !always, let last = lastBeat, now.timeIntervalSince(last) < 60 { return }
-        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
-                                                 withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(),
+            withIntermediateDirectories: true)
         try? Data().write(to: file)
         try? FileManager.default.setAttributes([.modificationDate: now], ofItemAtPath: file.path)
     }

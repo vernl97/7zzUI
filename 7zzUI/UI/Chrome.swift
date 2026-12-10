@@ -25,8 +25,10 @@ extension View {
     /// identity — and its scroll position and selection — as it comes and
     /// goes.
     @ViewBuilder
-    func edgeBar<Bar: View>(_ edge: VerticalEdge, isPresent: Bool = true,
-                            @ViewBuilder content: () -> Bar) -> some View {
+    func edgeBar<Bar: View>(
+        _ edge: VerticalEdge, isPresent: Bool = true,
+        @ViewBuilder content: () -> Bar
+    ) -> some View {
         let bar = content()
         if #available(macOS 26, *) {
             safeAreaBar(edge: edge, spacing: 0) {

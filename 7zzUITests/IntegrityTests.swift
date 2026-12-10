@@ -7,8 +7,9 @@
 //  found wherever it is.
 //
 
-import XCTest
 import SevenZipKit
+import XCTest
+
 @testable import _7zzUI
 
 @MainActor
@@ -88,7 +89,10 @@ final class IntegrityTests: XCTestCase {
         model.run()
         let deadline = Date().addingTimeInterval(30)
         while model.isRunning || model.report == nil {
-            if Date() > deadline { XCTFail("no report"); return }
+            if Date() > deadline {
+                XCTFail("no report")
+                return
+            }
             try await Task.sleep(for: .milliseconds(10))
         }
 
@@ -108,10 +112,13 @@ final class IntegrityTests: XCTestCase {
 
     func testTheExportReadsBackWithShasum() {
         // One method, no headers: exactly the `shasum -a 256` format.
-        let report = HashReport(methods: ["SHA256"],
-                                items: [.init(id: 0, path: "a.txt", isDirectory: false, size: 1, digests: ["ab"]),
-                                        .init(id: 1, path: "dir", isDirectory: true, size: 0, digests: [])],
-                                dataSums: ["ab"], files: 1, bytes: 1, failures: [])
+        let report = HashReport(
+            methods: ["SHA256"],
+            items: [
+                .init(id: 0, path: "a.txt", isDirectory: false, size: 1, digests: ["ab"]),
+                .init(id: 1, path: "dir", isDirectory: true, size: 0, digests: []),
+            ],
+            dataSums: ["ab"], files: 1, bytes: 1, failures: [])
         XCTAssertEqual(ChecksumModel.text(of: report), "ab  a.txt\n")
     }
 
@@ -121,7 +128,10 @@ final class IntegrityTests: XCTestCase {
         let job = try XCTUnwrap(queue.enqueue([request]).first)
         let deadline = Date().addingTimeInterval(60)
         while !job.isFinished {
-            if Date() > deadline { XCTFail("\(job.title) never finished: \(job.statusLine)"); break }
+            if Date() > deadline {
+                XCTFail("\(job.title) never finished: \(job.statusLine)")
+                break
+            }
             try await Task.sleep(for: .milliseconds(20))
         }
         return job

@@ -86,9 +86,10 @@ final class FolderAccess {
     func grant(_ folder: URL) {
         let path = Self.key(for: folder)
         do {
-            let bookmark = try folder.bookmarkData(options: .withSecurityScope,
-                                                   includingResourceValuesForKeys: nil,
-                                                   relativeTo: nil)
+            let bookmark = try folder.bookmarkData(
+                options: .withSecurityScope,
+                includingResourceValuesForKeys: nil,
+                relativeTo: nil)
             bookmarks[path] = bookmark
             UserDefaults.standard.set(bookmarks, forKey: defaultsKey)
         } catch {
@@ -138,7 +139,7 @@ final class FolderAccess {
     private nonisolated static func probeWritable(_ path: String) -> Bool {
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory),
-              isDirectory.boolValue
+            isDirectory.boolValue
         else { return false }
         // access(2) goes through the sandbox, so this answers the real question.
         return FileManager.default.isWritableFile(atPath: path)
@@ -164,10 +165,12 @@ final class FolderAccess {
 
     private func resolve(_ bookmark: Data, for path: String) -> (url: URL, stale: Bool)? {
         var stale = false
-        guard let url = try? URL(resolvingBookmarkData: bookmark,
-                                 options: .withSecurityScope,
-                                 relativeTo: nil,
-                                 bookmarkDataIsStale: &stale)
+        guard
+            let url = try? URL(
+                resolvingBookmarkData: bookmark,
+                options: .withSecurityScope,
+                relativeTo: nil,
+                bookmarkDataIsStale: &stale)
         else {
             // Keep the bookmark. A folder on an unmounted external or network
             // volume fails to resolve too, and deleting it here (reachable
@@ -180,9 +183,11 @@ final class FolderAccess {
     }
 
     private func refresh(_ url: URL, for path: String) {
-        if let refreshed = try? url.bookmarkData(options: .withSecurityScope,
-                                                 includingResourceValuesForKeys: nil,
-                                                 relativeTo: nil) {
+        if let refreshed = try? url.bookmarkData(
+            options: .withSecurityScope,
+            includingResourceValuesForKeys: nil,
+            relativeTo: nil)
+        {
             bookmarks[path] = refreshed
             UserDefaults.standard.set(bookmarks, forKey: defaultsKey)
         }

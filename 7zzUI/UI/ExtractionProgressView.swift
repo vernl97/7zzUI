@@ -33,8 +33,9 @@ struct ExtractionProgressView: View {
                         Divider()
                     }
                     // Only one OK answers Return, as only one alert would.
-                    ExtractionProgressRow(job: job,
-                                          isDefault: job.id == rows.first(where: \.isFinished)?.id)
+                    ExtractionProgressRow(
+                        job: job,
+                        isDefault: job.id == rows.first(where: \.isFinished)?.id)
                 }
             }
         }
@@ -167,7 +168,11 @@ private struct ExtractionProgressRow: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { headlineWidth = $0 }
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.size.width
+                    } action: {
+                        headlineWidth = $0
+                    }
 
                 HStack(spacing: 8) {
                     ProgressView(value: job.isPaused ? (job.fractionCompleted ?? 0) : job.fractionCompleted)
@@ -176,8 +181,10 @@ private struct ExtractionProgressRow: View {
 
                     HStack(spacing: 4) {
                         if job.canPause {
-                            Button(job.isPaused ? "Resume" : "Pause",
-                                   systemImage: job.isPaused ? "play.circle.fill" : "pause.circle.fill") {
+                            Button(
+                                job.isPaused ? "Resume" : "Pause",
+                                systemImage: job.isPaused ? "play.circle.fill" : "pause.circle.fill"
+                            ) {
                                 job.togglePause()
                             }
                             .buttonStyle(.borderless)
@@ -287,7 +294,9 @@ private struct ExtractionProgressRow: View {
         if fits(full) { return full }
 
         let name = Array(job.title)
-        var low = 1, high = name.count - 1, best: String?
+        var low = 1
+        var high = name.count - 1
+        var best: String?
         while low <= high {
             let keep = (low + high) / 2
             let head = String(name.prefix((keep + 1) / 2))
@@ -318,7 +327,7 @@ private struct ExtractionProgressRow: View {
     /// "48 MB of 120 MB - About 10 seconds": the Finder's line, with
     /// its plain hyphen, and never the speed the main window's rows add.
     private var detail: String {
-        guard (job.state == .running || job.state == .paused), job.note == nil else {
+        guard job.state == .running || job.state == .paused, job.note == nil else {
             return job.statusLine
         }
         let amount: String
@@ -356,7 +365,8 @@ private struct ExtractionProgressRow: View {
         case .extract(let archive, _, _):
             NSWorkspace.shared.icon(for: UTType(filenameExtension: archive.pathExtension) ?? .archive)
         case .extractEntries(let selection):
-            NSWorkspace.shared.icon(for: UTType(filenameExtension: (selection.archiveName as NSString).pathExtension) ?? .archive)
+            NSWorkspace.shared.icon(
+                for: UTType(filenameExtension: (selection.archiveName as NSString).pathExtension) ?? .archive)
         default:
             NSWorkspace.shared.icon(for: .archive)
         }
@@ -381,77 +391,83 @@ private struct IconBox: @unchecked Sendable {
 }
 
 #if DEBUG
-@MainActor
-private func makePreviewModel(configure: () -> [Job]) -> AppModel {
-    let suite = "Preview-\(UUID().uuidString)"
-    let prefs = Preferences(defaults: UserDefaults(suiteName: suite)!)
-    let model = AppModel(preferences: prefs)
-    model.seedProgressPreview(configure())
-    return model
-}
-
-#Preview("Extracting") {
-    let model = makePreviewModel {
-        let job = Job(.extract(archive: URL(filePath: "/tmp/ProjectBackup.7z")))
-        job.begin()
-        job.totalBytes = 120_000_000
-        job.completedBytes = 48_000_000
-        job.seedSecondsRemainingForPreview(300)
-        job.currentPath = "Sources/Engine/ArchiveCore.cpp"
-        job.destinationFolder = URL(filePath: "/tmp/Downloads")
-        return [job]
+    @MainActor
+    private func makePreviewModel(configure: () -> [Job]) -> AppModel {
+        let suite = "Preview-\(UUID().uuidString)"
+        let prefs = Preferences(defaults: UserDefaults(suiteName: suite)!)
+        let model = AppModel(preferences: prefs)
+        model.seedProgressPreview(configure())
+        return model
     }
-    ExtractionProgressView()
-        .environment(model)
-}
 
-#Preview("Multiple Jobs") {
-    let model = makePreviewModel {
-        let done = Job(.extract(archive: URL(filePath: "/tmp/Assets.zip")))
-        done.begin()
-        done.finish(ArchiveOutcome(files: 42, folders: 5, bytes: 18_400_000),
-                    at: URL(filePath: "/tmp/Assets"))
-
-        let running = Job(.extract(archive: URL(filePath: "/tmp/ProjectBackup.7z")))
-        running.begin()
-        running.totalBytes = 120_000_000
-        running.completedBytes = 48_000_000
-        running.currentPath = "Sources/Engine/ArchiveCore.cpp"
-        running.destinationFolder = URL(filePath: "/tmp/Downloads")
-
-        let waiting = Job(.extract(archive: URL(filePath: "/tmp/Logs.tar.xz")))
-
-        return [done, running, waiting]
+    #Preview("Extracting") {
+        let model = makePreviewModel {
+            let job = Job(.extract(archive: URL(filePath: "/tmp/ProjectBackup.7z")))
+            job.begin()
+            job.totalBytes = 120_000_000
+            job.completedBytes = 48_000_000
+            job.seedSecondsRemainingForPreview(300)
+            job.currentPath = "Sources/Engine/ArchiveCore.cpp"
+            job.destinationFolder = URL(filePath: "/tmp/Downloads")
+            return [job]
+        }
+        ExtractionProgressView()
+            .environment(model)
     }
-    ExtractionProgressView()
-        .environment(model)
-}
 
-#Preview("Failed") {
-    let model = makePreviewModel {
-        let failed = Job(.extract(archive: URL(filePath: "/tmp/CorruptArchive.7z")))
-        failed.begin()
-        failed.fail(NSError(domain: NSCocoaErrorDomain,
-                            code: 1,
-                            userInfo: [NSLocalizedDescriptionKey: "The archive is damaged."]))
-        return [failed]
+    #Preview("Multiple Jobs") {
+        let model = makePreviewModel {
+            let done = Job(.extract(archive: URL(filePath: "/tmp/Assets.zip")))
+            done.begin()
+            done.finish(
+                ArchiveOutcome(files: 42, folders: 5, bytes: 18_400_000),
+                at: URL(filePath: "/tmp/Assets"))
+
+            let running = Job(.extract(archive: URL(filePath: "/tmp/ProjectBackup.7z")))
+            running.begin()
+            running.totalBytes = 120_000_000
+            running.completedBytes = 48_000_000
+            running.currentPath = "Sources/Engine/ArchiveCore.cpp"
+            running.destinationFolder = URL(filePath: "/tmp/Downloads")
+
+            let waiting = Job(.extract(archive: URL(filePath: "/tmp/Logs.tar.xz")))
+
+            return [done, running, waiting]
+        }
+        ExtractionProgressView()
+            .environment(model)
     }
-    ExtractionProgressView()
-        .environment(model)
-}
-#Preview("Skipped Entries") {
-    let model = makePreviewModel {
-        let job = Job(.extract(archive: URL(filePath: "/tmp/Photos.zip")))
-        job.begin()
-        let skipped = NSError(domain: NSCocoaErrorDomain, code: 1, userInfo: [
-            NSFilePathErrorKey: "/tmp/Photos/IMG_0042.HEIC",
-            NSLocalizedDescriptionKey: "Data error",
-        ])
-        job.finish(ArchiveOutcome(files: 41, bytes: 92_000_000, entryErrors: [skipped]),
-                   at: URL(filePath: "/tmp/Photos"))
-        return [job]
+
+    #Preview("Failed") {
+        let model = makePreviewModel {
+            let failed = Job(.extract(archive: URL(filePath: "/tmp/CorruptArchive.7z")))
+            failed.begin()
+            failed.fail(
+                NSError(
+                    domain: NSCocoaErrorDomain,
+                    code: 1,
+                    userInfo: [NSLocalizedDescriptionKey: "The archive is damaged."]))
+            return [failed]
+        }
+        ExtractionProgressView()
+            .environment(model)
     }
-    ExtractionProgressView()
-        .environment(model)
-}
+    #Preview("Skipped Entries") {
+        let model = makePreviewModel {
+            let job = Job(.extract(archive: URL(filePath: "/tmp/Photos.zip")))
+            job.begin()
+            let skipped = NSError(
+                domain: NSCocoaErrorDomain, code: 1,
+                userInfo: [
+                    NSFilePathErrorKey: "/tmp/Photos/IMG_0042.HEIC",
+                    NSLocalizedDescriptionKey: "Data error",
+                ])
+            job.finish(
+                ArchiveOutcome(files: 41, bytes: 92_000_000, entryErrors: [skipped]),
+                at: URL(filePath: "/tmp/Photos"))
+            return [job]
+        }
+        ExtractionProgressView()
+            .environment(model)
+    }
 #endif

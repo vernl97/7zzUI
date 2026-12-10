@@ -40,12 +40,13 @@ nonisolated enum ArchiveNaming {
     /// Two passes at most, and only over extensions the engine recognises, so
     /// a version number in the middle of a name survives.
     static func stem(of url: URL) -> String {
-        var name = ArchiveExtensions.joinedName(ofFirstSplitPiece: url.lastPathComponent)
+        var name =
+            ArchiveExtensions.joinedName(ofFirstSplitPiece: url.lastPathComponent)
             ?? url.lastPathComponent
         for _ in 0..<2 {
             let ext = (name as NSString).pathExtension.lowercased()
             guard !ext.isEmpty,
-                  droppedArchiveExtensions.contains(ext) || engineExtensions.contains(ext)
+                droppedArchiveExtensions.contains(ext) || engineExtensions.contains(ext)
             else { break }
             let stripped = (name as NSString).deletingPathExtension
             guard !stripped.isEmpty else { break }
@@ -64,8 +65,9 @@ nonisolated enum ArchiveNaming {
         let fileManager = FileManager.default
         func isTaken(_ candidate: URL) -> Bool {
             fileManager.fileExists(atPath: candidate.path(percentEncoded: false))
-                || splitIntoVolumes && fileManager.fileExists(
-                    atPath: candidate.appendingPathExtension("001").path(percentEncoded: false))
+                || splitIntoVolumes
+                    && fileManager.fileExists(
+                        atPath: candidate.appendingPathExtension("001").path(percentEncoded: false))
         }
         guard isTaken(url) else { return url }
 
@@ -100,12 +102,15 @@ nonisolated enum ArchiveNaming {
     ///
     /// The single-root shortcut is dropped when the name is already taken —
     /// merging into an existing tree is not something to do silently.
-    static func extractionTarget(entries: [SZKArchiveEntry],
-                                 archive: URL,
-                                 in base: URL) -> ExtractionTarget {
-        let roots = Set(entries.compactMap {
-            $0.path.split(separator: "/").first.map(String.init)
-        })
+    static func extractionTarget(
+        entries: [SZKArchiveEntry],
+        archive: URL,
+        in base: URL
+    ) -> ExtractionTarget {
+        let roots = Set(
+            entries.compactMap {
+                $0.path.split(separator: "/").first.map(String.init)
+            })
         if roots.count == 1, let root = roots.first {
             let item = base.appending(component: root)
             let occupied = FileManager.default.fileExists(
@@ -116,9 +121,11 @@ nonisolated enum ArchiveNaming {
         return ExtractionTarget(destination: folder, result: folder)
     }
 
-    static func extractionDestination(entries: [SZKArchiveEntry],
-                                      archive: URL,
-                                      in base: URL) -> URL {
+    static func extractionDestination(
+        entries: [SZKArchiveEntry],
+        archive: URL,
+        in base: URL
+    ) -> URL {
         extractionTarget(entries: entries, archive: archive, in: base).destination
     }
 

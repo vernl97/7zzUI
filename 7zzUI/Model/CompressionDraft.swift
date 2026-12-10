@@ -44,11 +44,13 @@ final class CompressionDraft: Identifiable {
         var profile = preferences.profile(withID: preferences.profileID)
         profileID = profile.id
 
-        let folder = ArchiveNaming.commonParent(of: sources)
+        let folder =
+            ArchiveNaming.commonParent(of: sources)
             ?? URL.downloadsDirectory
         let name = ArchiveNaming.suggestedArchiveName(for: sources)
         let candidates = Self.formats(for: sources)
-        let chosen = candidates.contains(preferences.defaultFormat)
+        let chosen =
+            candidates.contains(preferences.defaultFormat)
             ? preferences.defaultFormat
             : (candidates.first ?? "7z")
         formatName = chosen
@@ -117,9 +119,9 @@ final class CompressionDraft: Identifiable {
 
     static func fileExtension(for formatName: String) -> String {
         switch formatName {
-        case "gzip":  "gz"
+        case "gzip": "gz"
         case "bzip2": "bz2"
-        default:      formatName
+        default: formatName
         }
     }
 
@@ -159,16 +161,17 @@ final class CompressionDraft: Identifiable {
     }
 
     var request: CompressionRequest {
-        CompressionRequest(sources: sources,
-                           output: output,
-                           formatName: formatName,
-                           profile: profile,
-                           password: password.isEmpty ? nil : password,
-                           encryptsHeader: encryptsHeader && supportsHeaderEncryption,
-                           volumeSize: volumeSize,
-                           excludedNames: preferences.creationExclusions,
-                           storesSymbolicLinks: preferences.storesSymbolicLinks,
-                           storesHardLinks: preferences.storesHardLinks,
-                           replacesExisting: replacesExisting)
+        CompressionRequest(
+            sources: sources,
+            output: output,
+            formatName: formatName,
+            profile: profile,
+            password: password.isEmpty ? nil : password,
+            encryptsHeader: encryptsHeader && supportsHeaderEncryption,
+            volumeSize: volumeSize,
+            excludedNames: preferences.creationExclusions,
+            storesSymbolicLinks: preferences.storesSymbolicLinks,
+            storesHardLinks: preferences.storesHardLinks,
+            replacesExisting: replacesExisting)
     }
 }

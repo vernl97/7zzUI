@@ -5,8 +5,8 @@
 
 import AppKit
 import FinderSync
-import SwiftUI
 import SevenZipKit
+import SwiftUI
 import UniformTypeIdentifiers
 
 struct SettingsView: View {
@@ -70,7 +70,9 @@ struct SettingsView: View {
             } header: {
                 Text("Open archives with")
             } footer: {
-                Text("macOS asks you to confirm each archive type separately. Unticked formats go back to the app that opened them before.")
+                Text(
+                    "macOS asks you to confirm each archive type separately. Unticked formats go back to the app that opened them before."
+                )
             }
 
             Section {
@@ -82,7 +84,9 @@ struct SettingsView: View {
             } header: {
                 Text("Opening")
             } footer: {
-                Text("Items dropped on the window are gathered to extract or compress. File › Open… always shows contents.")
+                Text(
+                    "Items dropped on the window are gathered to extract or compress. File › Open… always shows contents."
+                )
             }
         }
         .formStyle(.grouped)
@@ -98,9 +102,10 @@ struct SettingsView: View {
     }
 
     private static func currentHandlers() -> [String: Handler] {
-        Dictionary(uniqueKeysWithValues: DefaultArchiveApp.allFormats.map {
-            ($0.id, Handler(isOurs: DefaultArchiveApp.isDefault($0), name: DefaultArchiveApp.handlerName(for: $0)))
-        })
+        Dictionary(
+            uniqueKeysWithValues: DefaultArchiveApp.allFormats.map {
+                ($0.id, Handler(isOurs: DefaultArchiveApp.isDefault($0), name: DefaultArchiveApp.handlerName(for: $0)))
+            })
     }
 
     /// Formats 7zzUI opens now. The table starts from these and the person
@@ -141,12 +146,15 @@ struct SettingsView: View {
                     LazyVStack(spacing: 0) {
                         ForEach(formats, id: \.element.id) { index, format in
                             HStack(spacing: 8) {
-                                Toggle(format.name, isOn: Binding(
-                                    get: { picked.contains(format.id) },
-                                    set: { on in
-                                        if on { picked.insert(format.id) } else { picked.remove(format.id) }
-                                    }
-                                ))
+                                Toggle(
+                                    format.name,
+                                    isOn: Binding(
+                                        get: { picked.contains(format.id) },
+                                        set: { on in
+                                            if on { picked.insert(format.id) } else { picked.remove(format.id) }
+                                        }
+                                    )
+                                )
                                 .labelsHidden()
                                 .disabled(isApplying)
                                 .frame(width: 24, alignment: .center)
@@ -208,7 +216,8 @@ struct SettingsView: View {
             isApplying = false
             if !refused.isEmpty {
                 let names = refused.map { $0.preferredFilenameExtension.map { ".\($0)" } ?? $0.identifier }
-                refusal = String(localized: "macOS did not let 7zzUI change these: \(names.formatted(.list(type: .and))).")
+                refusal = String(
+                    localized: "macOS did not let 7zzUI change these: \(names.formatted(.list(type: .and))).")
             } else {
                 refusal = nil
             }
@@ -226,8 +235,11 @@ struct SettingsView: View {
                 if preferences.wrappedValue.destinationPolicy == .fixedFolder {
                     LabeledContent("Folder") {
                         HStack(spacing: 8) {
-                            Text(preferences.wrappedValue.fixedDestination?.lastPathComponent ?? String(localized: "Not chosen"))
-                                .foregroundStyle(preferences.wrappedValue.fixedDestination == nil ? .secondary : .primary)
+                            Text(
+                                preferences.wrappedValue.fixedDestination?.lastPathComponent
+                                    ?? String(localized: "Not chosen")
+                            )
+                            .foregroundStyle(preferences.wrappedValue.fixedDestination == nil ? .secondary : .primary)
                             Button("Choose…") { chooseFixedFolder() }
                         }
                     }
@@ -259,13 +271,19 @@ struct SettingsView: View {
                 Section {
                     // Label hidden: as a leading label it squeezed the names
                     // into a right-aligned column beside it.
-                    TextField("Names", text: Binding(
-                        get: { preferences.wrappedValue.excludedNames.joined(separator: ", ").replacingOccurrences(of: "\r", with: "\\r") },
-                        set: { preferences.wrappedValue.excludedNames = Self.names(from: $0) }),
-                              axis: .vertical)
-                        .labelsHidden()
+                    TextField(
+                        "Names",
+                        text: Binding(
+                            get: {
+                                preferences.wrappedValue.excludedNames.joined(separator: ", ").replacingOccurrences(
+                                    of: "\r", with: "\\r")
+                            },
+                            set: { preferences.wrappedValue.excludedNames = Self.names(from: $0) }),
+                        axis: .vertical
+                    )
+                    .labelsHidden()
                     .disabled(isApplying)
-                        .lineLimit(2...4)
+                    .lineLimit(2...4)
                     HStack {
                         Spacer()
                         Button("Restore Defaults") {
@@ -284,8 +302,8 @@ struct SettingsView: View {
                 Toggle("Keep hard links", isOn: preferences.storesHardLinks)
             } footer: {
                 (storesLinks
-                     ? Text("Links are stored as links.")
-                     : Text("Links are replaced by what they point to."))
+                    ? Text("Links are stored as links.")
+                    : Text("Links are replaced by what they point to."))
             }
         }
         .formStyle(.grouped)
@@ -298,10 +316,13 @@ struct SettingsView: View {
     private func passwords(preferences: Bindable<Preferences>) -> some View {
         Form {
             Section {
-                Toggle("Offer to save in Keychain",
-                       isOn: preferences.offersKeychain)
+                Toggle(
+                    "Offer to save in Keychain",
+                    isOn: preferences.offersKeychain)
             } footer: {
-                Text("A password is saved only if you tick the box in the prompt. Turning this off also ignores saved passwords. They are tied to the archive's path, so moving the file forgets it.")
+                Text(
+                    "A password is saved only if you tick the box in the prompt. Turning this off also ignores saved passwords. They are tied to the archive's path, so moving the file forgets it."
+                )
             }
         }
         .formStyle(.grouped)
@@ -314,12 +335,17 @@ struct SettingsView: View {
     private func finderMenu(preferences: Bindable<Preferences>) -> some View {
         let menu = preferences.finderMenu
         func toggle(_ action: FinderAction) -> some View {
-            Toggle(action.title, isOn: Binding(
-                get: { menu.wrappedValue.enabled.contains(action) },
-                set: { isOn in
-                    if isOn { menu.wrappedValue.enabled.insert(action) }
-                    else { menu.wrappedValue.enabled.remove(action) }
-                }))
+            Toggle(
+                action.title,
+                isOn: Binding(
+                    get: { menu.wrappedValue.enabled.contains(action) },
+                    set: { isOn in
+                        if isOn {
+                            menu.wrappedValue.enabled.insert(action)
+                        } else {
+                            menu.wrappedValue.enabled.remove(action)
+                        }
+                    }))
         }
         return Form {
             Section {
@@ -332,12 +358,16 @@ struct SettingsView: View {
             } header: {
                 Text("For any file or folder")
             } footer: {
-                Text("Add to 7z Archive and Add to Zip Archive compress at once, with the profile you used last and no password.")
+                Text(
+                    "Add to 7z Archive and Add to Zip Archive compress at once, with the profile you used last and no password."
+                )
             }
             Section {
                 Toggle("Group the items under 7zzUI", isOn: menu.usesSubmenu)
             } footer: {
-                Text("Changes show the next time you right-click in the Finder. Turn on 7zzUI's Finder extension in Permissions if the menu is missing.")
+                Text(
+                    "Changes show the next time you right-click in the Finder. Turn on 7zzUI's Finder extension in Permissions if the menu is missing."
+                )
             }
         }
         .formStyle(.grouped)
@@ -369,7 +399,9 @@ struct SettingsView: View {
             } header: {
                 Text("Folders")
             } footer: {
-                Text("Folders protected by macOS itself, such as the Photos library, stay closed to every app whatever you allow here. 7zzUI skips them and says so.")
+                Text(
+                    "Folders protected by macOS itself, such as the Photos library, stay closed to every app whatever you allow here. 7zzUI skips them and says so."
+                )
             }
         }
         .formStyle(.grouped)
@@ -435,7 +467,10 @@ struct SettingsView: View {
     private func allowFolder() {
         Task {
             _ = await model.askWritableFolder(
-                message: String(localized: "Choose a folder 7zzUI may use without asking. Everything inside it is included: your home folder covers almost everything."),
+                message: String(
+                    localized:
+                        "Choose a folder 7zzUI may use without asking. Everything inside it is included: your home folder covers almost everything."
+                ),
                 suggesting: PermissionReport.realHome)
             refreshPermissions()
         }
@@ -443,7 +478,7 @@ struct SettingsView: View {
 
     private func symbol(_ status: PermissionCheck.Status) -> String {
         switch status {
-        case .ok:      "checkmark.circle"
+        case .ok: "checkmark.circle"
         case .warning: "exclamationmark.triangle.fill"
         case .problem: "xmark.octagon.fill"
         }
@@ -451,7 +486,7 @@ struct SettingsView: View {
 
     private func tint(_ status: PermissionCheck.Status) -> Color {
         switch status {
-        case .ok:      .green
+        case .ok: .green
         case .warning: .orange
         case .problem: .red
         }
@@ -459,7 +494,7 @@ struct SettingsView: View {
 
     private func statusLabel(_ status: PermissionCheck.Status) -> String {
         switch status {
-        case .ok:      String(localized: "OK")
+        case .ok: String(localized: "OK")
         case .warning: String(localized: "Needs attention")
         case .problem: String(localized: "Not working")
         }
@@ -477,7 +512,8 @@ struct SettingsView: View {
     private func chooseFixedFolder() {
         Task {
             if let folder = await model.askWritableFolder(
-                message: String(localized: "Choose the folder extractions should go into."), suggesting: nil) {
+                message: String(localized: "Choose the folder extractions should go into."), suggesting: nil)
+            {
                 model.preferences.fixedDestination = folder
             }
         }
@@ -485,9 +521,9 @@ struct SettingsView: View {
 }
 
 #if DEBUG
-#Preview {
-    let prefs = Preferences(defaults: UserDefaults(suiteName: "Preview-\(UUID().uuidString)")!)
-    return SettingsView()
-        .environment(AppModel(preferences: prefs))
-}
+    #Preview {
+        let prefs = Preferences(defaults: UserDefaults(suiteName: "Preview-\(UUID().uuidString)")!)
+        return SettingsView()
+            .environment(AppModel(preferences: prefs))
+    }
 #endif

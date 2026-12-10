@@ -27,8 +27,8 @@ private enum MainRow: Identifiable {
     var id: ID {
         switch self {
         case .archive(let url, _): .archive(url)
-        case .item(let url, _):    .item(url)
-        case .job(let job):        .job(job.id)
+        case .item(let url, _): .item(url)
+        case .job(let job): .job(job.id)
         }
     }
 
@@ -129,8 +129,10 @@ struct MainList: View {
     @State private var metadataCache = MetadataCache()
 
     var body: some View {
-        Table(of: MainRow.self, selection: $selection,
-              sortOrder: $sortOrder, columnCustomization: $columns) {
+        Table(
+            of: MainRow.self, selection: $selection,
+            sortOrder: $sortOrder, columnCustomization: $columns
+        ) {
             TableColumn("Name", value: \.sortName, comparator: .localizedStandard) { row in
                 switch row {
                 case .archive(let url, let metadata), .item(let url, let metadata):
@@ -207,15 +209,18 @@ struct MainList: View {
         }
         .quickLookPreview($previewURL, in: selectedFiles)
         .onDeleteCommand { remove(selection) }
-        .focusedSceneValue(\.mainListActions, MainListActions(
-            canOpen: canOpen(selection),
-            canClear: !stagedURLs.isEmpty,
-            open: { open(selection) },
-            clear: {
-                model.clearStagedArchives()
-                model.clearStaged()
-            }
-        ))
+        .focusedSceneValue(
+            \.mainListActions,
+            MainListActions(
+                canOpen: canOpen(selection),
+                canClear: !stagedURLs.isEmpty,
+                open: { open(selection) },
+                clear: {
+                    model.clearStagedArchives()
+                    model.clearStaged()
+                }
+            )
+        )
         .onChange(of: stagedURLs) { _, urls in
             metadataCache.prune(keeping: Set(urls))
         }
@@ -248,9 +253,10 @@ struct MainList: View {
     }
 
     private var validIDs: Set<MainRow.ID> {
-        Set(model.stagedArchives.map { .archive($0) }
-            + model.stagedItems.map { .item($0) }
-            + model.queue.jobs.map { .job($0.id) })
+        Set(
+            model.stagedArchives.map { .archive($0) }
+                + model.stagedItems.map { .item($0) }
+                + model.queue.jobs.map { .job($0.id) })
     }
 
     /// Selected files and folders, in list order, for Quick Look.
@@ -391,8 +397,8 @@ struct MainList: View {
         for id in ids {
             switch id {
             case .archive(let url): model.unstageArchive(url)
-            case .item(let url):    model.unstage(url)
-            case .job(let id):      job(id)?.cancel()
+            case .item(let url): model.unstage(url)
+            case .job(let id): job(id)?.cancel()
             }
         }
         selection.subtract(ids.filter { !$0.isJob })
@@ -416,8 +422,8 @@ struct MainList: View {
     }
 }
 
-private extension MainRow.ID {
-    var isJob: Bool {
+extension MainRow.ID {
+    fileprivate var isJob: Bool {
         if case .job = self { true } else { false }
     }
 }
@@ -471,31 +477,31 @@ private struct FileNameCell: View {
 }
 
 #if DEBUG
-#Preview {
-    let prefs = Preferences(defaults: UserDefaults(suiteName: "Preview-\(UUID().uuidString)")!)
-    prefs.hasShownWelcome = true
-    let model = AppModel(preferences: prefs)
-    return ContentView()
-        .environment(model)
-        .frame(width: 720, height: 520)
-}
+    #Preview {
+        let prefs = Preferences(defaults: UserDefaults(suiteName: "Preview-\(UUID().uuidString)")!)
+        prefs.hasShownWelcome = true
+        let model = AppModel(preferences: prefs)
+        return ContentView()
+            .environment(model)
+            .frame(width: 720, height: 520)
+    }
 
-#Preview("Gathered") {
-    let prefs = Preferences(defaults: UserDefaults(suiteName: "Preview-\(UUID().uuidString)")!)
-    prefs.hasShownWelcome = true
-    let model = AppModel(preferences: prefs)
-    model.stageArchives([URL(filePath: "/tmp/Photos 2026.zip"), URL(filePath: "/tmp/Backup.7z")])
-    model.stage([URL(filePath: "/System/Library/CoreServices/Finder.app"), URL(filePath: "/etc/hosts")])
-    let running = Job(.extract(archive: URL(filePath: "/tmp/ProjectBackup.7z")))
-    running.begin()
-    running.totalBytes = 120_000_000
-    running.completedBytes = 48_000_000
-    let done = Job(.extract(archive: URL(filePath: "/tmp/Assets.zip")))
-    done.begin()
-    done.finish(ArchiveOutcome(files: 42, folders: 5, bytes: 18_400_000), at: URL(filePath: "/tmp/Assets"))
-    model.queue.seedForPreview([done, running])
-    return ContentView()
-        .environment(model)
-        .frame(width: 720, height: 520)
-}
+    #Preview("Gathered") {
+        let prefs = Preferences(defaults: UserDefaults(suiteName: "Preview-\(UUID().uuidString)")!)
+        prefs.hasShownWelcome = true
+        let model = AppModel(preferences: prefs)
+        model.stageArchives([URL(filePath: "/tmp/Photos 2026.zip"), URL(filePath: "/tmp/Backup.7z")])
+        model.stage([URL(filePath: "/System/Library/CoreServices/Finder.app"), URL(filePath: "/etc/hosts")])
+        let running = Job(.extract(archive: URL(filePath: "/tmp/ProjectBackup.7z")))
+        running.begin()
+        running.totalBytes = 120_000_000
+        running.completedBytes = 48_000_000
+        let done = Job(.extract(archive: URL(filePath: "/tmp/Assets.zip")))
+        done.begin()
+        done.finish(ArchiveOutcome(files: 42, folders: 5, bytes: 18_400_000), at: URL(filePath: "/tmp/Assets"))
+        model.queue.seedForPreview([done, running])
+        return ContentView()
+            .environment(model)
+            .frame(width: 720, height: 520)
+    }
 #endif

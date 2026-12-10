@@ -8,8 +8,9 @@
 //  file exactly as it was.
 //
 
-import XCTest
 import SevenZipKit
+import XCTest
+
 @testable import _7zzUI
 
 @MainActor
@@ -52,8 +53,9 @@ final class EditTests: XCTestCase {
         XCTAssertFalse(paths.contains("tree/blob.bin"))
         XCTAssertTrue(paths.contains("tree/sub/nested.txt"))
         try await assertContents(of: browser.url, match: ["hello.txt", "sub/nested.txt", "unicode-é☃.txt"])
-        XCTAssertEqual(browser.roots.first?.children.contains { $0.name == "blob.bin" }, false,
-                       "the browser shows the new archive")
+        XCTAssertEqual(
+            browser.roots.first?.children.contains { $0.name == "blob.bin" }, false,
+            "the browser shows the new archive")
         browser.close()
     }
 
@@ -79,8 +81,9 @@ final class EditTests: XCTestCase {
         XCTAssertFalse(archive.entries.contains { $0.path == "tree/hello.txt" })
         let destination = fixtures.path("renamed")
         try await archive.extract(to: destination)
-        XCTAssertEqual(try String(contentsOf: destination.appending(path: "tree/greeting.txt"), encoding: .utf8),
-                       Fixtures.files["hello.txt"])
+        XCTAssertEqual(
+            try String(contentsOf: destination.appending(path: "tree/greeting.txt"), encoding: .utf8),
+            Fixtures.files["hello.txt"])
         browser.close()
     }
 
@@ -117,11 +120,14 @@ final class EditTests: XCTestCase {
 
         let destination = fixtures.path("with-extra")
         try await archive.extract(to: destination)
-        XCTAssertEqual(try String(contentsOf: destination.appending(path: "tree/sub/extra.txt"), encoding: .utf8),
-                       "added later\n")
-        XCTAssertEqual(Fixtures.differences(between: fixtures.tree,
-                                            and: destination.appending(component: "tree")), [],
-                       "nothing that was there already changed")
+        XCTAssertEqual(
+            try String(contentsOf: destination.appending(path: "tree/sub/extra.txt"), encoding: .utf8),
+            "added later\n")
+        XCTAssertEqual(
+            Fixtures.differences(
+                between: fixtures.tree,
+                and: destination.appending(component: "tree")), [],
+            "nothing that was there already changed")
         browser.close()
     }
 
@@ -129,11 +135,13 @@ final class EditTests: XCTestCase {
         let browser = try await open(try await make("tree.zip"))
         // A file of the same name as an entry, but dated before it.
         let stale = fixtures.path("disk/hello.txt")
-        try FileManager.default.createDirectory(at: stale.deletingLastPathComponent(),
-                                                withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: stale.deletingLastPathComponent(),
+            withIntermediateDirectories: true)
         try "stale\n".write(to: stale, atomically: true, encoding: .utf8)
-        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 0)],
-                                              ofItemAtPath: stale.path)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSince1970: 0)],
+            ofItemAtPath: stale.path)
 
         preferences.onlyReplaceOlder = true
         await browser.add([stale], into: try node(browser, "tree"))
@@ -193,8 +201,9 @@ final class EditTests: XCTestCase {
         let destination = fixtures.path("after-delete")
         let outcome = try await archive.extract(to: destination, password: { "pw" })
         XCTAssertTrue(outcome.entryErrors.isEmpty)
-        XCTAssertEqual(try String(contentsOf: destination.appending(path: "tree/sub/nested.txt"), encoding: .utf8),
-                       Fixtures.files["sub/nested.txt"])
+        XCTAssertEqual(
+            try String(contentsOf: destination.appending(path: "tree/sub/nested.txt"), encoding: .utf8),
+            Fixtures.files["sub/nested.txt"])
         browser.close()
     }
 
@@ -220,8 +229,9 @@ final class EditTests: XCTestCase {
         XCTAssertFalse(browser.canRedo)
 
         browser.close()
-        XCTAssertFalse(FileManager.default.fileExists(atPath: browser.scratch.path),
-                       "the history goes with the window")
+        XCTAssertFalse(
+            FileManager.default.fileExists(atPath: browser.scratch.path),
+            "the history goes with the window")
     }
 
     func testANewEditForgetsWhatWasUndone() async throws {
@@ -295,13 +305,16 @@ final class EditTests: XCTestCase {
         let entry = try XCTUnwrap(archive.entries.first { $0.path == path })
         let destination = fixtures.path("read-\(UUID().uuidString)")
         try await archive.extract(IndexSet(integer: Int(entry.index)), to: destination, paths: .flatten)
-        return try String(contentsOf: destination.appending(component: (path as NSString).lastPathComponent),
-                          encoding: .utf8)
+        return try String(
+            contentsOf: destination.appending(component: (path as NSString).lastPathComponent),
+            encoding: .utf8)
     }
 
     /// The listed fixture files come back with the right bytes.
-    private func assertContents(of url: URL, match files: [String],
-                                file: StaticString = #filePath, line: UInt = #line) async throws {
+    private func assertContents(
+        of url: URL, match files: [String],
+        file: StaticString = #filePath, line: UInt = #line
+    ) async throws {
         let destination = fixtures.path("check-\(UUID().uuidString)")
         try await Archive.open(url).extract(to: destination)
         for name in files {
@@ -313,7 +326,10 @@ final class EditTests: XCTestCase {
     private func answer(_ browser: ArchiveBrowser, _ password: String) async throws {
         let deadline = Date().addingTimeInterval(30)
         while browser.passwordPrompt == nil {
-            if Date() > deadline { XCTFail("no password prompt"); return }
+            if Date() > deadline {
+                XCTFail("no password prompt")
+                return
+            }
             try await Task.sleep(for: .milliseconds(10))
         }
         browser.passwordPrompt?.password = password

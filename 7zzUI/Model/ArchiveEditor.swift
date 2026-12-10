@@ -59,8 +59,10 @@ final class ArchiveEditor {
     /// Runs `write` into a new file beside the archive and, if it succeeds,
     /// puts that file in the archive's place — keeping the old one to undo
     /// to. On failure nothing has changed, and the half-written file is gone.
-    func apply(_ title: String,
-               write: (URL) async throws -> ArchiveOutcome) async throws -> ArchiveOutcome {
+    func apply(
+        _ title: String,
+        write: (URL) async throws -> ArchiveOutcome
+    ) async throws -> ArchiveOutcome {
         let incoming = try temporarySibling()
         let outcome: ArchiveOutcome
         do {
@@ -162,8 +164,9 @@ final class ArchiveEditor {
     private func snapshotOfCurrent() async throws -> URL {
         let snapshot = snapshots.appending(component: UUID().uuidString, directoryHint: .isDirectory)
             .appending(component: url.lastPathComponent)
-        try FileManager.default.createDirectory(at: snapshot.deletingLastPathComponent(),
-                                                withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: snapshot.deletingLastPathComponent(),
+            withIntermediateDirectories: true)
         try await clone(url, to: snapshot)
         return snapshot
     }

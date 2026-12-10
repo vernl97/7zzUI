@@ -39,22 +39,24 @@ public nonisolated enum SevenZip {
 nonisolated extension SZKError.Code: @retroactive CustomStringConvertible {
     public var description: String {
         switch self {
-        case .cancelled:        String(localized: "cancelled")
+        case .cancelled: String(localized: "cancelled")
         case .passwordRequired: String(localized: "a password is required")
-        case .passwordWrong:    String(localized: "the password is not correct")
-        case .notAnArchive:     String(localized: "not an archive")
-        case .unreadable:       String(localized: "could not be read or written")
-        case .damaged:          String(localized: "damaged")
-        case .unsupported:      String(localized: "unsupported")
-        case .failed:           String(localized: "failed")
-        @unknown default:       String(localized: "failed")
+        case .passwordWrong: String(localized: "the password is not correct")
+        case .notAnArchive: String(localized: "not an archive")
+        case .unreadable: String(localized: "could not be read or written")
+        case .damaged: String(localized: "damaged")
+        case .unsupported: String(localized: "unsupported")
+        case .failed: String(localized: "failed")
+        @unknown default: String(localized: "failed")
         }
     }
 }
+nonisolated
 
-public nonisolated extension Error {
+    extension Error
+{
     /// The archive-specific reason, when this error came from the engine.
-    var sevenZipCode: SZKError.Code? {
+    public var sevenZipCode: SZKError.Code? {
         let error = self as NSError
         guard error.domain == SZKErrorDomain else { return nil }
         return SZKError.Code(rawValue: error.code)

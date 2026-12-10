@@ -117,8 +117,10 @@ final class JobQueue {
 
     // MARK: - Extraction
 
-    private func extract(_ archiveURL: URL, placement: ExtractPlacement = .preference,
-                         for job: Job) async throws -> (ArchiveOutcome, URL) {
+    private func extract(
+        _ archiveURL: URL, placement: ExtractPlacement = .preference,
+        for job: Job
+    ) async throws -> (ArchiveOutcome, URL) {
         let scoped = archiveURL.startAccessingSecurityScopedResource()
         defer { if scoped { archiveURL.stopAccessingSecurityScopedResource() } }
 
@@ -133,10 +135,12 @@ final class JobQueue {
             do {
                 archive = try await Archive.open(archiveURL, password: provider(password))
                 break
-            } catch where error.isPasswordProblem {
+            } catch  where error.isPasswordProblem {
                 await discardStale(loaded, ifStill: password, for: archiveURL)
-                guard let answer = await askPassword(for: archiveURL, job: job,
-                                                     incorrect: password != nil)
+                guard
+                    let answer = await askPassword(
+                        for: archiveURL, job: job,
+                        incorrect: password != nil)
                 else { throw CancellationError() }
                 password = answer.password
                 remember = answer.remember
@@ -152,16 +156,18 @@ final class JobQueue {
             let folder = ArchiveNaming.unique(base.appending(component: ArchiveNaming.stem(of: archiveURL)))
             target = .init(destination: folder, result: folder)
         } else {
-            target = ArchiveNaming.extractionTarget(entries: archive.entries,
-                                                    archive: archiveURL,
-                                                    in: base)
+            target = ArchiveNaming.extractionTarget(
+                entries: archive.entries,
+                archive: archiveURL,
+                in: base)
         }
 
         // Ask before starting rather than partway through. Encrypted entries
         // usually sit behind unencrypted ones, and discovering the password
         // problem after writing half the archive is a worse place to be.
         if password == nil,
-           archive.hasEncryptedHeader || archive.entries.contains(where: \.isEncrypted) {
+            archive.hasEncryptedHeader || archive.entries.contains(where: \.isEncrypted)
+        {
             guard let answer = await askPassword(for: archiveURL, job: job, incorrect: false)
             else { throw CancellationError() }
             password = answer.password
@@ -183,7 +189,7 @@ final class JobQueue {
                     onProgress: progressSink(job))
                 if remember, let password { await PasswordStore.store(password, for: archiveURL) }
                 return (outcome, target.result)
-            } catch where error.isPasswordProblem {
+            } catch  where error.isPasswordProblem {
                 await discardStale(loaded, ifStill: password, for: archiveURL)
                 // Only "incorrect" when a password was actually tried: an
                 // archive without encrypted headers fails the first time
@@ -200,14 +206,20 @@ final class JobQueue {
 
     /// Entries a browser picked, from the archive it already has open. No
     /// opening and no destination policy: the browser asked where.
-    private func extract(_ selection: EntrySelection,
-                         for job: Job) async throws -> (ArchiveOutcome, URL) {
+    private func extract(
+        _ selection: EntrySelection,
+        for job: Job
+    ) async throws -> (ArchiveOutcome, URL) {
         var folder = selection.destination
         if !FolderAccess.shared.prepare(folder) {
             job.note = String(localized: "Waiting for a destination")
-            guard let chosen = await interaction?.askWritableFolder(
-                message: String(localized: "7zzUI needs permission to write into “\(folder.lastPathComponent)”. Choose it, or pick somewhere else."),
-                suggesting: folder)
+            guard
+                let chosen = await interaction?.askWritableFolder(
+                    message: String(
+                        localized:
+                            "7zzUI needs permission to write into “\(folder.lastPathComponent)”. Choose it, or pick somewhere else."
+                    ),
+                    suggesting: folder)
             else { throw CancellationError() }
             folder = chosen
             job.note = nil
@@ -217,10 +229,12 @@ final class JobQueue {
         // A selection goes straight into the folder, the way a file dragged
         // out of a window would. The whole archive is a drop by another name,
         // and gets a drop's destination.
-        let target: ArchiveNaming.ExtractionTarget = selection.indexes == nil
-            ? ArchiveNaming.extractionTarget(entries: selection.archive.entries,
-                                             archive: URL(filePath: selection.archiveName),
-                                             in: folder)
+        let target: ArchiveNaming.ExtractionTarget =
+            selection.indexes == nil
+            ? ArchiveNaming.extractionTarget(
+                entries: selection.archive.entries,
+                archive: URL(filePath: selection.archiveName),
+                in: folder)
             : .init(destination: folder, result: folder)
 
         var password = selection.password
@@ -248,10 +262,12 @@ final class JobQueue {
                     await PasswordStore.store(password, for: keychainURL)
                 }
                 return (outcome, target.result)
-            } catch where error.isPasswordProblem {
-                guard let answer = await askPassword(for: selection.keychainURL ?? URL(filePath: selection.archiveName),
-                                                     job: job, incorrect: password != nil,
-                                                     offersKeychain: selection.keychainURL != nil)
+            } catch  where error.isPasswordProblem {
+                guard
+                    let answer = await askPassword(
+                        for: selection.keychainURL ?? URL(filePath: selection.archiveName),
+                        job: job, incorrect: password != nil,
+                        offersKeychain: selection.keychainURL != nil)
                 else { throw CancellationError() }
                 password = answer.password
                 remember = answer.remember
@@ -277,10 +293,12 @@ final class JobQueue {
             do {
                 archive = try await Archive.open(archiveURL, password: provider(password))
                 break
-            } catch where error.isPasswordProblem {
+            } catch  where error.isPasswordProblem {
                 await discardStale(loaded, ifStill: password, for: archiveURL)
-                guard let answer = await askPassword(for: archiveURL, job: job,
-                                                     incorrect: password != nil)
+                guard
+                    let answer = await askPassword(
+                        for: archiveURL, job: job,
+                        incorrect: password != nil)
                 else { throw CancellationError() }
                 password = answer.password
                 remember = answer.remember
@@ -296,8 +314,9 @@ final class JobQueue {
 
         while true {
             do {
-                let report = try await archive.hash(methods: ["CRC32"], password: provider(password),
-                                                    onProgress: progressSink(job))
+                let report = try await archive.hash(
+                    methods: ["CRC32"], password: provider(password),
+                    onProgress: progressSink(job))
                 let testReport = TestReport(archiveName: archiveURL.lastPathComponent, report: report)
                 // A wrong password shows up as every encrypted entry failing
                 // its check; that is a question to ask again, not a finding.
@@ -308,7 +327,7 @@ final class JobQueue {
                 job.testReport = testReport
                 if remember, let password { await PasswordStore.store(password, for: archiveURL) }
                 return (ArchiveOutcome(files: report.files, bytes: report.bytes), archiveURL)
-            } catch where error.isPasswordProblem {
+            } catch  where error.isPasswordProblem {
                 await discardStale(loaded, ifStill: password, for: archiveURL)
                 // Only "incorrect" when a password was actually tried: an
                 // archive without encrypted headers fails the first time
@@ -324,8 +343,10 @@ final class JobQueue {
 
     // MARK: - Compression
 
-    private func compress(_ request: CompressionRequest,
-                          for job: Job) async throws -> (ArchiveOutcome, URL) {
+    private func compress(
+        _ request: CompressionRequest,
+        for job: Job
+    ) async throws -> (ArchiveOutcome, URL) {
         var scoped: [URL] = []
         for source in request.sources where source.startAccessingSecurityScopedResource() {
             scoped.append(source)
@@ -336,9 +357,10 @@ final class JobQueue {
         let folder = output.deletingLastPathComponent()
         if !FolderAccess.shared.prepare(folder) {
             job.note = String(localized: "Waiting for a destination")
-            guard let chosen = await interaction?.askWritableFolder(
-                message: String(localized: "Choose where to put \(output.lastPathComponent)."),
-                suggesting: folder)
+            guard
+                let chosen = await interaction?.askWritableFolder(
+                    message: String(localized: "Choose where to put \(output.lastPathComponent)."),
+                    suggesting: folder)
             else { throw CancellationError() }
             output = chosen.appending(component: output.lastPathComponent)
             job.note = nil
@@ -351,7 +373,8 @@ final class JobQueue {
         // is whole, so a failed or cancelled job leaves the old archive alone.
         // Split output never lands on the chosen name itself, so it always
         // steps aside.
-        let replacing = request.replacesExisting && request.volumeSize == 0
+        let replacing =
+            request.replacesExisting && request.volumeSize == 0
             && output == request.output
             && FileManager.default.fileExists(atPath: output.path(percentEncoded: false))
         let destination = output
@@ -374,19 +397,21 @@ final class JobQueue {
         let (sources, unreadable) = await Task.detached { Self.partitionReadable(candidates) }.value
         guard !sources.isEmpty else { throw unreadable[0] }
 
-        let outcome = try await Archive.create(at: output,
-                                               from: sources,
-                                               format: request.formatName,
-                                               level: request.profile.compressionLevel,
-                                               password: request.password,
-                                               encryptsHeader: request.encryptsHeader,
-                                               volumeSize: request.volumeSize,
-                                               methodProperties: request.profile.methodProperties,
-                                               excluding: request.excludedNames,
-                                               storesSymbolicLinks: request.storesSymbolicLinks,
-                                               storesHardLinks: request.storesHardLinks,
-                                               onProgress: progressSink(job))
-            .adding(entryErrors: unreadable)
+        let outcome = try await Archive.create(
+            at: output,
+            from: sources,
+            format: request.formatName,
+            level: request.profile.compressionLevel,
+            password: request.password,
+            encryptsHeader: request.encryptsHeader,
+            volumeSize: request.volumeSize,
+            methodProperties: request.profile.methodProperties,
+            excluding: request.excludedNames,
+            storesSymbolicLinks: request.storesSymbolicLinks,
+            storesHardLinks: request.storesHardLinks,
+            onProgress: progressSink(job)
+        )
+        .adding(entryErrors: unreadable)
         if replacing {
             _ = try FileManager.default.replaceItemAt(destination, withItemAt: output)
             built = true
@@ -415,9 +440,13 @@ final class JobQueue {
             if canRead(source) {
                 readable.append(source)
             } else {
-                unreadable.append(NSError(domain: SZKErrorDomain, code: SZKError.Code.unreadable.rawValue,
-                                          userInfo: [NSFilePathErrorKey: source.path(percentEncoded: false),
-                                                     NSDebugDescriptionErrorKey: "not readable by this app"]))
+                unreadable.append(
+                    NSError(
+                        domain: SZKErrorDomain, code: SZKError.Code.unreadable.rawValue,
+                        userInfo: [
+                            NSFilePathErrorKey: source.path(percentEncoded: false),
+                            NSDebugDescriptionErrorKey: "not readable by this app",
+                        ]))
             }
         }
         return (readable, unreadable)
@@ -437,14 +466,17 @@ final class JobQueue {
 
     // MARK: - Asking
 
-    private func destinationFolder(for archiveURL: URL, placement: ExtractPlacement,
-                                   job: Job) async throws -> URL {
+    private func destinationFolder(
+        for archiveURL: URL, placement: ExtractPlacement,
+        job: Job
+    ) async throws -> URL {
         let suggestion: URL
-        let policy: DestinationPolicy = switch placement {
-        case .preference:                preferences.destinationPolicy
-        case .beside, .besideInFolder:   .besideArchive
-        case .ask:                       .ask
-        }
+        let policy: DestinationPolicy =
+            switch placement {
+            case .preference: preferences.destinationPolicy
+            case .beside, .besideInFolder: .besideArchive
+            case .ask: .ask
+            }
         switch policy {
         case .besideArchive:
             suggestion = archiveURL.deletingLastPathComponent()
@@ -453,9 +485,10 @@ final class JobQueue {
         case .ask:
             job.note = String(localized: "Waiting for a destination")
             defer { job.note = nil }
-            guard let chosen = await interaction?.askWritableFolder(
-                message: String(localized: "Choose where to extract \(archiveURL.lastPathComponent)."),
-                suggesting: archiveURL.deletingLastPathComponent())
+            guard
+                let chosen = await interaction?.askWritableFolder(
+                    message: String(localized: "Choose where to extract \(archiveURL.lastPathComponent)."),
+                    suggesting: archiveURL.deletingLastPathComponent())
             else { throw CancellationError() }
             return chosen
         }
@@ -466,9 +499,13 @@ final class JobQueue {
         // the folder holding it. One panel per folder, then never again.
         job.note = String(localized: "Waiting for a destination")
         defer { job.note = nil }
-        guard let chosen = await interaction?.askWritableFolder(
-            message: String(localized: "7zzUI needs permission to write into “\(suggestion.lastPathComponent)”. Choose it, or pick somewhere else."),
-            suggesting: suggestion)
+        guard
+            let chosen = await interaction?.askWritableFolder(
+                message: String(
+                    localized:
+                        "7zzUI needs permission to write into “\(suggestion.lastPathComponent)”. Choose it, or pick somewhere else."
+                ),
+                suggesting: suggestion)
         else { throw CancellationError() }
         return chosen
     }
@@ -481,13 +518,17 @@ final class JobQueue {
         await PasswordStore.discard(for: archive)
     }
 
-    private func askPassword(for archive: URL, job: Job, incorrect: Bool,
-                             offersKeychain: Bool = true) async -> PasswordAnswer? {
+    private func askPassword(
+        for archive: URL, job: Job, incorrect: Bool,
+        offersKeychain: Bool = true
+    ) async -> PasswordAnswer? {
         guard let interaction else { return nil }
-        job.note = incorrect ? String(localized: "That password did not work") : String(localized: "Waiting for a password")
+        job.note =
+            incorrect ? String(localized: "That password did not work") : String(localized: "Waiting for a password")
         defer { job.note = nil }
-        return await interaction.askPassword(for: archive, incorrect: incorrect,
-                                             offersKeychain: offersKeychain)
+        return await interaction.askPassword(
+            for: archive, incorrect: incorrect,
+            offersKeychain: offersKeychain)
     }
 
     // MARK: - Progress
@@ -508,9 +549,9 @@ final class JobQueue {
     }
 
     #if DEBUG
-    func seedForPreview(_ jobs: [Job]) {
-        self.jobs = jobs
-    }
+        func seedForPreview(_ jobs: [Job]) {
+            self.jobs = jobs
+        }
     #endif
 }
 

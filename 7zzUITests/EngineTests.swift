@@ -3,8 +3,9 @@
 //  7zzUITests
 //
 
-import XCTest
 import SevenZipKit
+import XCTest
+
 @testable import _7zzUI
 
 final class EngineTests: XCTestCase {

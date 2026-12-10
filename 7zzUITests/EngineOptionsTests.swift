@@ -7,9 +7,10 @@
 //  actually reaching the archive rather than being accepted and ignored.
 //
 
-import XCTest
 import CryptoKit
 import SevenZipKit
+import XCTest
+
 @testable import _7zzUI
 
 final class EngineOptionsTests: XCTestCase {
@@ -105,8 +106,9 @@ final class EngineOptionsTests: XCTestCase {
 
         let report = try await Archive.open(url).hash(methods: ["CRC32"])
         XCTAssertFalse(report.failures.isEmpty, "the damaged entry is reported")
-        XCTAssertTrue(report.items.contains { $0.path == "tree/sub/nested.txt" },
-                      "and the healthy ones are still hashed")
+        XCTAssertTrue(
+            report.items.contains { $0.path == "tree/sub/nested.txt" },
+            "and the healthy ones are still hashed")
     }
 
     // MARK: - Creation options
@@ -126,8 +128,9 @@ final class EngineOptionsTests: XCTestCase {
 
     func testFollowingLinksStoresWhatTheyPointTo() async throws {
         // A relative link, so it resolves inside the tree wherever it is.
-        try FileManager.default.createSymbolicLink(atPath: fixtures.tree.appending(path: "relative.txt").path,
-                                                   withDestinationPath: "hello.txt")
+        try FileManager.default.createSymbolicLink(
+            atPath: fixtures.tree.appending(path: "relative.txt").path,
+            withDestinationPath: "hello.txt")
         try FileManager.default.removeItem(at: fixtures.tree.appending(path: "link.txt"))
         let url = fixtures.path("followed.tar")
         try await Archive.create(at: url, from: [fixtures.tree], storesSymbolicLinks: false)
@@ -137,8 +140,9 @@ final class EngineOptionsTests: XCTestCase {
 
         let destination = fixtures.path("followed-out")
         try await archive.extract(to: destination)
-        XCTAssertEqual(try String(contentsOf: destination.appending(path: "tree/relative.txt"), encoding: .utf8),
-                       Fixtures.files["hello.txt"], "a copy of the target, not a link")
+        XCTAssertEqual(
+            try String(contentsOf: destination.appending(path: "tree/relative.txt"), encoding: .utf8),
+            Fixtures.files["hello.txt"], "a copy of the target, not a link")
     }
 
     func testMethodAndDictionaryReachTheArchive() async throws {
@@ -150,8 +154,9 @@ final class EngineOptionsTests: XCTestCase {
         // The engine shrinks the dictionary to the data it has, so ask for
         // one smaller than the 300 KB blob to see it arrive unchanged.
         let small = fixtures.path("small-dict.7z")
-        try await Archive.create(at: small, from: [fixtures.tree],
-                                 methodProperties: ["m": "LZMA2", "d": "64k"])
+        try await Archive.create(
+            at: small, from: [fixtures.tree],
+            methodProperties: ["m": "LZMA2", "d": "64k"])
         let lzmaMethod = try await Archive.open(small).entries.first { $0.path == "tree/hello.txt" }?.method
         XCTAssertEqual(lzmaMethod, "LZMA2:16", "a 64 KB dictionary is 2^16")
 
@@ -159,8 +164,9 @@ final class EngineOptionsTests: XCTestCase {
         let text = String(repeating: "compressible line of text\n", count: 2000)
         try text.write(to: fixtures.tree.appending(path: "big.txt"), atomically: true, encoding: .utf8)
         let bzip = fixtures.path("bzip.zip")
-        try await Archive.create(at: bzip, from: [fixtures.tree], format: "zip",
-                                 methodProperties: ["m": "BZip2"])
+        try await Archive.create(
+            at: bzip, from: [fixtures.tree], format: "zip",
+            methodProperties: ["m": "BZip2"])
         let bzipMethod = try await Archive.open(bzip).entries.first { $0.path == "tree/big.txt" }?.method
         XCTAssertEqual(bzipMethod, "BZip2")
     }

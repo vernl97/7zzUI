@@ -6,8 +6,9 @@
 //  with our own code, and compare against the bytes we started from.
 //
 
-import XCTest
 import SevenZipKit
+import XCTest
+
 @testable import _7zzUI
 
 final class ArchiveTests: XCTestCase {
@@ -43,15 +44,18 @@ final class ArchiveTests: XCTestCase {
     }
 
     @discardableResult
-    private func assertRoundTrip(format: String?, name: String,
-                                 password: String? = nil,
-                                 encryptsHeader: Bool = false,
-                                 file: StaticString = #filePath,
-                                 line: UInt = #line) async throws -> Archive {
+    private func assertRoundTrip(
+        format: String?, name: String,
+        password: String? = nil,
+        encryptsHeader: Bool = false,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) async throws -> Archive {
         let archiveURL = fixtures.path(name)
-        let created = try await Archive.create(at: archiveURL, from: [fixtures.tree],
-                                               format: format, password: password,
-                                               encryptsHeader: encryptsHeader)
+        let created = try await Archive.create(
+            at: archiveURL, from: [fixtures.tree],
+            format: format, password: password,
+            encryptsHeader: encryptsHeader)
         XCTAssertGreaterThan(created.archiveSize, 0, "nothing was written", file: file, line: line)
         XCTAssertTrue(created.entryErrors.isEmpty, "\(created.entryErrors)", file: file, line: line)
 
@@ -62,8 +66,9 @@ final class ArchiveTests: XCTestCase {
         let outcome = try await archive.extract(to: destination, password: provider)
         XCTAssertTrue(outcome.entryErrors.isEmpty, "\(outcome.entryErrors)", file: file, line: line)
 
-        let problems = Fixtures.differences(between: fixtures.tree,
-                                            and: destination.appendingPathComponent("tree"))
+        let problems = Fixtures.differences(
+            between: fixtures.tree,
+            and: destination.appendingPathComponent("tree"))
         XCTAssertEqual(problems, [], file: file, line: line)
         return archive
     }
@@ -75,8 +80,9 @@ final class ArchiveTests: XCTestCase {
     }
 
     func testEncryptedHeaderRoundTrips() async throws {
-        let archive = try await assertRoundTrip(format: "7z", name: "header.7z",
-                                                password: "hunter2", encryptsHeader: true)
+        let archive = try await assertRoundTrip(
+            format: "7z", name: "header.7z",
+            password: "hunter2", encryptsHeader: true)
         XCTAssertTrue(archive.hasEncryptedHeader)
     }
 
@@ -84,16 +90,18 @@ final class ArchiveTests: XCTestCase {
     /// where it fails — not extraction.
     func testEncryptedHeaderCannotEvenBeOpenedWithoutAPassword() async throws {
         let url = fixtures.path("locked.7z")
-        try await Archive.create(at: url, from: [fixtures.tree], format: "7z",
-                                 password: "hunter2", encryptsHeader: true)
+        try await Archive.create(
+            at: url, from: [fixtures.tree], format: "7z",
+            password: "hunter2", encryptsHeader: true)
 
         await assertFails(.passwordRequired) { _ = try await Archive.open(url) }
     }
 
     func testWrongPasswordIsReportedAsSuch() async throws {
         let url = fixtures.path("locked2.7z")
-        try await Archive.create(at: url, from: [fixtures.tree], format: "7z",
-                                 password: "hunter2", encryptsHeader: true)
+        try await Archive.create(
+            at: url, from: [fixtures.tree], format: "7z",
+            password: "hunter2", encryptsHeader: true)
 
         await assertFails(.passwordWrong) { _ = try await Archive.open(url, password: { "wrong" }) }
     }
@@ -117,12 +125,14 @@ final class ArchiveTests: XCTestCase {
 
     func testMultiVolumeArchiveRoundTrips() async throws {
         let url = fixtures.path("split.7z")
-        try await Archive.create(at: url, from: [fixtures.tree], format: "7z",
-                                 level: .store, volumeSize: 100 * 1024)
+        try await Archive.create(
+            at: url, from: [fixtures.tree], format: "7z",
+            level: .store, volumeSize: 100 * 1024)
 
         let firstVolume = fixtures.path("split.7z.001")
-        XCTAssertTrue(FileManager.default.fileExists(atPath: firstVolume.path),
-                      "volumes should be numbered from .001")
+        XCTAssertTrue(
+            FileManager.default.fileExists(atPath: firstVolume.path),
+            "volumes should be numbered from .001")
 
         let archive = try await Archive.open(firstVolume)
         XCTAssertGreaterThan(archive.volumeCount, 1)
@@ -130,8 +140,10 @@ final class ArchiveTests: XCTestCase {
 
         let destination = fixtures.path("out-split")
         try await archive.extract(to: destination)
-        XCTAssertEqual(Fixtures.differences(between: fixtures.tree,
-                                            and: destination.appendingPathComponent("tree")), [])
+        XCTAssertEqual(
+            Fixtures.differences(
+                between: fixtures.tree,
+                and: destination.appendingPathComponent("tree")), [])
     }
 
     // MARK: - Reading
@@ -150,8 +162,9 @@ final class ArchiveTests: XCTestCase {
         XCTAssertEqual(hello.posixPermissions?.intValue, 0o644)
 
         XCTAssertTrue(archive.entries.contains { $0.isDirectory })
-        XCTAssertTrue(archive.entries.contains { $0.isSymbolicLink },
-                      "symlinks should be stored as links, not followed")
+        XCTAssertTrue(
+            archive.entries.contains { $0.isSymbolicLink },
+            "symlinks should be stored as links, not followed")
     }
 
     /// Paths are not ASCII in the real world.
@@ -159,8 +172,9 @@ final class ArchiveTests: XCTestCase {
         let url = fixtures.path("unicode.7z")
         try await Archive.create(at: url, from: [fixtures.tree], format: "7z")
         let archive = try await Archive.open(url)
-        XCTAssertTrue(archive.entries.contains { $0.path.hasSuffix("unicode-é☃.txt") },
-                      "got: \(archive.entries.map(\.path))")
+        XCTAssertTrue(
+            archive.entries.contains { $0.path.hasSuffix("unicode-é☃.txt") },
+            "got: \(archive.entries.map(\.path))")
     }
 
     func testOpeningSomethingThatIsNotAnArchiveFails() async throws {
@@ -185,8 +199,9 @@ final class ArchiveTests: XCTestCase {
 
         XCTAssertEqual(outcome.files, 1)
         XCTAssertEqual(outcome.bytes, UInt64(Fixtures.files["hello.txt"]!.utf8.count))
-        XCTAssertGreaterThan(outcome.processedBytes, outcome.bytes,
-                             "a solid block has to be decoded to reach one entry")
+        XCTAssertGreaterThan(
+            outcome.processedBytes, outcome.bytes,
+            "a solid block has to be decoded to reach one entry")
 
         let written = try FileManager.default.subpathsOfDirectory(atPath: destination.path)
             .filter { !$0.hasSuffix("/") }
@@ -202,8 +217,9 @@ final class ArchiveTests: XCTestCase {
         try await archive.extract(to: destination, paths: .flatten)
 
         let nested = destination.appendingPathComponent("nested.txt")
-        XCTAssertTrue(FileManager.default.fileExists(atPath: nested.path),
-                      "sub/nested.txt should land at the top level")
+        XCTAssertTrue(
+            FileManager.default.fileExists(atPath: nested.path),
+            "sub/nested.txt should land at the top level")
     }
 
     // MARK: - Testing and damage
@@ -243,8 +259,9 @@ final class ArchiveTests: XCTestCase {
 
     func testCreatingAZstdArchiveIsRejected() async throws {
         await assertFails(.unsupported) {
-            try await Archive.create(at: self.fixtures.path("no.zst"),
-                                     from: [self.fixtures.tree], format: "zstd")
+            try await Archive.create(
+                at: self.fixtures.path("no.zst"),
+                from: [self.fixtures.tree], format: "zstd")
         }
     }
 
@@ -252,8 +269,9 @@ final class ArchiveTests: XCTestCase {
     /// mistake worth catching before the UI offers it.
     func testCreatingAnXzArchiveFromAFolderIsRejected() async throws {
         await assertFails(.unsupported) {
-            try await Archive.create(at: self.fixtures.path("no.xz"),
-                                     from: [self.fixtures.tree], format: "xz")
+            try await Archive.create(
+                at: self.fixtures.path("no.xz"),
+                from: [self.fixtures.tree], format: "xz")
         }
     }
 
@@ -278,8 +296,9 @@ final class ArchiveTests: XCTestCase {
         let size = try XCTUnwrap(try url.resourceValues(forKeys: [.fileSizeKey]).fileSize)
 
         let reports = Reports()
-        _ = try await Archive.open(url).extract(to: fixtures.path("out-progress"),
-                                                 onProgress: { reports.append($0) })
+        _ = try await Archive.open(url).extract(
+            to: fixtures.path("out-progress"),
+            onProgress: { reports.append($0) })
 
         let all = reports.all
         XCTAssertFalse(all.isEmpty)
@@ -302,12 +321,14 @@ final class ArchiveTests: XCTestCase {
         let pauseOnce = PauseOnce()
 
         let task = Task {
-            try await archive.extract(to: destination, pauseGate: gate, onProgress: { _ in
-                if pauseOnce.tryAcquire() {
-                    gate.pause()
-                    paused.fulfill()
-                }
-            })
+            try await archive.extract(
+                to: destination, pauseGate: gate,
+                onProgress: { _ in
+                    if pauseOnce.tryAcquire() {
+                        gate.pause()
+                        paused.fulfill()
+                    }
+                })
         }
 
         await fulfillment(of: [paused], timeout: 10)
@@ -319,8 +340,10 @@ final class ArchiveTests: XCTestCase {
         gate.resume()
         let outcome = try await task.value
         XCTAssertTrue(outcome.entryErrors.isEmpty)
-        XCTAssertEqual(Fixtures.differences(between: fixtures.tree,
-                                            and: destination.appendingPathComponent("tree")), [])
+        XCTAssertEqual(
+            Fixtures.differences(
+                between: fixtures.tree,
+                and: destination.appendingPathComponent("tree")), [])
     }
 
     func testCancellingAPausedExtractionDoesNotDeadlock() async throws {
@@ -333,12 +356,13 @@ final class ArchiveTests: XCTestCase {
         paused.assertForOverFulfill = false
 
         let task = Task {
-            try await archive.extract(to: self.fixtures.path("out-pause-cancel"),
-                                      pauseGate: gate,
-                                      onProgress: { _ in
-                gate.pause()
-                paused.fulfill()
-            })
+            try await archive.extract(
+                to: self.fixtures.path("out-pause-cancel"),
+                pauseGate: gate,
+                onProgress: { _ in
+                    gate.pause()
+                    paused.fulfill()
+                })
         }
 
         await fulfillment(of: [paused], timeout: 10)
@@ -349,8 +373,9 @@ final class ArchiveTests: XCTestCase {
             _ = try await task.value
             XCTFail("a cancelled paused extraction should not succeed")
         } catch {
-            XCTAssertTrue(error is CancellationError || error.sevenZipCode == .cancelled,
-                          "got \(error)")
+            XCTAssertTrue(
+                error is CancellationError || error.sevenZipCode == .cancelled,
+                "got \(error)")
         }
     }
 
@@ -364,9 +389,11 @@ final class ArchiveTests: XCTestCase {
         // the rest are noise.
         started.assertForOverFulfill = false
         let task = Task {
-            try await archive.extract(to: self.fixtures.path("out-cancel"), onProgress: { _ in
-                started.fulfill()
-            })
+            try await archive.extract(
+                to: self.fixtures.path("out-cancel"),
+                onProgress: { _ in
+                    started.fulfill()
+                })
         }
         await fulfillment(of: [started], timeout: 10)
         task.cancel()
@@ -376,16 +403,19 @@ final class ArchiveTests: XCTestCase {
             XCTFail("a cancelled extraction should not succeed")
         } catch {
             // Either the engine noticed first or Swift did; both are cancellation.
-            XCTAssertTrue(error is CancellationError || error.sevenZipCode == .cancelled,
-                          "got \(error)")
+            XCTAssertTrue(
+                error is CancellationError || error.sevenZipCode == .cancelled,
+                "got \(error)")
         }
     }
 
     // MARK: - Helpers
 
-    private func assertFails(_ expected: SZKError.Code,
-                             file: StaticString = #filePath, line: UInt = #line,
-                             _ body: () async throws -> Void) async {
+    private func assertFails(
+        _ expected: SZKError.Code,
+        file: StaticString = #filePath, line: UInt = #line,
+        _ body: () async throws -> Void
+    ) async {
         do {
             try await body()
             XCTFail("expected \(expected), but it succeeded", file: file, line: line)

@@ -7,6 +7,7 @@
 //
 
 import XCTest
+
 @testable import _7zzUI
 
 final class FinderMenuSettingsTests: XCTestCase {
@@ -22,8 +23,9 @@ final class FinderMenuSettingsTests: XCTestCase {
         settings.enabled.formUnion([.extractHere, .compressZip])
 
         XCTAssertEqual(settings.actions(forArchives: false), [.compress, .compressZip, .checksums])
-        XCTAssertEqual(settings.actions(forArchives: true),
-                       [.extract, .extractHere, .browse, .test, .compress, .compressZip, .checksums])
+        XCTAssertEqual(
+            settings.actions(forArchives: true),
+            [.extract, .extractHere, .browse, .test, .compress, .compressZip, .checksums])
     }
 
     func testNothingEnabledLeavesNothingToShow() {
@@ -35,8 +37,9 @@ final class FinderMenuSettingsTests: XCTestCase {
     func testSettingsSurviveEncoding() throws {
         let settings = FinderMenuSettings(enabled: [.extractToFolder, .compress7z], usesSubmenu: false)
 
-        let decoded = try JSONDecoder().decode(FinderMenuSettings.self,
-                                               from: JSONEncoder().encode(settings))
+        let decoded = try JSONDecoder().decode(
+            FinderMenuSettings.self,
+            from: JSONEncoder().encode(settings))
 
         XCTAssertEqual(decoded, settings)
     }
@@ -68,8 +71,9 @@ final class FinderMenuItemRoutingTests: XCTestCase {
 
     /// The temporary folder is writable, so no folder-grant panel can appear.
     private func request(_ action: FinderAction, _ names: [String]) -> FinderHandoff {
-        FinderHandoff(action: action,
-                      urls: names.map { FileManager.default.temporaryDirectory.appending(component: $0) })
+        FinderHandoff(
+            action: action,
+            urls: names.map { FileManager.default.temporaryDirectory.appending(component: $0) })
     }
 
     private func placement(of job: Job) -> ExtractPlacement? {

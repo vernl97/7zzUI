@@ -118,7 +118,8 @@ final class AppModel: JobInteraction {
     func open(_ urls: [URL]) {
         let urls = urls.filter { $0.isFileURL }
         if preferences.openAction == .browse,
-           !urls.isEmpty, urls.allSatisfy({ !ArchiveNaming.isDirectory($0) }) {
+            !urls.isEmpty, urls.allSatisfy({ !ArchiveNaming.isDirectory($0) })
+        {
             browse(urls)
         } else {
             accept(urls)
@@ -163,7 +164,10 @@ final class AppModel: JobInteraction {
         for folder in folders.sorted(by: { $0.path < $1.path }) {
             if FolderAccess.shared.prepare(folder) { continue }
             NSApp.activate()
-            let message = String(localized: "7zzUI needs your permission to use the folder “\(folder.lastPathComponent)”. Choose it, or a folder that contains it — your home folder, for instance — and 7zzUI will not ask again for anything inside.")
+            let message = String(
+                localized:
+                    "7zzUI needs your permission to use the folder “\(folder.lastPathComponent)”. Choose it, or a folder that contains it — your home folder, for instance — and 7zzUI will not ask again for anything inside."
+            )
             guard await askWritableFolder(message: message, suggesting: folder) != nil else { return false }
             guard FolderAccess.shared.prepare(folder) else {
                 let alert = NSAlert()
@@ -219,7 +223,8 @@ final class AppModel: JobInteraction {
         return app.windows.contains { window in
             guard window.isVisible, window.canBecomeMain else { return false }
             if let id = window.identifier?.rawValue,
-               id == WindowID.progress || id.hasPrefix("\(WindowID.progress)-") {
+                id == WindowID.progress || id.hasPrefix("\(WindowID.progress)-")
+            {
                 return false
             }
             return true
@@ -245,10 +250,10 @@ final class AppModel: JobInteraction {
     }
 
     #if DEBUG
-    func seedProgressPreview(_ jobs: [Job]) {
-        queue.seedForPreview(jobs)
-        progressJobIDs = jobs.map(\.id)
-    }
+        func seedProgressPreview(_ jobs: [Job]) {
+            queue.seedForPreview(jobs)
+            progressJobIDs = jobs.map(\.id)
+        }
     #endif
 
     func setProgressWindowOpen(_ open: Bool) {
@@ -314,9 +319,11 @@ final class AppModel: JobInteraction {
         }
     }
 
-    func extract(_ urls: [URL], placement: ExtractPlacement = .preference,
-                 inProgressWindow: Bool? = nil, terminateWhenDone: Bool = false,
-                 fromFinder: Bool = false) {
+    func extract(
+        _ urls: [URL], placement: ExtractPlacement = .preference,
+        inProgressWindow: Bool? = nil, terminateWhenDone: Bool = false,
+        fromFinder: Bool = false
+    ) {
         guard !urls.isEmpty else { return }
         if terminateWhenDone && !hasOtherVisibleWindows {
             shouldTerminateAfterProgress = true

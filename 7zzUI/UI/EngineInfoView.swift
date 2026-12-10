@@ -9,8 +9,8 @@
 //  than written down, so it cannot drift from the build.
 //
 
-import SwiftUI
 import SevenZipKit
+import SwiftUI
 
 /// A row in the format table. `SZKFormat` is an Objective-C class and cannot
 /// be made `Identifiable` from here without a retroactive conformance, so the
@@ -27,7 +27,8 @@ private nonisolated struct FormatRow: Identifiable {
     init(_ format: SZKFormat) {
         id = Int(format.index)
         name = format.name
-        extensions = format.fileExtensions.isEmpty
+        extensions =
+            format.fileExtensions.isEmpty
             ? "—"
             : format.fileExtensions.joined(separator: " ")
         writable = format.isWritable
@@ -89,10 +90,12 @@ struct EngineInfoView: View {
 
     /// The engine's version and what it reads and writes, under the title.
     private var subtitle: String {
-        [SZKEngine.upstreamVersion,
-         String(localized: "\(rows.count) formats readable"),
-         String(localized: "\(writableCount) writable")]
-            .joined(separator: " · ")
+        [
+            SZKEngine.upstreamVersion,
+            String(localized: "\(rows.count) formats readable"),
+            String(localized: "\(writableCount) writable"),
+        ]
+        .joined(separator: " · ")
     }
 }
 

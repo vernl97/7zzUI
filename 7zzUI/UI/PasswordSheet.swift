@@ -94,13 +94,17 @@ struct PasswordSheet: View {
 }
 
 #if DEBUG
-#Preview("Password") {
-    PasswordSheet(prompt: PasswordPrompt(archiveName: "Secret.7z", incorrect: false,
-                                         offersKeychain: true, finish: { _ in }))
-}
+    #Preview("Password") {
+        PasswordSheet(
+            prompt: PasswordPrompt(
+                archiveName: "Secret.7z", incorrect: false,
+                offersKeychain: true, finish: { _ in }))
+    }
 
-#Preview("Incorrect") {
-    PasswordSheet(prompt: PasswordPrompt(archiveName: "Secret.7z", incorrect: true,
-                                         offersKeychain: false, finish: { _ in }))
-}
+    #Preview("Incorrect") {
+        PasswordSheet(
+            prompt: PasswordPrompt(
+                archiveName: "Secret.7z", incorrect: true,
+                offersKeychain: false, finish: { _ in }))
+    }
 #endif

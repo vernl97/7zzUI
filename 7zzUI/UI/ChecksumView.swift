@@ -66,37 +66,44 @@ struct ChecksumView: View {
 
     var body: some View {
         results
-        .edgeBar(.top, isPresent: !hasToolbar) {
-            HStack(spacing: 10) {
-                methodsMenu
-                expectedField
+            .edgeBar(.top, isPresent: !hasToolbar) {
+                HStack(spacing: 10) {
+                    methodsMenu
+                    expectedField
+                }
+                .padding(10)
             }
-            .padding(10)
-        }
-        .edgeBar(.bottom) { footer }
-        .toolbar {
-            if hasToolbar {
-                ToolbarItem { methodsMenu }
-                ToolbarItem { expectedField.frame(width: 300) }
+            .edgeBar(.bottom) { footer }
+            .toolbar {
+                if hasToolbar {
+                    ToolbarItem { methodsMenu }
+                    ToolbarItem { expectedField.frame(width: 300) }
+                }
             }
-        }
-        .focusedSceneValue(\.checksumActions, ChecksumActions(canSave: model.report != nil,
-                                                              save: { model.saveReport() }))
-        .task { if model.report == nil { model.run() } }
-        .onChange(of: model.methods) { model.run() }
-        .onChange(of: model.report?.items.count) { selection = [] }
-        // The match is found by selecting it rather than by colouring it.
-        .onChange(of: model.matches?.first?.item) { _, item in
-            if let item { selection = [item] }
-        }
-        .onDisappear { model.cancel() }
+            .focusedSceneValue(
+                \.checksumActions,
+                ChecksumActions(
+                    canSave: model.report != nil,
+                    save: { model.saveReport() })
+            )
+            .task { if model.report == nil { model.run() } }
+            .onChange(of: model.methods) { model.run() }
+            .onChange(of: model.report?.items.count) { selection = [] }
+            // The match is found by selecting it rather than by colouring it.
+            .onChange(of: model.matches?.first?.item) { _, item in
+                if let item { selection = [item] }
+            }
+            .onDisappear { model.cancel() }
     }
 
     private var methodsMenu: some View {
         Menu {
             ForEach(ChecksumModel.availableMethods, id: \.self) { method in
-                Toggle(method, isOn: Binding(get: { model.methods.contains(method) },
-                                             set: { _ in model.toggle(method) }))
+                Toggle(
+                    method,
+                    isOn: Binding(
+                        get: { model.methods.contains(method) },
+                        set: { _ in model.toggle(method) }))
             }
         } label: {
             // A fixed label: one that listed the methods chosen would grow
@@ -121,9 +128,11 @@ struct ChecksumView: View {
         if let matches = model.matches, let report = model.report {
             if let first = matches.first {
                 let name = report.items.first { $0.id == first.item }?.path ?? ""
-                Label("Matches \((name as NSString).lastPathComponent) (\(first.method))",
-                      systemImage: "checkmark.seal.fill")
-                    .lineLimit(1)
+                Label(
+                    "Matches \((name as NSString).lastPathComponent) (\(first.method))",
+                    systemImage: "checkmark.seal.fill"
+                )
+                .lineLimit(1)
             } else {
                 Label("No match", systemImage: "xmark.seal.fill")
             }
@@ -151,8 +160,9 @@ struct ChecksumView: View {
                 .alignment(.trailing)
                 TableColumnForEach(Array(report.methods.enumerated()), id: \.offset) { position, method in
                     TableColumn(method) { item in
-                        DigestCell(digest: position < item.digests.count ? item.digests[position] : "",
-                                   isMatch: model.isMatch(item, method: method))
+                        DigestCell(
+                            digest: position < item.digests.count ? item.digests[position] : "",
+                            isMatch: model.isMatch(item, method: method))
                     }
                     .width(min: 80, ideal: method.hasPrefix("CRC") || method == "XXH64" ? 150 : 320)
                 }
@@ -162,9 +172,13 @@ struct ChecksumView: View {
             .onCopyCommand {
                 let rows = files.filter { selection.contains($0.id) }
                 guard !rows.isEmpty else { return [] }
-                return [NSItemProvider(object: ChecksumModel.text(of: HashReport(
-                    methods: report.methods, items: rows, dataSums: [], files: UInt64(rows.count),
-                    bytes: rows.reduce(0) { $0 + $1.size }, failures: [])) as NSString)]
+                return [
+                    NSItemProvider(
+                        object: ChecksumModel.text(
+                            of: HashReport(
+                                methods: report.methods, items: rows, dataSums: [], files: UInt64(rows.count),
+                                bytes: rows.reduce(0) { $0 + $1.size }, failures: [])) as NSString)
+                ]
             }
             .contextMenu(forSelectionType: HashReport.Item.ID.self) { ids in
                 if !ids.isEmpty {
@@ -182,8 +196,9 @@ struct ChecksumView: View {
             }
             .overlay {
                 if files.isEmpty {
-                    ContentUnavailableView("No files", systemImage: "doc",
-                                           description: Text("There was nothing to checksum."))
+                    ContentUnavailableView(
+                        "No files", systemImage: "doc",
+                        description: Text("There was nothing to checksum."))
                 }
             }
         } else if let problem = model.problem {
@@ -214,9 +229,9 @@ struct ChecksumView: View {
                         Text("Reading…")
                     }
                 }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
                 Button("Stop") { model.cancel() }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -232,9 +247,10 @@ struct ChecksumView: View {
                 // Next to the totals rather than by the field, which may be
                 // in the toolbar.
                 Text("\(Display.count(report.files, .file)), \(Display.bytes(report.bytes))")
-                    .help(report.files > 1 && !report.dataSums.isEmpty
-                          ? String(localized: "Sum of data (\(report.methods.first ?? "")): \(report.dataSums[0])")
-                          : "")
+                    .help(
+                        report.files > 1 && !report.dataSums.isEmpty
+                            ? String(localized: "Sum of data (\(report.methods.first ?? "")): \(report.dataSums[0])")
+                            : "")
                 if !report.failures.isEmpty {
                     Label("\(report.failures.count) could not be read", systemImage: "exclamationmark.triangle")
                         .help(report.failures.map(\.archiveDescription).joined(separator: "\n"))
@@ -321,13 +337,17 @@ struct TestReportView: View {
                     .foregroundStyle(.orange)
             }
 
-            Table(showsOnlyProblems ? report.rows.filter { $0.problem != nil } : report.rows,
-                  selection: $selection) {
+            Table(
+                showsOnlyProblems ? report.rows.filter { $0.problem != nil } : report.rows,
+                selection: $selection
+            ) {
                 TableColumn("Status") { row in
-                    Label(row.problem == nil ? "Intact" : "Damaged",
-                          systemImage: row.problem == nil ? "checkmark.circle.fill" : "xmark.octagon.fill")
-                        .foregroundStyle(row.problem == nil ? Color.green : Color.red)
-                        .help(row.problem ?? "")
+                    Label(
+                        row.problem == nil ? "Intact" : "Damaged",
+                        systemImage: row.problem == nil ? "checkmark.circle.fill" : "xmark.octagon.fill"
+                    )
+                    .foregroundStyle(row.problem == nil ? Color.green : Color.red)
+                    .help(row.problem ?? "")
                 }
                 .width(min: 80, ideal: 100)
                 TableColumn("Name") { row in
@@ -366,7 +386,7 @@ struct TestReportView: View {
 }
 
 #if DEBUG
-#Preview {
-    ChecksumView(model: ChecksumModel(source: .files([URL(filePath: "/etc/hosts")])), onClose: {})
-}
+    #Preview {
+        ChecksumView(model: ChecksumModel(source: .files([URL(filePath: "/etc/hosts")])), onClose: {})
+    }
 #endif

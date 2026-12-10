@@ -57,18 +57,18 @@ struct CompressPanelPresenter: NSViewRepresentable {
 
         func present(in view: NSView) {
             guard let draft, let model, model.compressionDraft === draft,
-                  presented?.draft !== draft,
-                  scheduledDraft !== draft,
-                  view.window != nil
+                presented?.draft !== draft,
+                scheduledDraft !== draft,
+                view.window != nil
             else { return }
             scheduledDraft = draft
             DispatchQueue.main.async { [weak self, weak view] in
                 guard let self else { return }
                 if self.scheduledDraft === draft { self.scheduledDraft = nil }
                 guard let view, let window = view.window,
-                      self.draft === draft,
-                      let model = self.model, model.compressionDraft === draft,
-                      self.presented?.draft !== draft
+                    self.draft === draft,
+                    let model = self.model, model.compressionDraft === draft,
+                    self.presented?.draft !== draft
                 else { return }
                 let panel = CompressPanel(draft: draft, model: model)
                 self.presented = panel
@@ -106,11 +106,13 @@ final class CompressPanel: NSObject, NSOpenSavePanelDelegate {
         panel.prompt = String(localized: "Compress")
         panel.delegate = self
 
-        let options = NSHostingView(rootView: CompressOptions(
-            draft: draft,
-            formatChanged: { [weak self] in self?.formatChanged() },
-            nameProfile: { [weak self] in self?.nameProfile() },
-            layout: layout)
+        let options = NSHostingView(
+            rootView: CompressOptions(
+                draft: draft,
+                formatChanged: { [weak self] in self?.formatChanged() },
+                nameProfile: { [weak self] in self?.nameProfile() },
+                layout: layout
+            )
             .environment(model))
         // Its height follows the advanced settings; its width follows the
         // panel, which widens it when the browser shows.
@@ -153,8 +155,10 @@ final class CompressPanel: NSObject, NSOpenSavePanelDelegate {
         layout.isExpanded = expanded
         // Collapsed again, the panel narrows only if the accessory does.
         if !expanded, let options, options.frame.width > CompressOptions.collapsedWidth {
-            options.setFrameSize(NSSize(width: CompressOptions.collapsedWidth,
-                                        height: options.frame.height))
+            options.setFrameSize(
+                NSSize(
+                    width: CompressOptions.collapsedWidth,
+                    height: options.frame.height))
         }
     }
 
@@ -177,7 +181,10 @@ final class CompressPanel: NSObject, NSOpenSavePanelDelegate {
         let current = model.preferences.profile(withID: draft.profileID)
         let alert = NSAlert()
         alert.messageText = String(localized: "Save Preset")
-        alert.informativeText = String(localized: "Format, level, method, dictionary, solid blocks and threads are saved. A preset with the same name is replaced.")
+        alert.informativeText = String(
+            localized:
+                "Format, level, method, dictionary, solid blocks and threads are saved. A preset with the same name is replaced."
+        )
         alert.addButton(withTitle: String(localized: "Save"))
         alert.addButton(withTitle: String(localized: "Cancel"))
         let field = NSTextField(string: current.isBuiltIn ? "" : current.name)
@@ -249,10 +256,12 @@ private struct CompressOptions: View {
                     // The title stays for VoiceOver; on screen the field
                     // is left blank like the panel's own, since the label
                     // beside it already says "Password:".
-                    SecureField("Password:", text: $draft.password,
-                                prompt: Text(verbatim: ""))
-                        .textFieldStyle(.roundedBorder)
-                        .labelsHidden()
+                    SecureField(
+                        "Password:", text: $draft.password,
+                        prompt: Text(verbatim: "")
+                    )
+                    .textFieldStyle(.roundedBorder)
+                    .labelsHidden()
                 } else {
                     Text("\(draft.formatName) archives cannot be encrypted.")
                         .foregroundStyle(.secondary)
@@ -267,17 +276,20 @@ private struct CompressOptions: View {
 
             if draft.needsPermission {
                 FormRow {
-                    Label("7zzUI will ask for permission to write here.",
-                          systemImage: "lock.open")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Label(
+                        "7zzUI will ask for permission to write here.",
+                        systemImage: "lock.open"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 }
             }
 
             FormRow {
                 // A disclosure, not a second chevron: the panel's own
                 // chevron already means "show the browser".
-                DisclosureGroup(isExpanded: advancedBinding) {} label: {
+                DisclosureGroup(isExpanded: advancedBinding) {
+                } label: {
                     // The title toggles too, not only the arrow.
                     Text("Advanced")
                         .contentShape(.rect)
@@ -323,12 +335,14 @@ private struct CompressOptions: View {
                     }
                 }
                 FormRow("Parameters:") {
-                    TextField("Parameters:", text: parametersBinding,
-                              prompt: Text(verbatim: "f=BCJ2 hc=off"))
-                        .textFieldStyle(.roundedBorder)
-                        .font(.body.monospaced())
-                        .labelsHidden()
-                        .help("Extra 7-Zip -m switches separated by spaces, e.g. f=BCJ2 hc=off or tc=on")
+                    TextField(
+                        "Parameters:", text: parametersBinding,
+                        prompt: Text(verbatim: "f=BCJ2 hc=off")
+                    )
+                    .textFieldStyle(.roundedBorder)
+                    .font(.body.monospaced())
+                    .labelsHidden()
+                    .help("Extra 7-Zip -m switches separated by spaces, e.g. f=BCJ2 hc=off or tc=on")
                 }
                 FormRow { MemoryLine(estimate: draft.memory) }
             } else if draft.memory?.isExcessive() == true {
@@ -423,8 +437,12 @@ private struct CompressOptions: View {
 
     private var profilePicker: some View {
         HStack(spacing: 8) {
-            Picker("Preset", selection: Binding(get: { draft.profileID },
-                                                set: { draft.choose($0) })) {
+            Picker(
+                "Preset",
+                selection: Binding(
+                    get: { draft.profileID },
+                    set: { draft.choose($0) })
+            ) {
                 ForEach(CompressionProfile.builtIn) { profile in
                     Text(presetTitle(profile.displayName, for: profile.id)).tag(profile.id)
                 }
@@ -505,15 +523,15 @@ private struct FormRow<Content: View>: View {
     static var controlWidth: CGFloat { 231 }
 }
 
-private extension EnvironmentValues {
+extension EnvironmentValues {
     /// The label column's width, the same in every grid of the options.
-    @Entry var formLabelWidth: CGFloat = 87
+    @Entry fileprivate var formLabelWidth: CGFloat = 87
 }
 
-private extension View {
+extension View {
     /// Pop-ups and buttons span the column, as in the save panel; before
     /// macOS 26 they keep their fitted width.
-    @ViewBuilder func stretchesControls() -> some View {
+    @ViewBuilder fileprivate func stretchesControls() -> some View {
         if #available(macOS 26.0, *) {
             buttonSizing(.flexible)
         } else {
@@ -548,7 +566,8 @@ private struct AdvancedSettings: View {
         }
 
         if let method = draft.profile.effectiveMethod, method.hasDictionary,
-           !draft.availableMethods.isEmpty {
+            !draft.availableMethods.isEmpty
+        {
             let label: LocalizedStringKey = method == .ppmd ? "Model size:" : "Dictionary:"
             FormRow(label) {
                 Picker(label, selection: $draft.profile.dictionary) {
@@ -586,11 +605,12 @@ private struct AdvancedSettings: View {
     /// Choosing a method resets the dictionary: sizes do not carry over
     /// between LZMA and PPMd.
     private var methodBinding: Binding<CompressionMethod> {
-        Binding(get: { draft.profile.effectiveMethod ?? draft.availableMethods[0] },
-                set: { method in
-                    if method != draft.profile.effectiveMethod { draft.profile.dictionary = nil }
-                    draft.profile.method = method
-                })
+        Binding(
+            get: { draft.profile.effectiveMethod ?? draft.availableMethods[0] },
+            set: { method in
+                if method != draft.profile.effectiveMethod { draft.profile.dictionary = nil }
+                draft.profile.method = method
+            })
     }
 
     private var defaultDictionary: UInt64? {
@@ -617,9 +637,13 @@ private struct MemoryLine: View {
             Label {
                 VStack(alignment: .leading, spacing: 2) {
                     if let threads = estimate.threads {
-                        Text("About \(Display.bytes(estimate.compress)) of memory to compress with \(Display.count(UInt64(threads), .thread)), \(Display.bytes(estimate.decompress)) to extract.")
+                        Text(
+                            "About \(Display.bytes(estimate.compress)) of memory to compress with \(Display.count(UInt64(threads), .thread)), \(Display.bytes(estimate.decompress)) to extract."
+                        )
                     } else {
-                        Text("About \(Display.bytes(estimate.compress)) of memory to compress, \(Display.bytes(estimate.decompress)) to extract.")
+                        Text(
+                            "About \(Display.bytes(estimate.compress)) of memory to compress, \(Display.bytes(estimate.decompress)) to extract."
+                        )
                     }
                     if excessive {
                         Text("That is more than this Mac can spare. Choose a smaller dictionary or fewer threads.")
@@ -693,13 +717,14 @@ nonisolated struct VolumeSize: Sendable {
     }
 
     static func decompose(_ bytes: UInt64) -> (String, VolumeUnit) {
-        let unit: VolumeUnit = if bytes.isMultiple(of: 1 << 30) {
-            .gb
-        } else if bytes >= (1 << 20) {
-            .mb
-        } else {
-            .kb
-        }
+        let unit: VolumeUnit =
+            if bytes.isMultiple(of: 1 << 30) {
+                .gb
+            } else if bytes >= (1 << 20) {
+                .mb
+            } else {
+                .kb
+            }
         if bytes.isMultiple(of: unit.multiplier) {
             return ("\(bytes / unit.multiplier)", unit)
         }
@@ -707,4 +732,3 @@ nonisolated struct VolumeSize: Sendable {
         return (String(format: "%.2f", value), unit)
     }
 }
-

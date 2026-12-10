@@ -12,8 +12,8 @@
 //
 
 import AppKit
-import SwiftUI
 import SevenZipKit
+import SwiftUI
 
 /// One licence text the window can show.
 enum CreditDocument: String, CaseIterable, Identifiable {
@@ -84,12 +84,15 @@ struct AboutView: View {
             // the window's edges on a text background, as a document does,
             // rather than sitting in a rounded card inside the pane.
             ScrollView {
-                Text(shown.text ?? String(localized: "This text is missing from the app. It should not be: please report it."))
-                    .font(.system(.caption, design: .monospaced))
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 14)
+                Text(
+                    shown.text
+                        ?? String(localized: "This text is missing from the app. It should not be: please report it.")
+                )
+                .font(.system(.caption, design: .monospaced))
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 14)
             }
             .background(.background)
             .accessibilityLabel(Text("Licence text"))
@@ -137,11 +140,19 @@ struct AboutView: View {
         case .app:
             String(localized: "The app itself: its interface and the Swift code around the engine.")
         case .sevenZip:
-            String(localized: "The 7-Zip engine is in SevenZipKit.framework, inside the app, and is covered by these terms. It is linked dynamically, so it can be replaced with another build of the same library.")
+            String(
+                localized:
+                    "The 7-Zip engine is in SevenZipKit.framework, inside the app, and is covered by these terms. It is linked dynamically, so it can be replaced with another build of the same library."
+            )
         case .lgpl:
-            String(localized: "The GNU Lesser General Public License, version 2.1, that most of 7-Zip is distributed under.")
+            String(
+                localized:
+                    "The GNU Lesser General Public License, version 2.1, that most of 7-Zip is distributed under.")
         case .unRAR:
-            String(localized: "The RAR decoder comes with an extra restriction: it may not be used to re-create the RAR compression algorithm. 7zzUI reads RAR archives and never writes them.")
+            String(
+                localized:
+                    "The RAR decoder comes with an extra restriction: it may not be used to re-create the RAR compression algorithm. 7zzUI reads RAR archives and never writes them."
+            )
         }
     }
 }

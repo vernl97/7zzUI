@@ -52,8 +52,9 @@ nonisolated enum PasswordStore {
             kSecAttrAccount as String: account(for: archive),
         ]
 
-        var status = SecItemUpdate(identity as CFDictionary,
-                                   [kSecValueData as String: data] as CFDictionary)
+        var status = SecItemUpdate(
+            identity as CFDictionary,
+            [kSecValueData as String: data] as CFDictionary)
         if status == errSecItemNotFound {
             var item = identity
             item[kSecValueData as String] = data

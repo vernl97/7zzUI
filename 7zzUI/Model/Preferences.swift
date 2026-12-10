@@ -24,8 +24,8 @@ nonisolated enum DestinationPolicy: String, CaseIterable, Identifiable, Sendable
     var title: String {
         switch self {
         case .besideArchive: String(localized: "Next to the archive")
-        case .fixedFolder:   String(localized: "A folder I choose")
-        case .ask:           String(localized: "Ask each time")
+        case .fixedFolder: String(localized: "A folder I choose")
+        case .ask: String(localized: "Ask each time")
         }
     }
 }
@@ -40,7 +40,7 @@ nonisolated enum OpenAction: String, CaseIterable, Identifiable, Sendable {
     var title: String {
         switch self {
         case .extract: String(localized: "Extract it")
-        case .browse:  String(localized: "Show its contents")
+        case .browse: String(localized: "Show its contents")
         }
     }
 }
@@ -54,8 +54,8 @@ nonisolated enum AppearanceChoice: String, CaseIterable, Identifiable, Sendable 
     var title: String {
         switch self {
         case .system: String(localized: "Same as the system")
-        case .light:  String(localized: "Light")
-        case .dark:   String(localized: "Dark")
+        case .light: String(localized: "Light")
+        case .dark: String(localized: "Dark")
         }
     }
 }
@@ -191,16 +191,20 @@ final class Preferences {
             "OpenAction": OpenAction.browse.rawValue,
             "OnlyReplaceOlder": false,
         ])
-        destinationPolicy = DestinationPolicy(
-            rawValue: defaults.string(forKey: "DestinationPolicy") ?? "") ?? .besideArchive
+        destinationPolicy =
+            DestinationPolicy(
+                rawValue: defaults.string(forKey: "DestinationPolicy") ?? "") ?? .besideArchive
         fixedDestination = defaults.string(forKey: "FixedDestination").map {
             URL(filePath: $0, directoryHint: .isDirectory)
         }
-        overwritePolicy = SZKOverwritePolicy(
-            rawValue: defaults.integer(forKey: "OverwritePolicy")) ?? .autoRename
-        savedProfiles = defaults.data(forKey: "SavedProfiles")
+        overwritePolicy =
+            SZKOverwritePolicy(
+                rawValue: defaults.integer(forKey: "OverwritePolicy")) ?? .autoRename
+        savedProfiles =
+            defaults.data(forKey: "SavedProfiles")
             .flatMap { try? JSONDecoder().decode([CompressionProfile].self, from: $0) } ?? []
-        profileID = defaults.string(forKey: "CompressionProfile").flatMap(UUID.init(uuidString:))
+        profileID =
+            defaults.string(forKey: "CompressionProfile").flatMap(UUID.init(uuidString:))
             ?? CompressionProfile.normal.id
         excludesSystemFiles = defaults.bool(forKey: "ExcludesSystemFiles")
         excludedNames = defaults.stringArray(forKey: "ExcludedNames") ?? Self.defaultExcludedNames
@@ -213,7 +217,8 @@ final class Preferences {
         onlyReplaceOlder = defaults.bool(forKey: "OnlyReplaceOlder")
         appearance = AppearanceChoice(rawValue: defaults.string(forKey: "Appearance") ?? "") ?? .system
         hasShownWelcome = defaults.bool(forKey: "HasShownWelcome")
-        finderMenu = defaults.data(forKey: "FinderMenu")
+        finderMenu =
+            defaults.data(forKey: "FinderMenu")
             .flatMap { try? JSONDecoder().decode(FinderMenuSettings.self, from: $0) } ?? .standard
         // Written at every launch: the file may be missing (a new install, a
         // reset container) and the extension would then show the defaults.
@@ -229,8 +234,8 @@ extension Preferences {
         guard let app = NSApp else { return }
         switch appearance {
         case .system: app.appearance = nil
-        case .light:  app.appearance = NSAppearance(named: .aqua)
-        case .dark:   app.appearance = NSAppearance(named: .darkAqua)
+        case .light: app.appearance = NSAppearance(named: .aqua)
+        case .dark: app.appearance = NSAppearance(named: .darkAqua)
         }
     }
 }
@@ -272,12 +277,12 @@ extension Preferences {
 nonisolated extension SZKOverwritePolicy {
     var title: String {
         switch self {
-        case .autoRename:     String(localized: "Keep both")
-        case .overwrite:      String(localized: "Replace")
-        case .skip:           String(localized: "Skip")
+        case .autoRename: String(localized: "Keep both")
+        case .overwrite: String(localized: "Replace")
+        case .skip: String(localized: "Skip")
         case .renameExisting: String(localized: "Rename what is there")
-        case .ask:            String(localized: "Ask")
-        @unknown default:     String(localized: "Keep both")
+        case .ask: String(localized: "Ask")
+        @unknown default: String(localized: "Keep both")
         }
     }
 

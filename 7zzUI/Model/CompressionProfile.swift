@@ -26,13 +26,13 @@ nonisolated enum CompressionMethod: String, Codable, CaseIterable, Identifiable,
 
     var title: String {
         switch self {
-        case .lzma2:     "LZMA2"
-        case .lzma:      "LZMA"
-        case .ppmd:      String(localized: "PPMd (text)")
-        case .bzip2:     "BZip2"
-        case .deflate:   "Deflate"
+        case .lzma2: "LZMA2"
+        case .lzma: "LZMA"
+        case .ppmd: String(localized: "PPMd (text)")
+        case .bzip2: "BZip2"
+        case .deflate: "Deflate"
         case .deflate64: "Deflate64"
-        case .copy:      String(localized: "None (store)")
+        case .copy: String(localized: "None (store)")
         }
     }
 
@@ -40,9 +40,9 @@ nonisolated enum CompressionMethod: String, Codable, CaseIterable, Identifiable,
     /// their method themselves (tar stores, gzip deflates, xz is LZMA2).
     static func offered(for format: String) -> [CompressionMethod] {
         switch format {
-        case "7z":  [.lzma2, .lzma, .ppmd, .bzip2, .deflate, .copy]
+        case "7z": [.lzma2, .lzma, .ppmd, .bzip2, .deflate, .copy]
         case "zip": [.deflate, .deflate64, .bzip2, .lzma, .ppmd, .copy]
-        default:    []
+        default: []
         }
     }
 
@@ -51,7 +51,7 @@ nonisolated enum CompressionMethod: String, Codable, CaseIterable, Identifiable,
     var hasDictionary: Bool {
         switch self {
         case .lzma2, .lzma, .ppmd: true
-        default:                   false
+        default: false
         }
     }
 }
@@ -67,9 +67,9 @@ nonisolated enum SolidMode: Codable, Hashable, Sendable {
     /// `-ms` as the engine takes it; `nil` leaves the engine's choice.
     var property: String? {
         switch self {
-        case .automatic:            nil
-        case .off:                  "off"
-        case .wholeArchive:         "on"
+        case .automatic: nil
+        case .off: "off"
+        case .wholeArchive: "on"
         case .blockSize(let bytes): "\(bytes >> 20)m"
         }
     }
@@ -81,9 +81,9 @@ nonisolated enum SolidMode: Codable, Hashable, Sendable {
 
     var title: String {
         switch self {
-        case .automatic:            String(localized: "Automatic")
-        case .off:                  String(localized: "Off — every file on its own")
-        case .wholeArchive:         String(localized: "One block for everything")
+        case .automatic: String(localized: "Automatic")
+        case .off: String(localized: "Off — every file on its own")
+        case .wholeArchive: String(localized: "One block for everything")
         case .blockSize(let bytes): String(localized: "Blocks of \(Display.bytes(bytes))")
         }
     }
@@ -112,10 +112,10 @@ nonisolated struct CompressionProfile: Codable, Hashable, Identifiable, Sendable
     /// what the person typed.
     var displayName: String {
         switch id {
-        case Self.fast.id:    String(localized: "Fast")
-        case Self.normal.id:  String(localized: "Normal")
+        case Self.fast.id: String(localized: "Fast")
+        case Self.normal.id: String(localized: "Normal")
         case Self.maximum.id: String(localized: "Maximum")
-        default:              name
+        default: name
         }
     }
 
@@ -136,10 +136,10 @@ nonisolated struct CompressionProfile: Codable, Hashable, Identifiable, Sendable
         if let method, offered.contains(method) { return method }
         if let first = offered.first { return first }
         switch format {
-        case "xz":    return .lzma2
-        case "gzip":  return .deflate
+        case "xz": return .lzma2
+        case "gzip": return .deflate
         case "bzip2": return .bzip2
-        default:      return nil
+        default: return nil
         }
     }
 
@@ -157,10 +157,10 @@ nonisolated struct CompressionProfile: Codable, Hashable, Identifiable, Sendable
             return 1 << 28
         case .ppmd:
             return dictionary ?? (1 << UInt64(max(0, min(9, level)) + 19))
-        case .deflate:   return 32 << 10
+        case .deflate: return 32 << 10
         case .deflate64: return 64 << 10
-        case .bzip2:     return 900 << 10
-        case .copy:      return nil
+        case .bzip2: return 900 << 10
+        case .copy: return nil
         }
     }
 
@@ -216,8 +216,10 @@ nonisolated struct CompressionProfile: Codable, Hashable, Identifiable, Sendable
     static func dictionaries(for method: CompressionMethod) -> [UInt64] {
         switch method {
         case .lzma2, .lzma:
-            [64 << 10, 1 << 20, 4 << 20, 16 << 20, 32 << 20, 64 << 20,
-             128 << 20, 256 << 20, 512 << 20, 1 << 30]
+            [
+                64 << 10, 1 << 20, 4 << 20, 16 << 20, 32 << 20, 64 << 20,
+                128 << 20, 256 << 20, 512 << 20, 1 << 30,
+            ]
         case .ppmd:
             [1 << 20, 4 << 20, 16 << 20, 64 << 20, 256 << 20, 1 << 30]
         default:
@@ -245,9 +247,11 @@ nonisolated struct MemoryEstimate: Equatable, Sendable {
         self.threads = threads
     }
 
-    init?(_ profile: CompressionProfile,
-          processors: Int = ProcessInfo.processInfo.activeProcessorCount,
-          physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory) {
+    init?(
+        _ profile: CompressionProfile,
+        processors: Int = ProcessInfo.processInfo.activeProcessorCount,
+        physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory
+    ) {
         let level = max(0, min(9, profile.level))
         guard let method = profile.effectiveMethod else { return nil }
         if level == 0 || method == .copy {
@@ -277,7 +281,10 @@ nonisolated struct MemoryEstimate: Equatable, Sendable {
         case .lzma, .lzma2:
             let dict = min(dictionary, UInt64(15) << 28)
             var hs = UInt32(truncatingIfNeeded: dict) &- 1
-            hs |= hs >> 1; hs |= hs >> 2; hs |= hs >> 4; hs |= hs >> 8
+            hs |= hs >> 1
+            hs |= hs >> 2
+            hs |= hs >> 4
+            hs |= hs >> 8
             hs >>= 1
             if hs >= 1 << 24 { hs >>= 1 }
             hs |= (1 << 16) - 1
@@ -311,8 +318,9 @@ nonisolated struct MemoryEstimate: Equatable, Sendable {
                     while blockThreads > 1 && usage(blockThreads) > limit { blockThreads -= 1 }
                 }
                 if blockThreads > 1 {
-                    self.init(compress: usage(blockThreads), decompress: dict + (2 << 20),
-                              threads: Int(blockThreads * matchThreads))
+                    self.init(
+                        compress: usage(blockThreads), decompress: dict + (2 << 20),
+                        threads: Int(blockThreads * matchThreads))
                     return
                 }
             }
@@ -327,8 +335,9 @@ nonisolated struct MemoryEstimate: Equatable, Sendable {
         case .ppmd:
             let decompress = dictionary + (2 << 20)
             // In zip every thread holds its own model; in 7z there is one.
-            self.init(compress: size + decompress * (profile.format == "zip" ? threads : 1),
-                      decompress: decompress)
+            self.init(
+                compress: size + decompress * (profile.format == "zip" ? threads : 1),
+                decompress: decompress)
 
         case .deflate, .deflate64:
             self.init(compress: size + ((3 << 20) + (1 << 20)) * zipThreads, decompress: 2 << 20)

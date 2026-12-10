@@ -11,7 +11,8 @@ import Foundation
 
 extension AppModel {
     func askPassword(for archive: URL, incorrect: Bool, offersKeychain: Bool) async -> PasswordAnswer? {
-        let useProgressWindow = isProgressWindowOpen || (queue.runningJob.map { progressJobIDs.contains($0.id) } ?? false)
+        let useProgressWindow =
+            isProgressWindowOpen || (queue.runningJob.map { progressJobIDs.contains($0.id) } ?? false)
         if useProgressWindow {
             if !isProgressWindowOpen { show(.progress) }
         } else if !isMainWindowOpen {
@@ -25,9 +26,11 @@ extension AppModel {
         let holder = PromptHolder()
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
-                let prompt = PasswordPrompt(archiveName: archive.lastPathComponent,
-                                            incorrect: incorrect,
-                                            offersKeychain: offersKeychain && preferences.offersKeychain) { [weak self] answer in
+                let prompt = PasswordPrompt(
+                    archiveName: archive.lastPathComponent,
+                    incorrect: incorrect,
+                    offersKeychain: offersKeychain && preferences.offersKeychain
+                ) { [weak self] answer in
                     if useProgressWindow {
                         self?.progressPasswordPrompt = nil
                     } else {
