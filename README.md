@@ -73,7 +73,9 @@ Extensions → Finder**. Go to 7zzUI **Settings → General** to see whether it'
 
 ## Build from source
 
-You need Xcode 26 or later. The 7-Zip source is vendored as a pinned release tarball
+You need Xcode 27 or later (Xcode 26's actool crashes on the app's Icon Composer icon). Without the maintainer's
+signing team, build ad hoc by adding `CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual PROVISIONING_PROFILE_SPECIFIER=`
+to `xcodebuild`; app-group features (the Finder menu hand-off) need a real team. The 7-Zip source is vendored as a pinned release tarball
 in `Vendor/7zip/`, and its checksum is verified when you build.
 
 ```sh

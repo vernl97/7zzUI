@@ -35,7 +35,11 @@ Code scouting/grepping, implementation, test writing, project scaffolding, doc u
 
 ## Commands
 
-Xcode 26+ (CI release uses Xcode 27 because the Icon Composer app icon crashes Xcode 26's actool). Swift packages: Sparkle only.
+**Xcode 27 or later is required** — Xcode 26's actool crashes on the Icon Composer app icon, so nothing builds (CI and releases pin 27; the fast check refuses older versions). Swift packages: Sparkle only.
+
+**Signing.** The project is signed with the maintainer's team (`DEVELOPMENT_TEAM` in `project.pbxproj`, `TEAM_ID` in `Scripts/release.sh`; the app group is `$(TeamIdentifierPrefix)com.lahloh.7zzUI`). On a machine without that team's Apple Development identity, the plain `xcodebuild` commands below fail to sign: add `CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual PROVISIONING_PROFILE_SPECIFIER=` (what CI does). `Scripts/check-fast.sh` does this automatically (force it with `SEVENZZUI_ADHOC=1`). Ad-hoc builds are a supported mode: app-group and Keychain tests skip themselves (`hasSignedTeamIdentifier()`). `Scripts/smoke-test.sh` and `Scripts/release.sh` need the real team.
+
+Everyday shortcuts: `make check` (the fast check), `make check-all`, `make test-one TEST=Class[/method]`, `make build`, `make lint`, `make format`, `make check-loc`; `make help` lists them, `ADHOC=1` signs ad hoc. The raw commands they wrap:
 
 ```sh
 # Fast check for agents: lint + architecture rules + build + the tests mirrored to your changed files
@@ -52,13 +56,16 @@ xcodebuild -project 7zzUI.xcodeproj -scheme 7zzUI -configuration Debug build
 
 # Unit tests (XCTest, target 7zzUITests, run through the 7zzUI scheme)
 xcodebuild -project 7zzUI.xcodeproj -scheme 7zzUI test
+# …the same without the maintainer's signing identity (ad hoc, as CI)
+xcodebuild -project 7zzUI.xcodeproj -scheme 7zzUI test CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual PROVISIONING_PROFILE_SPECIFIER=
 
 # A single test class or method
 xcodebuild -project 7zzUI.xcodeproj -scheme 7zzUI test -only-testing:7zzUITests/JobQueueTests
 xcodebuild -project 7zzUI.xcodeproj -scheme 7zzUI test -only-testing:7zzUITests/ChecksumsTests/testTheExportReadsBackWithShasum
 
-# Smoke test: builds the app, then checks bundle layout, universal slices,
-# @rpath install_name, signing, licence files, entitlements and engine format count
+# Release gate, not a per-change check (~6 min, needs the maintainer's team): fresh temp DerivedData,
+# universal Release build, bundle layout, slices, @rpath, signing, licences, entitlements, engine
+# format count, then the Debug test suite. Logs are kept on failure.
 Scripts/smoke-test.sh Release   # or Debug
 
 # Check ip7z/7zip for a newer upstream engine and update tarball, SHA-256 pin and version refs

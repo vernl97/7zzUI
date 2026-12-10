@@ -8,11 +8,31 @@
 # fixtures changed; build-for-testing if nothing is affected).
 # --all: lint everything and run the full suite.
 # Class[/method]...: lint changed files and run exactly those tests.
+# SEVENZZUI_ADHOC=1 forces ad-hoc signing (automatic without an Apple Development identity).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 REPO_ROOT=$(pwd -P)
 DEST="platform=macOS,arch=$(uname -m)"
+
+# Xcode 26's actool crashes on the Icon Composer app icon, so nothing builds before 27.
+XCODE_MAJOR=$(xcodebuild -version 2>/dev/null | awk 'NR==1 {split($2, v, "."); print v[1]}')
+if [ -z "$XCODE_MAJOR" ] || [ "$XCODE_MAJOR" -lt 27 ]; then
+    printf '✗ Xcode 27 or later required (found %s): Xcode 26 cannot compile 7zzUI/7zzUI-icon.icon\n' "${XCODE_MAJOR:-none}"
+    exit 1
+fi
+
+# The project carries the maintainer's DEVELOPMENT_TEAM. Without an Apple Development
+# identity, sign ad hoc as CI does; app-group and keychain tests then skip themselves.
+SIGN_ARGS=()
+if [ "${SEVENZZUI_ADHOC:-}" = 1 ] || ! security find-identity -v -p codesigning 2>/dev/null | grep -q 'Apple Development'; then
+    # Own DerivedData: switching signing in a shared one leaves the extensions
+    # team-signed and validation fails ("not signed with the same certificate").
+    SIGN_ARGS=(CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual PROVISIONING_PROFILE_SPECIFIER=
+        -derivedDataPath "$REPO_ROOT/build/DerivedData-adhoc")
+    printf '· ad-hoc signing; app-group tests skip\n'
+fi
+
 START=$(date +%s)
 LOG=$(mktemp)
 trap 'rm -f "$LOG"' EXIT
@@ -206,9 +226,9 @@ fi
 
 STATUS=0
 if [ "${#ONLY_TESTING[@]}" -gt 0 ]; then
-    xcodebuild "${COMMON_ARGS[@]}" "$ACTION" "${ONLY_TESTING[@]}" >"$LOG" 2>&1 || STATUS=$?
+    xcodebuild "${COMMON_ARGS[@]}" "$ACTION" "${ONLY_TESTING[@]}" ${SIGN_ARGS[@]+"${SIGN_ARGS[@]}"} >"$LOG" 2>&1 || STATUS=$?
 else
-    xcodebuild "${COMMON_ARGS[@]}" "$ACTION" >"$LOG" 2>&1 || STATUS=$?
+    xcodebuild "${COMMON_ARGS[@]}" "$ACTION" ${SIGN_ARGS[@]+"${SIGN_ARGS[@]}"} >"$LOG" 2>&1 || STATUS=$?
 fi
 
 SECS=$(( $(date +%s) - START ))
