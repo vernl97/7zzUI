@@ -21,6 +21,8 @@ if [ -f .swift-format ]; then
     printf '✓ lint\n'
 fi
 
+Scripts/check-architecture.sh || exit 1
+
 ONLY_TESTING=()
 for ARG in "$@"; do
     ONLY_TESTING+=("-only-testing:7zzUITests/$ARG")
