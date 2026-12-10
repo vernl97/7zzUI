@@ -37,8 +37,8 @@ Including it costs 31 duplicate symbols at link time. Declare, never define.
 ## Licensing
 
 7-Zip is LGPL, so everything compiled from the upstream tarball — including
-`UI/Common`, which M1 brings in — makes **this whole framework LGPL**. The app
-around it is MIT.
+`UI/Common`, which the archive support brings in — makes **this whole
+framework LGPL**. The app around it is MIT.
 
 That combination is only clean because the framework is *dynamic*: the user can
 relink a different build of the engine. Linking the engine statically into

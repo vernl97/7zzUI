@@ -2,7 +2,7 @@
 //  ArchiveNamingTests.swift
 //  7zzUITests
 //
-//  M2's decisions, the ones that have a right answer: where an extraction
+//  Naming decisions that have a right answer: where an extraction
 //  lands, and what a new archive is called.
 //
 

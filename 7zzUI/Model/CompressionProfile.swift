@@ -5,7 +5,7 @@
 //  Everything that decides how an archive is compressed, as one value that
 //  can be named, saved and picked again — and what it will cost in memory.
 //
-//  The three presets of M2 are profiles too, with only a level set: every
+//  The three original presets are profiles too, with only a level set: every
 //  other choice left to the engine's own defaults, which are good ones.
 //
 

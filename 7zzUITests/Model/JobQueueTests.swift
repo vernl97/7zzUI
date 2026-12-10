@@ -2,7 +2,7 @@
 //  JobQueueTests.swift
 //  7zzUITests
 //
-//  The M2 exit criterion, as far as it can be checked without a person:
+//  The queue's core promise, as far as it can be checked without a person:
 //  drop in an archive, get its contents back; hand in a folder, get an
 //  archive; and every question a job asks gets asked exactly once.
 //

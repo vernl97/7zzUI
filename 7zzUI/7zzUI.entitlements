@@ -19,8 +19,8 @@
 	     folder panel before it could write anything. -->
 	<key>com.apple.security.files.downloads.read-write</key>
 	<true/>
-	<!-- M2 writes: an extraction has to put files somewhere. M0 and M1 only
-	     needed read-only. -->
+	<!-- Writing files: an extraction has to put files somewhere. Reading
+	     alone needs only read-only access. -->
 	<key>com.apple.security.files.user-selected.read-write</key>
 	<true/>
 	<!-- Sparkle's installer XPC service, which replaces the app from outside

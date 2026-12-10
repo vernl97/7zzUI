@@ -1,7 +1,7 @@
 #!/bin/sh
 #
-# The exit criteria of every milestone so far, as checks rather than claims:
-# build the app and verify that the engine it carries actually works.
+# Checks rather than claims: build the app and verify that the engine it
+# carries actually works.
 #
 #     Scripts/smoke-test.sh [Debug|Release]
 #
@@ -14,7 +14,15 @@ CONFIG=${1:-Release}
 REPO_ROOT=$(cd -- "$(dirname -- "$0")/.." && pwd)
 . "$REPO_ROOT/Scripts/upstream-pin.sh"
 WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"' EXIT
+# Keep the work dir (and the logs failure messages point at) when anything fails.
+trap 'status=$?; if [ "$status" -eq 0 ]; then rm -rf "$WORK"; else printf "logs kept in %s\n" "$WORK" >&2; fi' EXIT
+
+# The checks below include team signing and the app group, which an ad-hoc build cannot
+# pass; say so up front rather than failing them one by one.
+if ! security find-identity -v -p codesigning 2>/dev/null | grep -q 'Apple Development'; then
+    printf 'smoke test needs an Apple Development identity for the project team; use Scripts/check-fast.sh --all instead\n' >&2
+    exit 2
+fi
 
 pass=0
 fail=0
@@ -55,7 +63,7 @@ check "licence texts ship with it"  "3"   "$(find "$FRAMEWORKS/SevenZipKit.frame
 check "the app's licence ships"     "yes" "$(cmp -s "$APP/Contents/Resources/7zzUI-License.txt" "$REPO_ROOT/LICENSE" && echo yes || echo no)"
 
 printf '\nlinkage\n'
-# Roadmap risk 2: upstream's dylib is born as b/m_arm64/7z.so, which the app
+# Upstream's dylib is born as b/m_arm64/7z.so, which the app
 # cannot load.
 check "install_name is @rpath-relative" \
       "@rpath/SevenZipKit.framework/Versions/A/SevenZipKit" \
@@ -124,7 +132,7 @@ check "the embedded copy is the one that loads" \
       "$FRAMEWORKS/SevenZipKit.framework" "$(sed -n 6p "$WORK/probe.out")"
 
 printf '\nfinder integration\n'
-# M2 puts the app in front of the Finder: double-clicking an archive and the
+# The app sits in front of the Finder: double-clicking an archive and the
 # two Services entries. All three live in Info.plist, which is generated at
 # build time from 7zzUI/Info.plist plus the INFOPLIST_KEY_* settings -- so
 # checking the built bundle is the only check worth making.
@@ -157,7 +165,7 @@ check "both services are declared" "extractArchives compressItems" \
       "$(/usr/libexec/PlistBuddy -c 'Print :NSServices' "$plist" | awk '$1 == "NSMessage" { printf "%s ", $3 }' | sed 's/ $//')"
 
 printf '\nsandbox\n'
-# Roadmap risk 6, restated for M2: extracting means writing, so the app now
+# Extracting means writing, so the app now
 # asks for read-write and for app-scoped bookmarks. Those two and no more --
 # in particular no disable-library-validation, which embedding the engine has
 # never needed.
@@ -177,7 +185,7 @@ check "Info.plist is not also copied in as a resource" \
       "" "$(find "$APP/Contents/Resources" -name 'Info.plist' -o -name '*.entitlements' 2>/dev/null | tr '\n' ' ' | sed 's/ $//')"
 
 printf '\nquick look\n'
-# M5: the archive previews and thumbnails the Finder shows, from extensions
+# The archive previews and thumbnails the Finder shows, from extensions
 # that link the same embedded framework rather than carrying their own.
 plugins="$APP/Contents/PlugIns"
 extension_point() {  # extension_point <appex> -> its NSExtensionPointIdentifier
@@ -195,7 +203,7 @@ check "the extensions use the app's framework, not a copy" "" \
       "$(find "$plugins" -name 'SevenZipKit.framework' | tr '\n' ' ' | sed 's/ $//')"
 
 printf '\nfinder menu\n'
-# After M5: the 7zzUI submenu in the Finder. The extension carries no engine;
+# The 7zzUI submenu in the Finder. The extension carries no engine;
 # it passes the chosen item to the app through the app group they share.
 check "the Finder extension is embedded" "com.apple.FinderSync" "$(extension_point 7zzUIFinder)"
 group_of() {  # group_of <bundle> -> the app groups it is signed with

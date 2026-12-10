@@ -2,7 +2,7 @@
 //  ArchiveBrowserTests.swift
 //  7zzUITests
 //
-//  M3's exit criterion as far as it can be checked without a person: open an
+//  The browser's core promise, as far as it can be checked without a person: open an
 //  archive and see its tree, pick entries out of it, look at one, and walk
 //  into an archive inside an archive — in place where the container allows
 //  it, unpacked where it does not.

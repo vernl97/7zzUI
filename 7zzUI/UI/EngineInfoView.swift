@@ -4,7 +4,7 @@
 //
 //  What the embedded engine can actually do, straight from the engine.
 //
-//  This began as M0's smoke screen and has earned a permanent place: the
+//  This began as an early engine smoke screen and has earned a permanent place: the
 //  table is the answer to "can it open this?", and it is generated rather
 //  than written down, so it cannot drift from the build.
 //

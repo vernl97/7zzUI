@@ -2,7 +2,7 @@
 //  SevenZip+HashingTests.swift
 //  7zzUITests
 //
-//  M5's engine side: checksums that match what other tools print —
+//  The engine side of checksums: hashes that match what other tools print —
 //  file hashes, entry hashes, and damaged archives that still report.
 //
 

@@ -2,7 +2,7 @@
 //  Archive+CreatingTests.swift
 //  7zzUITests
 //
-//  M5's engine side: the creation options — method, dictionary, solid
+//  The engine side of creation options: method, dictionary, solid
 //  blocks, exclusions, links — actually reaching the archive rather than
 //  being accepted and ignored.
 //

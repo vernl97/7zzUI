@@ -2,7 +2,7 @@
 //  ArchiveEditorTests.swift
 //  7zzUITests
 //
-//  M4: an archive changed in place — entries deleted, renamed, added — and
+//  An archive changed in place — entries deleted, renamed, added — and
 //  every change undoable. What matters each time is that the entries nobody
 //  touched come back byte for byte, and that a change that fails leaves the
 //  file exactly as it was.
