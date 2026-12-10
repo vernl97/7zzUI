@@ -203,7 +203,11 @@ final class Job: Identifiable {
 
     // MARK: - Transitions, all driven by JobQueue
 
+    // Invariants: debug-only asserts, so tests and Debug builds stop at an
+    // illegal transition instead of drawing a row in a state it can't be in.
+
     func begin() {
+        assert(state == .waiting, "Job.begin from \(state); only a waiting job starts")
         state = .running
         note = nil
         rate = RateEstimate()
@@ -240,6 +244,7 @@ final class Job: Identifiable {
     }
 
     func finish(_ outcome: ArchiveOutcome, at url: URL) {
+        assert(state == .running || state == .paused, "Job.finish from \(state); only a started job ends")
         self.outcome = outcome
         resultURL = url
         completedBytes = max(completedBytes, totalBytes)
@@ -250,6 +255,7 @@ final class Job: Identifiable {
     }
 
     func fail(_ error: any Error) {
+        assert(state == .running || state == .paused, "Job.fail from \(state); only a started job fails")
         if error is CancellationError || error.sevenZipCode == .cancelled {
             state = .cancelled
         } else {
@@ -262,6 +268,7 @@ final class Job: Identifiable {
     }
 
     func attach(_ task: Task<Void, Never>) {
+        assert(self.task == nil, "Job.attach called twice; cancel() would miss the first task")
         self.task = task
     }
 

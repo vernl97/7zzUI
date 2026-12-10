@@ -84,6 +84,9 @@ final class JobQueue {
     }
 
     private func run(_ job: Job) async {
+        assert(
+            runningJob == nil,
+            "JobQueue runs one job at a time, but \(runningJob.map { "\($0.state)" } ?? "") job is still active")
         job.begin()
         // Unstructured on purpose: this is the handle `job.cancel()` pulls,
         // and it must not inherit cancellation from the pump.
