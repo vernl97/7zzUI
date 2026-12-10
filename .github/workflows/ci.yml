@@ -30,6 +30,7 @@ jobs:
 
       - name: Run unit tests
         run: |
+          set -o pipefail  # keep xcodebuild's status through tee
           # GitHub runners have no Mac Development certificate; ad-hoc signing lets
           # the sandboxed test host build and run (app-group tests skip without a team ID).
           xcodebuild -project 7zzUI.xcodeproj \
@@ -39,7 +40,12 @@ jobs:
             CODE_SIGN_IDENTITY="-" \
             CODE_SIGN_STYLE=Manual \
             PROVISIONING_PROFILE_SPECIFIER="" \
-            test
+            test 2>&1 | tee "$RUNNER_TEMP/test.log"
+          # -warnings-as-errors misses warnings that come through @preconcurrency
+          # imports (XCTest), so fail on any Swift warning in our sources.
+          if grep -E '\.swift:[0-9]+:[0-9]+: warning: ' "$RUNNER_TEMP/test.log" | grep -F "$GITHUB_WORKSPACE/"; then
+            echo "::error::Swift warnings in the sources (listed above)"; exit 1
+          fi
 
       - name: Unused code (Periphery)
         run: |

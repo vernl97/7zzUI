@@ -18,7 +18,8 @@ final class CompressionProfileTests: XCTestCase {
     private var suite: UserDefaults!
     private var preferences: Preferences!
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
+        try await super.setUp()
         fixtures = try Fixtures()
         suiteName = "7zzUITests-\(UUID().uuidString)"
         suite = try XCTUnwrap(UserDefaults(suiteName: suiteName))
@@ -26,12 +27,13 @@ final class CompressionProfileTests: XCTestCase {
         preferences.revealWhenDone = false
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         fixtures?.destroy()
         if let suiteName {
             suite?.removePersistentDomain(forName: suiteName)
             UserDefaults.standard.removeSuite(named: suiteName)
         }
+        try await super.tearDown()
     }
 
     // MARK: - What a profile asks for

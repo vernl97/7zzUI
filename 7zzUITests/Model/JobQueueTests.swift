@@ -21,7 +21,8 @@ final class JobQueueTests: XCTestCase {
     private var suiteName: String!
     private var suite: UserDefaults!
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
+        try await super.setUp()
         fixtures = try Fixtures()
         // A throwaway suite: a test must not rewrite the preferences of
         // whoever is running it.
@@ -35,7 +36,7 @@ final class JobQueueTests: XCTestCase {
         queue.interaction = interaction
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         fixtures?.destroy()
         fixtures = nil
         if let suiteName {
@@ -44,6 +45,7 @@ final class JobQueueTests: XCTestCase {
         }
         suite = nil
         queue = nil
+        try await super.tearDown()
     }
 
     // MARK: - Extraction

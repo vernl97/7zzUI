@@ -18,7 +18,8 @@ final class JobQueueTestingTests: XCTestCase {
     private var suite: UserDefaults!
     private var queue: JobQueue!
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
+        try await super.setUp()
         fixtures = try Fixtures()
         suiteName = "7zzUITests-\(UUID().uuidString)"
         suite = try XCTUnwrap(UserDefaults(suiteName: suiteName))
@@ -28,12 +29,13 @@ final class JobQueueTestingTests: XCTestCase {
         queue = JobQueue(preferences: preferences)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         fixtures?.destroy()
         if let suiteName {
             suite?.removePersistentDomain(forName: suiteName)
             UserDefaults.standard.removeSuite(named: suiteName)
         }
+        try await super.tearDown()
     }
 
     // MARK: - Testing

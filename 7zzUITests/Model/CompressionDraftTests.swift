@@ -15,13 +15,15 @@ import XCTest
 final class CompressionDraftTests: XCTestCase {
     private var fixtures: Fixtures!
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
+        try await super.setUp()
         fixtures = try Fixtures()
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         fixtures?.destroy()
         fixtures = nil
+        try await super.tearDown()
     }
 
     /// gzip, bzip2 and xz hold exactly one member; the engine answers

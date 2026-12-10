@@ -52,7 +52,8 @@ final class FinderHandoffMenuItemsTests: XCTestCase {
     private var suiteName: String!
     private var model: AppModel!
 
-    override func setUp() {
+    override func setUp() async throws {
+        try await super.setUp()
         suiteName = "FinderHandoffMenuItemsTests-\(UUID().uuidString)"
         let preferences = Preferences(defaults: UserDefaults(suiteName: suiteName)!)
         preferences.revealWhenDone = false
@@ -61,10 +62,11 @@ final class FinderHandoffMenuItemsTests: XCTestCase {
         model.onRequestTerminate = {}
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         model?.queue.cancelAll()
         model = nil
         if let suiteName { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+        try await super.tearDown()
     }
 
     /// The temporary folder is writable, so no folder-grant panel can appear.

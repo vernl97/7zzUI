@@ -233,6 +233,14 @@ fi
 
 SECS=$(( $(date +%s) - START ))
 
+# -warnings-as-errors does not promote warnings that reach us through a
+# @preconcurrency import (XCTest's nonisolated setUp/tearDown in a @MainActor
+# test class was 131 of them), so any Swift warning in our sources fails here.
+SWIFT_WARNINGS=$(grep -E '\.swift:[0-9]+:[0-9]+: warning: ' "$LOG" | grep -F "$REPO_ROOT/" || true)
+if [ "$STATUS" -eq 0 ] && [ -n "$SWIFT_WARNINGS" ]; then
+    STATUS=1
+fi
+
 if [ "$STATUS" -eq 0 ]; then
     printf '✓ build\n'
     EXECUTED=$(grep -oE 'Executed [0-9]+ tests?' "$LOG" | tail -n 1 || true)
@@ -301,7 +309,7 @@ fi
 
 # Failing: only error/failure lines, de-duplicated, repo-relative.
 # Not -quiet: it drops XCTest's assertion lines; the log is filtered here anyway.
-MATCHED=$(grep -E '^[^ ]+:[0-9]+(:[0-9]+)?: (fatal )?error: |^ld: |^Undefined symbols|Test Case .* crashed|Restarting after unexpected exit' "$LOG" | awk -v root="$REPO_ROOT/" '
+MATCHED=$(grep -E '^[^ ]+:[0-9]+(:[0-9]+)?: (fatal )?error: |^[^ ]+\.swift:[0-9]+:[0-9]+: warning: |^ld: |^Undefined symbols|Test Case .* crashed|Restarting after unexpected exit' "$LOG" | awk -v root="$REPO_ROOT/" '
     {
         i = index($0, root)
         if (i > 0) $0 = substr($0, 1, i - 1) substr($0, i + length(root))

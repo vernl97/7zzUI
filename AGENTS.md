@@ -80,7 +80,7 @@ Scripts/release.sh 1.1 [--publish]
 
 A Release build for shipping needs `-destination 'generic/platform=macOS'`; without it xcodebuild narrows ARCHS to the host and the framework comes out single-arch. Releases are normally cut by pushing a `v*` tag (`.github/workflows/release.yml` just calls `Scripts/release.sh`). Build number = commit count on HEAD.
 
-Static checks: Swift 6 language mode; Swift warnings are errors in Debug; `swift-format` (`.swift-format`); and
+Static checks: Swift 6 language mode; Swift warnings are errors in Debug (the fast check and CI also fail on the ones the compiler only warns about); `swift-format` (`.swift-format`); and
 `Scripts/check-architecture.sh`, which enforces the layering/licensing rules (7-Zip headers only in
 `SevenZipKit/Internal`, no Swift in the framework, no process spawning, no engine import in the Finder/thumbnail
 extensions, no `MyInitGuid.h`, no external codecs, `-force_load`, and the test mirror below). Don't restate those

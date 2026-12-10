@@ -39,7 +39,8 @@ final class ExtractionWindowRoutingTests: XCTestCase {
     private var defaults: UserDefaults!
     private var model: AppModel!
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
+        try await super.setUp()
         fixtures = try Fixtures()
         suiteName = "ExtractionWindowRoutingTests-\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)!
@@ -50,7 +51,7 @@ final class ExtractionWindowRoutingTests: XCTestCase {
         model.onRequestTerminate = {}
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         model?.queue.cancelAll()
         model = nil
         fixtures?.destroy()
@@ -60,6 +61,7 @@ final class ExtractionWindowRoutingTests: XCTestCase {
         }
         defaults = nil
         suiteName = nil
+        try await super.tearDown()
     }
 
     func testOpeningArchiveWithExtractPreferenceRequestsProgressWindowOnly() {

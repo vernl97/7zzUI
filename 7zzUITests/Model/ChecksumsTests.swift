@@ -15,13 +15,15 @@ import XCTest
 final class ChecksumsTests: XCTestCase {
     private var fixtures: Fixtures!
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
+        try await super.setUp()
         fixtures = try Fixtures()
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         fixtures?.destroy()
         fixtures = nil
+        try await super.tearDown()
     }
 
     // MARK: - Checksums

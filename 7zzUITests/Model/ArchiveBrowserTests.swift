@@ -21,7 +21,8 @@ final class ArchiveBrowserTests: XCTestCase {
     private var suiteName: String!
     private var suite: UserDefaults!
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
+        try await super.setUp()
         fixtures = try Fixtures()
         suiteName = "7zzUITests-\(UUID().uuidString)"
         suite = try XCTUnwrap(UserDefaults(suiteName: suiteName))
@@ -31,7 +32,7 @@ final class ArchiveBrowserTests: XCTestCase {
         queue = JobQueue(preferences: preferences)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         fixtures?.destroy()
         fixtures = nil
         if let suiteName {
@@ -40,6 +41,7 @@ final class ArchiveBrowserTests: XCTestCase {
         }
         suite = nil
         queue = nil
+        try await super.tearDown()
     }
 
     // MARK: - Engine: the two primitives the browser is built on
