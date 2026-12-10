@@ -38,11 +38,11 @@ Code scouting/grepping, implementation, test writing, project scaffolding, doc u
 Xcode 26+ (CI release uses Xcode 27 because the Icon Composer app icon crashes Xcode 26's actool). Swift packages: Sparkle only.
 
 ```sh
-# Fast check for agents: lint + architecture rules + build + tests, terse output.
-# Pass test classes or Class/method to narrow it. Run it before every commit.
+# Fast check for agents: lint + architecture rules + build + the tests mirrored to your changed files
+# (full suite if engine/project/fixtures changed). Terse output. Run it before every commit.
 Scripts/check-fast.sh
-Scripts/check-fast.sh ArchiveTreeTests
-Scripts/check-fast.sh ChecksumsTests/testTheExportReadsBackWithShasum
+Scripts/check-fast.sh --all                                   # everything, full suite
+Scripts/check-fast.sh ChecksumsTests/testTheExportReadsBackWithShasum   # exact tests
 
 # Format (deterministic; the fast check lints with --strict)
 xcrun swift-format format -i --recursive --configuration .swift-format 7zzUI 7zzUIFinder 7zzUIPreview 7zzUIThumbnail 7zzUITests

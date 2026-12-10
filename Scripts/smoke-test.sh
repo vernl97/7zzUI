@@ -161,6 +161,8 @@ printf '\nsandbox\n'
 # asks for read-write and for app-scoped bookmarks. Those two and no more --
 # in particular no disable-library-validation, which embedding the engine has
 # never needed.
+# The mach-lookup exception is Sparkle's: its sandboxed installer talks to
+# the app over the -spks/-spki XPC names, and updates fail without it.
 # get-task-allow is added by local development signing, not by us, and is
 # absent from a Developer ID build; it says nothing about what we asked for.
 entitlements=$(codesign -d --entitlements - --xml "$APP" 2>/dev/null \
@@ -169,7 +171,7 @@ entitlements=$(codesign -d --entitlements - --xml "$APP" 2>/dev/null \
 keys = sorted(k for k in json.load(sys.stdin) if k != "com.apple.security.get-task-allow")
 print(" ".join(keys))')
 check "exactly the entitlements we mean to ship" \
-      "com.apple.security.app-sandbox com.apple.security.application-groups com.apple.security.files.bookmarks.app-scope com.apple.security.files.downloads.read-write com.apple.security.files.user-selected.read-write" \
+      "com.apple.security.app-sandbox com.apple.security.application-groups com.apple.security.files.bookmarks.app-scope com.apple.security.files.downloads.read-write com.apple.security.files.user-selected.read-write com.apple.security.temporary-exception.mach-lookup.global-name" \
       "$entitlements"
 check "Info.plist is not also copied in as a resource" \
       "" "$(find "$APP/Contents/Resources" -name 'Info.plist' -o -name '*.entitlements' 2>/dev/null | tr '\n' ' ' | sed 's/ $//')"
