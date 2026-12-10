@@ -9,14 +9,14 @@ subprocess.
 | Layer | Files | Sees 7-Zip headers |
 |---|---|---|
 | 7-Zip engine | `Vendor/7zip/`, built by `Scripts/build-7zip-engine.sh` into a fat `lib7zip.a` | — |
-| C++ core | `Internal/SZKEngineCore.{hpp,cpp}` | yes, and only here |
-| Obj-C façade | `SZKEngine.{h,mm}`, `SZKFormat.{h,mm}` | no |
+| C++ core | `Internal/SZK*Core.{hpp,cpp}` (engine, archive, hash, update) | yes, and only here |
+| Obj-C façade | `SZKEngine.{h,mm}`, `SZKArchive.{h,mm}`, `SZKArchiveEntry.{h,mm}`, `SZKFormat.{h,mm}`, `SZKHash.{h,mm}`, `SZKOptions.{h,mm}`, `SZKError.h`, `SZKProgress.h` | no |
 | Swift | the app target | no |
 
 The C++/Obj-C split is not stylistic. 7-Zip declares `typedef int BOOL` and the
 Objective-C runtime declares `typedef bool BOOL`, so the two header sets cannot
-be pulled into one translation unit. `SZKEngineCore.cpp` is the wall between
-them, and it is also where the COM callback implementations
+be pulled into one translation unit. The `Internal/SZK*Core.cpp` files are the wall
+between them, and they are also where the COM callback implementations
 (`IArchiveExtractCallback`, `ICryptoGetTextPassword2`, `IProgress`) belong:
 those are abstract C++ vtables with their own refcounting, which Swift cannot
 implement even with C++ interop.
