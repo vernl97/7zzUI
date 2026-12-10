@@ -33,6 +33,9 @@ Planning, contract design (frozen interfaces), tricky debugging, and final diff 
 ### What gets delegated
 Code scouting/grepping, implementation, test writing, project scaffolding, doc updates, and any mechanical edit longer than ~15–20 lines.
 
+### When delegating does not pay
+Delegate only when the subagent's output will be much larger than the brief: moving or splitting files, multi-file mechanical edits, build-and-fix loops, scaffolding with real logic. If the brief would already contain the final text (exact code snippets, translations, doc wording, a few config lines), make the edit directly: writing that brief costs as much as the edit, and reading the report and reviewing the diff come on top. Review every delegated diff either way.
+
 ## Commands
 
 **Xcode 27 or later is required** — Xcode 26's actool crashes on the Icon Composer app icon, so nothing builds (CI and releases pin 27; the fast check refuses older versions). Swift packages: Sparkle only.
