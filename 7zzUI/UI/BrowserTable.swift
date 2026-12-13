@@ -227,7 +227,13 @@ struct BrowserTable: View {
         .background(ArchiveDragSource(browser: browser))
         .overlay {
             if browser.isShowingMatches, browser.matches.isEmpty {
-                BrowserEmptySearch(searchText: browser.searchText)
+                if browser.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    BrowserEmptyFilter(browser: browser)
+                } else {
+                    BrowserEmptySearch(searchText: browser.searchText)
+                }
+            } else if browser.current != nil, browser.roots.isEmpty {
+                BrowserEmptyArchive(isFolder: browser.currentFolder != nil)
             }
         }
         .overlay(alignment: .bottom) {
