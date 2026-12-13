@@ -46,7 +46,9 @@ extension ExtractionProgressRow {
     func headline(fitting width: CGFloat?) -> String {
         let full = headline(name: job.title)
         guard let width, width > 0 else { return full }
-        let font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+        // The label is `.subheadline`; measure with that style's font so the
+        // fit still holds when the system text size is larger than default.
+        let font = NSFont.preferredFont(forTextStyle: .subheadline)
         func fits(_ text: String) -> Bool {
             (text as NSString).size(withAttributes: [.font: font]).width <= width
         }
