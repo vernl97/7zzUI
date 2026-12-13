@@ -92,6 +92,15 @@ struct SettingsGeneralTab: View {
         .scrollDisabled(true)
     }
 
+    /// A nested container: the form's corner on macOS 26, a fixed one before it.
+    private var containerShape: AnyShape {
+        if #available(macOS 26, *) {
+            AnyShape(ConcentricRectangle(corners: .concentric(minimum: 10), isUniform: true))
+        } else {
+            AnyShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+    }
+
     private var formatsTable: some View {
         let alternatingColors = NSColor.alternatingContentBackgroundColors
         let formats = Array(DefaultArchiveApp.allFormats.enumerated())
@@ -140,6 +149,7 @@ struct SettingsGeneralTab: View {
                                     .lineLimit(1)
                                     .truncationMode(.tail)
                                     .frame(maxWidth: .infinity, alignment: .leading)
+                                    .accessibilityHidden(true)
 
                                 Text(format.extensions)
                                     .foregroundStyle(.secondary)
@@ -157,11 +167,8 @@ struct SettingsGeneralTab: View {
                 .scrollIndicators(.visible)
             }
             .frame(height: 320)
-            .clipShape(RoundedRectangle(cornerRadius: 6))
-            .overlay(
-                RoundedRectangle(cornerRadius: 6)
-                    .strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1)
-            )
+            .clipShape(containerShape)
+            .overlay(containerShape.stroke(Color(nsColor: .separatorColor), lineWidth: 1))
             if let refusal {
                 Label(refusal, systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
