@@ -5,7 +5,8 @@
 #
 # Default (no args): lint the changed Swift files and run only the tests
 # mirrored to the working-tree changes (full suite if engine/project/
-# fixtures changed; build-for-testing if nothing is affected).
+# fixtures changed; build-for-testing for untested Swift changes;
+# skipped entirely if no code changes are affected).
 # --all: lint everything and run the full suite.
 # Class[/method]...: lint changed files and run exactly those tests.
 # SEVENZZUI_ADHOC=1 forces ad-hoc signing (automatic without an Apple Development identity).
@@ -208,6 +209,7 @@ COMMON_ARGS=(-project 7zzUI.xcodeproj -scheme 7zzUI -destination "$DEST" -skipPa
 ONLY_TESTING=()
 ACTION=test
 KIND=none
+SKIP_BUILD=0
 if [ "$ALL" -eq 1 ] || [ "$FULL" -eq 1 ]; then
     KIND=full
 elif [ "${#EXPLICIT_ARGS[@]}" -gt 0 ]; then
@@ -220,12 +222,22 @@ elif [ "${#TEST_CLASSES[@]}" -gt 0 ]; then
     for CLS in "${TEST_CLASSES[@]}"; do
         ONLY_TESTING+=("-only-testing:7zzUITests/$CLS")
     done
+elif [ "$ALL" -eq 0 ] && [ "$FULL" -eq 0 ] && [ "${#EXPLICIT_ARGS[@]}" -eq 0 ] && [ "${#TEST_CLASSES[@]}" -eq 0 ] && [ "${#LINT_FILES[@]}" -eq 0 ] && [ "${#UNTESTED[@]}" -eq 0 ]; then
+    # No Swift, engine, project, or resource files changed: a build could
+    # only compile the unchanged tree. Swift changes without a mirrored
+    # test (LINT_FILES or UNTESTED non-empty) fall through to the build.
+    SKIP_BUILD=1
 else
     ACTION=build-for-testing
 fi
 
 STATUS=0
-if [ "${#ONLY_TESTING[@]}" -gt 0 ]; then
+if [ "$SKIP_BUILD" -eq 1 ]; then
+    SECS=$(( $(date +%s) - START ))
+    printf '✓ build (skipped, no code changes)\n'
+    printf '✓ tests (none affected) · %ss\n' "$SECS"
+    exit 0
+elif [ "${#ONLY_TESTING[@]}" -gt 0 ]; then
     xcodebuild "${COMMON_ARGS[@]}" "$ACTION" "${ONLY_TESTING[@]}" ${SIGN_ARGS[@]+"${SIGN_ARGS[@]}"} >"$LOG" 2>&1 || STATUS=$?
 else
     xcodebuild "${COMMON_ARGS[@]}" "$ACTION" ${SIGN_ARGS[@]+"${SIGN_ARGS[@]}"} >"$LOG" 2>&1 || STATUS=$?

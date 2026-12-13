@@ -17,40 +17,40 @@ help: ## show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "%-12s %s\n", $$1, $$2}'
 
 check: ## lint + rules + build + tests for your changes (terse)
-	Scripts/check-fast.sh
+	@Scripts/check-fast.sh
 
 check-all: ## lint + rules + build + the full test suite
-	Scripts/check-fast.sh --all
+	@Scripts/check-fast.sh --all
 
 test-one: ## run one test class/method via the fast check (TEST=Class[/method])
 	@test -n "$(TEST)" || { printf 'usage: make test-one TEST=Class[/testMethod]\n'; exit 1; }
-	Scripts/check-fast.sh $(TEST)
+	@Scripts/check-fast.sh $(TEST)
 
 build: ## build Debug for the native arch (quiet)
-	xcodebuild $(PROJECT) $(DEST) -configuration Debug build $(SIGN) -quiet
+	@xcodebuild $(PROJECT) $(DEST) -configuration Debug build $(SIGN) -quiet
 
 test: ## run the full test suite (verbose log)
-	xcodebuild $(PROJECT) $(DEST) test $(SIGN)
+	@xcodebuild $(PROJECT) $(DEST) test $(SIGN)
 
 lint: ## swift-format lint (--strict) over the Swift sources
-	xcrun swift-format lint --strict --recursive --parallel --configuration .swift-format $(SWIFT_DIRS)
+	@xcrun swift-format lint --strict --recursive --parallel --configuration .swift-format $(SWIFT_DIRS)
 
 format: ## swift-format format in place over the Swift sources
-	xcrun swift-format format -i --recursive --parallel --configuration .swift-format $(SWIFT_DIRS)
+	@xcrun swift-format format -i --recursive --parallel --configuration .swift-format $(SWIFT_DIRS)
 
 check-arch: ## architecture / layering rules (Scripts/check-architecture.sh)
-	Scripts/check-architecture.sh
+	@Scripts/check-architecture.sh
 
 check-loc: ## localization completeness (Scripts/check-localization.py)
-	python3 Scripts/check-localization.py
+	@python3 Scripts/check-localization.py
 
 unused: ## unused-code scan, Periphery (brew install periphery; config in .periphery.yml)
 ifeq ($(ADHOC),1)
-	xcodebuild $(PROJECT) -configuration Debug build-for-testing $(SIGN) -quiet
-	periphery scan --strict --skip-build --index-store-path build/DerivedData-adhoc/Index.noindex/DataStore
+	@xcodebuild $(PROJECT) -configuration Debug build-for-testing $(SIGN) -quiet
+	@periphery scan --strict --skip-build --index-store-path build/DerivedData-adhoc/Index.noindex/DataStore
 else
-	periphery scan --strict
+	@STORE=$$(ls -td ~/Library/Developer/Xcode/DerivedData/7zzUI-*/Index.noindex/DataStore 2>/dev/null | head -n 1); if [ -n "$$STORE" ]; then periphery scan --strict --skip-build --index-store-path "$$STORE"; else periphery scan --strict; fi
 endif
 
 smoke: ## release gate (~6 min, needs the maintainer's team)
-	Scripts/smoke-test.sh Release
+	@Scripts/smoke-test.sh Release

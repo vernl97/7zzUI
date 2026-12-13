@@ -21,3 +21,10 @@ Vendor/7zip/src/
 *.profdata
 *.gcov
 coverage/
+
+# Local AI agent tooling
+.agent/
+.agents/
+.opencode/
+.gemini/
+skills-lock.json
