@@ -30,31 +30,21 @@ struct MainList: View {
             sortOrder: $sortOrder, columnCustomization: $columns
         ) {
             TableColumn("Name", value: \.sortName, comparator: .localizedStandard) { row in
-                switch row {
-                case .archive(let url, let metadata), .item(let url, let metadata):
-                    FileNameCell(url: url, icon: metadata.icon)
-                case .job(let job):
-                    JobRow(job: job)
-                }
+                MainListNameCell(row: row)
             }
             .width(min: 200, ideal: 340)
             .customizationID("name")
             .disabledCustomizationBehavior(.visibility)
 
             TableColumn("Size", value: \.sortSize) { row in
-                Text(size(of: row))
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                MainListSizeCell(row: row)
             }
             .width(min: 60, ideal: 80)
             .alignment(.trailing)
             .customizationID("size")
 
             TableColumn("Kind", value: \.sortKind, comparator: .localizedStandard) { row in
-                Text(kind(of: row))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                MainListKindCell(row: row)
             }
             .width(min: 100, ideal: 200)
             .customizationID("kind")
@@ -90,7 +80,18 @@ struct MainList: View {
         }
         .finderTableStyle()
         .contextMenu(forSelectionType: MainRow.ID.self) { ids in
-            menu(for: ids)
+            MainListMenu(
+                model: model,
+                ids: ids,
+                files: files(in: ids),
+                jobs: jobs(in: ids),
+                canOpen: canOpen(ids),
+                canReveal: !revealableURLs(in: ids).isEmpty,
+                onOpen: { open(ids) },
+                onQuickLook: { file in quickLook(file, of: ids) },
+                onReveal: { reveal(ids) },
+                onRemove: { remove($0) }
+            )
         } primaryAction: { ids in
             open(ids)
         }
@@ -164,87 +165,7 @@ struct MainList: View {
         model.queue.jobs.first { $0.id == id }
     }
 
-    // MARK: Columns
-
-    private func size(of row: MainRow) -> String {
-        switch row {
-        case .archive(_, let metadata), .item(_, let metadata):
-            return metadata.size
-        case .job(let job):
-            // As the Finder does mid-copy: the Kind column has the progress.
-            guard let outcome = job.outcome else { return "--" }
-            return Display.bytes(job.isExtraction ? outcome.bytes : outcome.archiveSize)
-        }
-    }
-
-    /// The Finder's Kind for a file; for a job, what it is doing or did.
-    private func kind(of row: MainRow) -> String {
-        switch row {
-        case .archive(_, let metadata), .item(_, let metadata):
-            return metadata.kind
-        case .job(let job):
-            return job.statusLine
-        }
-    }
-
     // MARK: Actions
-
-    @ViewBuilder
-    private func menu(for ids: Set<MainRow.ID>) -> some View {
-        if ids.isEmpty {
-            // Blank space in the list, as in the Finder's.
-            Button("Add Files…") { model.chooseItemsToStage() }
-        } else {
-            let files = files(in: ids)
-            let jobs = jobs(in: ids)
-            let hasCancellable = jobs.contains { !$0.isFinished }
-
-            if canOpen(ids) {
-                Button("Open") { open(ids) }
-            }
-            if ids.count == 1, let job = jobs.first {
-                jobMenu(job)
-            }
-            if let file = files.first {
-                if files.count == 1 {
-                    Button("Quick Look “\(file.lastPathComponent)”") { quickLook(file, of: ids) }
-                } else {
-                    Button("Quick Look \(files.count) Items") { quickLook(file, of: ids) }
-                }
-            }
-            if !revealableURLs(in: ids).isEmpty {
-                Button("Show in Finder") { reveal(ids) }
-            }
-            if !files.isEmpty || hasCancellable {
-                Divider()
-            }
-            if ids.count == 1, let job = jobs.first, job.canPause {
-                Button(job.isPaused ? "Resume" : "Pause") { job.togglePause() }
-            }
-            if hasCancellable {
-                Button("Cancel") { jobs.forEach { $0.cancel() } }
-            }
-            if !files.isEmpty {
-                // Only the gathered files: a job isn't removed, it is stopped.
-                Button("Remove from List") { remove(Set(ids.filter { !$0.isJob })) }
-            }
-        }
-    }
-
-    /// What a single job offers beyond the common items. Opening it shows
-    /// what it made, so browsing the archive it worked on is its own item.
-    @ViewBuilder
-    private func jobMenu(_ job: Job) -> some View {
-        if let report = job.testReport {
-            Button("Show Report") { model.shownTestReport = report }
-        }
-        if let archive = job.browsableArchive {
-            Button("Show Contents") { model.browse([archive]) }
-            if !job.isTest {
-                Button("Test") { model.test([archive]) }
-            }
-        }
-    }
 
     /// Double-click or ⌘↓ (Go › Open). Return stays with the default button
     /// in the bar. Archives open in a browser and anything else is shown in

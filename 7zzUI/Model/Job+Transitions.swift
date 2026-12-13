@@ -1,0 +1,114 @@
+//
+//  Job+Transitions.swift
+//  7zzUI
+//
+//  How a job moves between states.
+//
+
+import Foundation
+import SevenZipKit
+
+extension Job {
+    // MARK: - Transitions, all driven by JobQueue
+
+    // Invariants: debug-only asserts, so tests and Debug builds stop at an
+    // illegal transition instead of drawing a row in a state it can't be in.
+
+    func begin() {
+        assert(state == .waiting, "Job.begin from \(state); only a waiting job starts")
+        state = .running
+        note = nil
+        rate = RateEstimate()
+        archiveRate = RateEstimate()
+    }
+
+    func record(_ progress: ArchiveProgress) {
+        // Updates travel as separate main-actor tasks, so one can land after
+        // finish() or fail() and would put a stale file name or "time
+        // remaining" back on a row that is done.
+        guard state == .running else { return }
+        totalBytes = progress.totalBytes
+        completedBytes = progress.completedBytes
+        currentPath = progress.currentPath
+        archiveBytesRead = progress.archiveBytesRead
+        archiveSize = progress.archiveSize
+        rate.record(progress.completedBytes)
+        archiveRate.record(progress.archiveBytesRead)
+        bytesPerSecond = rate.bytesPerSecond
+        secondsRemaining =
+            totalBytes > 0
+            ? rate.secondsRemaining(completed: completedBytes, total: totalBytes)
+            : archiveRate.secondsRemaining(completed: archiveBytesRead, total: archiveSize)
+    }
+
+    /// A retry — after a wrong password, say — starts the measurement over.
+    func restartMeasurement() {
+        rate = RateEstimate()
+        archiveRate = RateEstimate()
+        bytesPerSecond = nil
+        secondsRemaining = nil
+        completedBytes = 0
+        archiveBytesRead = 0
+    }
+
+    func finish(_ outcome: ArchiveOutcome, at url: URL) {
+        assert(state == .running || state == .paused, "Job.finish from \(state); only a started job ends")
+        self.outcome = outcome
+        resultURL = url
+        completedBytes = max(completedBytes, totalBytes)
+        secondsRemaining = nil
+        currentPath = ""
+        note = nil
+        state = .finished
+    }
+
+    func fail(_ error: any Error) {
+        assert(state == .running || state == .paused, "Job.fail from \(state); only a started job fails")
+        if error is CancellationError || error.sevenZipCode == .cancelled {
+            state = .cancelled
+        } else {
+            failure = error
+            state = .failed
+        }
+        secondsRemaining = nil
+        currentPath = ""
+        note = nil
+    }
+
+    func attach(_ task: Task<Void, Never>) {
+        assert(self.task == nil, "Job.attach called twice; cancel() would miss the first task")
+        self.task = task
+    }
+
+    func pause() {
+        guard isExtraction, state == .running else { return }
+        state = .paused
+        bytesPerSecond = nil
+        secondsRemaining = nil
+        rate.suspend()
+        archiveRate.suspend()
+        pauseGate.pause()
+    }
+
+    func resume() {
+        guard state == .paused else { return }
+        state = .running
+        pauseGate.resume()
+    }
+
+    func togglePause() {
+        if isPaused { resume() } else { pause() }
+    }
+
+    func cancel() {
+        switch state {
+        case .waiting:
+            state = .cancelled
+        case .running, .paused:
+            pauseGate.cancel()
+            task?.cancel()
+        default:
+            break
+        }
+    }
+}

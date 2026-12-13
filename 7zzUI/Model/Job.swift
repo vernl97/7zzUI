@@ -85,7 +85,9 @@ final class Job: Identifiable {
     let title: String
     let pauseGate = PauseGate()
 
-    private(set) var state: State = .waiting
+    // Not private(set): the transitions in Job+Transitions.swift mutate
+    // state, the rates and task from another file, where private cannot reach.
+    var state: State = .waiting
     var totalBytes: UInt64 = 0
     var completedBytes: UInt64 = 0
     /// How far through the archive file the engine has read, and its size.
@@ -94,8 +96,8 @@ final class Job: Identifiable {
     var archiveBytesRead: UInt64 = 0
     var archiveSize: UInt64 = 0
     var currentPath = ""
-    private(set) var bytesPerSecond: Double?
-    private(set) var secondsRemaining: TimeInterval?
+    var bytesPerSecond: Double?
+    var secondsRemaining: TimeInterval?
 
     /// The folder an extraction writes into, once the queue has settled it —
     /// the progress window names it the way the Finder names a copy's target.
@@ -107,9 +109,9 @@ final class Job: Identifiable {
     /// Filled in while waiting, e.g. "Asking for a password".
     var note: String?
 
-    private var rate = RateEstimate()
-    private var archiveRate = RateEstimate()
-    fileprivate var task: Task<Void, Never>?
+    var rate = RateEstimate()
+    var archiveRate = RateEstimate()
+    var task: Task<Void, Never>?
 
     init(_ request: JobRequest) {
         self.request = request
@@ -199,180 +201,6 @@ final class Job: Identifiable {
             return min(1, Double(archiveBytesRead) / Double(archiveSize))
         }
         return nil
-    }
-
-    // MARK: - Transitions, all driven by JobQueue
-
-    // Invariants: debug-only asserts, so tests and Debug builds stop at an
-    // illegal transition instead of drawing a row in a state it can't be in.
-
-    func begin() {
-        assert(state == .waiting, "Job.begin from \(state); only a waiting job starts")
-        state = .running
-        note = nil
-        rate = RateEstimate()
-        archiveRate = RateEstimate()
-    }
-
-    func record(_ progress: ArchiveProgress) {
-        // Updates travel as separate main-actor tasks, so one can land after
-        // finish() or fail() and would put a stale file name or "time
-        // remaining" back on a row that is done.
-        guard state == .running else { return }
-        totalBytes = progress.totalBytes
-        completedBytes = progress.completedBytes
-        currentPath = progress.currentPath
-        archiveBytesRead = progress.archiveBytesRead
-        archiveSize = progress.archiveSize
-        rate.record(progress.completedBytes)
-        archiveRate.record(progress.archiveBytesRead)
-        bytesPerSecond = rate.bytesPerSecond
-        secondsRemaining =
-            totalBytes > 0
-            ? rate.secondsRemaining(completed: completedBytes, total: totalBytes)
-            : archiveRate.secondsRemaining(completed: archiveBytesRead, total: archiveSize)
-    }
-
-    /// A retry — after a wrong password, say — starts the measurement over.
-    func restartMeasurement() {
-        rate = RateEstimate()
-        archiveRate = RateEstimate()
-        bytesPerSecond = nil
-        secondsRemaining = nil
-        completedBytes = 0
-        archiveBytesRead = 0
-    }
-
-    func finish(_ outcome: ArchiveOutcome, at url: URL) {
-        assert(state == .running || state == .paused, "Job.finish from \(state); only a started job ends")
-        self.outcome = outcome
-        resultURL = url
-        completedBytes = max(completedBytes, totalBytes)
-        secondsRemaining = nil
-        currentPath = ""
-        note = nil
-        state = .finished
-    }
-
-    func fail(_ error: any Error) {
-        assert(state == .running || state == .paused, "Job.fail from \(state); only a started job fails")
-        if error is CancellationError || error.sevenZipCode == .cancelled {
-            state = .cancelled
-        } else {
-            failure = error
-            state = .failed
-        }
-        secondsRemaining = nil
-        currentPath = ""
-        note = nil
-    }
-
-    func attach(_ task: Task<Void, Never>) {
-        assert(self.task == nil, "Job.attach called twice; cancel() would miss the first task")
-        self.task = task
-    }
-
-    func pause() {
-        guard isExtraction, state == .running else { return }
-        state = .paused
-        bytesPerSecond = nil
-        secondsRemaining = nil
-        rate.suspend()
-        archiveRate.suspend()
-        pauseGate.pause()
-    }
-
-    func resume() {
-        guard state == .paused else { return }
-        state = .running
-        pauseGate.resume()
-    }
-
-    func togglePause() {
-        if isPaused { resume() } else { pause() }
-    }
-
-    func cancel() {
-        switch state {
-        case .waiting:
-            state = .cancelled
-        case .running, .paused:
-            pauseGate.cancel()
-            task?.cancel()
-        default:
-            break
-        }
-    }
-
-    // MARK: - What the row says
-
-    /// Finished, but not with everything: entries skipped along the way.
-    var finishedWithSkips: Bool {
-        state == .finished && !(outcome?.entryErrors.isEmpty ?? true)
-    }
-
-    /// One line per skipped entry, for the row's tooltip.
-    var skippedDetail: String? {
-        guard let errors = outcome?.entryErrors, !errors.isEmpty else { return nil }
-        let lines = errors.prefix(20).map { error in
-            let name =
-                (error.userInfo[NSFilePathErrorKey] as? String)
-                .map { ($0 as NSString).lastPathComponent } ?? "?"
-            return "\(name): \(error.archiveDescription.lowercased())"
-        }
-        let more = errors.count > 20 ? ["\u{2026}"] : []
-        return (lines + more).joined(separator: "\n")
-    }
-
-    var statusLine: String {
-        switch state {
-        case .waiting:
-            return note ?? String(localized: "Waiting")
-        case .running:
-            if let note { return note }
-            var parts: [String] = []
-            if totalBytes > 0 {
-                parts.append(String(localized: "\(Display.bytes(completedBytes)) of \(Display.bytes(totalBytes))"))
-            } else if completedBytes > 0 {
-                parts.append(Display.bytes(completedBytes))
-            }
-            if let bytesPerSecond, bytesPerSecond > 0 {
-                parts.append(Display.rate(bytesPerSecond))
-            }
-            if let secondsRemaining {
-                parts.append(Display.remaining(secondsRemaining))
-            }
-            if parts.isEmpty {
-                parts.append(
-                    isExtraction || isTest ? String(localized: "Reading the archive") : String(localized: "Scanning"))
-            }
-            return parts.joined(separator: " · ")
-        case .paused:
-            if totalBytes > 0 {
-                return
-                    "\(String(localized: "Paused")) · \(String(localized: "\(Display.bytes(completedBytes)) of \(Display.bytes(totalBytes))"))"
-            }
-            if archiveSize > 0, archiveBytesRead > 0 {
-                return
-                    "\(String(localized: "Paused")) · \(String(localized: "\(Display.bytes(archiveBytesRead)) of \(Display.bytes(archiveSize))"))"
-            }
-            return String(localized: "Paused")
-        case .finished:
-            if let testReport { return testReport.summary }
-            guard let outcome else { return String(localized: "Done") }
-            var parts = [Display.count(outcome.files, .file)]
-            if outcome.folders > 0 {
-                parts.append(Display.count(outcome.folders, .folder))
-            }
-            if !outcome.entryErrors.isEmpty {
-                parts.append(String(localized: "\(outcome.entryErrors.count) skipped"))
-            }
-            return parts.joined(separator: " · ")
-        case .failed:
-            return failure?.archiveDescription ?? String(localized: "Failed")
-        case .cancelled:
-            return String(localized: "Cancelled")
-        }
     }
 }
 
