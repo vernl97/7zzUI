@@ -23,6 +23,8 @@ struct _7zzUIApp: App {
         // Files from the Finder go to the app delegate, which decides.
         // Left to itself SwiftUI would open this window for each one.
         .handlesExternalEvents(matching: [])
+        // The 520×400 minimum would squeeze the list, whose columns alone want 620.
+        .defaultSize(width: 760, height: 520)
         .commands { SevenZzUICommands(model: model) }
 
         WindowGroup("Archive", id: WindowID.browser, for: BrowserTarget.self) { $target in
@@ -201,9 +203,8 @@ struct SevenZzUICommands: Commands {
             .keyboardShortcut(.downArrow, modifiers: .command)
             .disabled(!(browserActions?.canOpenSelection ?? mainListActions?.canOpen ?? false))
         }
-        CommandGroup(replacing: .help) {
+        CommandGroup(after: .help) {
             Button("7-Zip Engine") { openWindow(id: WindowID.engine) }
-            Button("Licences") { openWindow(id: WindowID.about) }
         }
     }
 }

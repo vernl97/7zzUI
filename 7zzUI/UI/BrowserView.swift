@@ -50,7 +50,7 @@ struct BrowserWindow: View {
         .navigationDocument(browser.url)
         .sheet(item: $browser.passwordPrompt) { PasswordSheet(prompt: $0) }
         .alert(
-            "Something went wrong",
+            String(localized: "Could not complete the action in “\(browser.url.lastPathComponent)”"),
             isPresented: Binding(
                 get: { browser.problem != nil },
                 set: { if !$0 { browser.problem = nil } })

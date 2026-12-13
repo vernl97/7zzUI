@@ -43,9 +43,6 @@ struct SettingsPasswordsTab: View {
             }
         }
         .formStyle(.grouped)
-        // Bounded rather than content-sized: a long list scrolls inside the
-        // tab instead of pushing the settings window past the screen.
-        .frame(height: 360)
         .confirmationDialog(
             "Remove all saved archive passwords?",
             isPresented: $isConfirmingRemoveAll

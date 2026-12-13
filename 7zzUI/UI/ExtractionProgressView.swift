@@ -49,7 +49,7 @@ struct ExtractionProgressView: View {
         .frame(maxHeight: 400)
         .fixedSize(horizontal: false, vertical: true)
         // Measured against the Finder's copy window on screenshots.
-        .frame(width: 404)
+        .frame(minWidth: 404)
         // The title bar is hidden like the Finder's, but the title still
         // names the window in the Window menu and Mission Control.
         .navigationTitle(title(jobs: jobs, isActive: isActive))
@@ -62,6 +62,7 @@ struct ExtractionProgressView: View {
                 if isActive { model.cancelProgressJobs() } else { dismiss() }
             }
             .keyboardShortcut(.cancelAction)
+            .focusable(false)
             .opacity(0)
             .accessibilityHidden(true)
         }

@@ -16,6 +16,28 @@ struct BrowserEmptySearch: View {
     }
 }
 
+struct BrowserEmptyFilter: View {
+    let browser: ArchiveBrowser
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("Nothing matches this filter", systemImage: "line.3.horizontal.decrease.circle")
+        } actions: {
+            Button("Show Everything") { browser.filter = .everything }
+        }
+    }
+}
+
+struct BrowserEmptyArchive: View {
+    let isFolder: Bool
+
+    var body: some View {
+        ContentUnavailableView(
+            "No entries", systemImage: "tray",
+            description: Text(isFolder ? "This folder is empty." : "This archive is empty."))
+    }
+}
+
 struct BrowserDropHint: View {
     let canEdit: Bool
     let addTargetName: String

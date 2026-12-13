@@ -43,8 +43,8 @@ struct TestReportView: View {
             }
 
             ForEach(report.generalProblems, id: \.self) { problem in
-                Label(problem, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.orange)
+                Label(problem, systemImage: "exclamationmark.triangle.fill")
+                    .symbolRenderingMode(.multicolor)
             }
 
             Table(
@@ -56,7 +56,7 @@ struct TestReportView: View {
                         row.problem == nil ? "Intact" : "Damaged",
                         systemImage: row.problem == nil ? "checkmark.circle.fill" : "xmark.octagon.fill"
                     )
-                    .foregroundStyle(row.problem == nil ? Color.green : Color.red)
+                    .symbolRenderingMode(.multicolor)
                     .help(row.problem ?? "")
                 }
                 .width(min: 80, ideal: 100)
@@ -73,7 +73,7 @@ struct TestReportView: View {
                 }
                 .width(min: 90, ideal: 110)
                 TableColumn("Problem") { row in
-                    Text(row.problem ?? "").foregroundStyle(.red).lineLimit(1).help(row.problem ?? "")
+                    Text(row.problem ?? "").lineLimit(1).help(row.problem ?? "")
                 }
                 .width(min: 90, ideal: 160)
             }

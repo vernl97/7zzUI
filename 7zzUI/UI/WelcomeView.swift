@@ -42,6 +42,10 @@ struct WelcomeView: View {
         (steps.firstIndex(of: step) ?? 0) + 1
     }
 
+    /// The last step's "Not Now" already ends setup; earlier steps need a way
+    /// out that does not pretend to answer them.
+    private var showsSkip: Bool { step != .folderAccess }
+
     var body: some View {
         VStack(spacing: 0) {
             Group {
@@ -60,6 +64,10 @@ struct WelcomeView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
+                if showsSkip {
+                    Button("Skip Setup") { finish() }
+                        .keyboardShortcut(.cancelAction)
+                }
                 buttons
             }
             .padding(16)
@@ -107,7 +115,7 @@ struct WelcomeView: View {
                 if let refusal {
                     Label(refusal, systemImage: "exclamationmark.triangle.fill")
                         .font(.caption)
-                        .foregroundStyle(.orange)
+                        .symbolRenderingMode(.multicolor)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -173,7 +181,6 @@ struct WelcomeView: View {
                     .keyboardShortcut(.defaultAction)
             } else {
                 Button("Not Now") { advance(from: .defaultApp) }
-                    .keyboardShortcut(.cancelAction)
                     .disabled(isWorking)
                 Button("Use 7zzUI") { makeDefault() }
                     .keyboardShortcut(.defaultAction)
@@ -185,7 +192,6 @@ struct WelcomeView: View {
                     .keyboardShortcut(.defaultAction)
             } else {
                 Button("Not Now") { advance(from: .finderMenu) }
-                    .keyboardShortcut(.cancelAction)
                 Button("Open System Settings…") {
                     FIFinderSyncController.showExtensionManagementInterface()
                 }

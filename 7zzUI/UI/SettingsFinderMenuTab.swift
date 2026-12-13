@@ -36,10 +36,6 @@ struct SettingsFinderMenuTab: View {
             }
         }
         .formStyle(.grouped)
-        .fixedSize(horizontal: false, vertical: true)
-        // Sized to its content, so a scroll bar can only be a few points
-        // of rounding.
-        .scrollDisabled(true)
     }
 
     private func toggle(_ action: FinderAction, menu: Binding<FinderMenuSettings>) -> some View {

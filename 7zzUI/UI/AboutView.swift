@@ -97,7 +97,7 @@ struct AboutView: View {
             .background(.background)
             .accessibilityLabel(Text("Licence text"))
         }
-        .frame(width: 600, height: 620)
+        .frame(minWidth: 600, minHeight: 620)
     }
 
     private var header: some View {

@@ -81,7 +81,7 @@ struct PasswordSheet: View {
             }
         }
         .padding(20)
-        .frame(width: 380)
+        .frame(minWidth: 380)
         .onAppear { focused = true }
         .interactiveDismissDisabled()
     }
