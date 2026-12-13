@@ -255,9 +255,9 @@ private struct EmptyState: View {
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(.secondary)
             HStack {
-                Button("Choose Archives…") { model.chooseArchivesToStage() }
+                Button("Add Archives…") { model.chooseArchivesToStage() }
                     .help("Click to choose archives to extract")
-                Button("Choose Files…") { model.chooseItemsToStage() }
+                Button("Add Files…") { model.chooseItemsToStage() }
                     .help("Click to choose files and folders to archive")
             }
             .padding(.top, 10)

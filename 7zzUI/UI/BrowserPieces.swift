@@ -267,7 +267,7 @@ struct RenameSheet: View {
             }
         }
         .padding(20)
-        .frame(width: 380)
+        .frame(minWidth: 380)
         .onAppear {
             name = node.name
             focused = true
