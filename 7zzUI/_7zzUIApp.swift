@@ -203,9 +203,8 @@ struct SevenZzUICommands: Commands {
             .keyboardShortcut(.downArrow, modifiers: .command)
             .disabled(!(browserActions?.canOpenSelection ?? mainListActions?.canOpen ?? false))
         }
-        CommandGroup(replacing: .help) {
+        CommandGroup(after: .help) {
             Button("7-Zip Engine") { openWindow(id: WindowID.engine) }
-            Button("Licences") { openWindow(id: WindowID.about) }
         }
     }
 }
