@@ -34,8 +34,10 @@ struct SettingsView: View {
                 .tabItem { Label("Compress", systemImage: "doc.zipper") }
             SettingsPasswordsTab(preferences: model.preferences)
                 .tabItem { Label("Passwords", systemImage: "key") }
-            SettingsFinderMenuTab(preferences: model.preferences)
-                .tabItem { Label("Finder Menu", systemImage: "contextualmenu.and.cursorarrow") }
+            if FinderIntegration.isInstalled {
+                SettingsFinderMenuTab(preferences: model.preferences)
+                    .tabItem { Label("Finder Menu", systemImage: "contextualmenu.and.cursorarrow") }
+            }
             SettingsPermissionsTab(
                 finderChecks: $finderChecks,
                 folderChecks: $folderChecks

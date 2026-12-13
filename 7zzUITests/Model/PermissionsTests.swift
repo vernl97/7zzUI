@@ -44,6 +44,7 @@ final class PermissionsTests: XCTestCase {
     }
 
     func testTheSharedContainerChecksOut() throws {
+        try XCTSkipUnless(FinderIntegration.isInstalled, "the Finder extension is not embedded in this configuration")
         try XCTSkipUnless(hasSignedTeamIdentifier(), "app group container requires a team-signed build")
         let shared = PermissionReport.finderChecks().first { $0.id == "finder.group" }
         XCTAssertEqual(shared?.status, .ok)

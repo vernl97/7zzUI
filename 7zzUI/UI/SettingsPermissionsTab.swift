@@ -20,8 +20,10 @@ struct SettingsPermissionsTab: View {
 
     var body: some View {
         Form {
-            Section("Finder") {
-                ForEach(finderChecks) { permissionRow($0) }
+            if !finderChecks.isEmpty {
+                Section("Finder") {
+                    ForEach(finderChecks) { permissionRow($0) }
+                }
             }
             Section {
                 if folderChecks.isEmpty {

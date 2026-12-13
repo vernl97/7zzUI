@@ -36,6 +36,9 @@ struct PermissionCheck: Identifiable {
 @MainActor
 enum PermissionReport {
     static func finderChecks() -> [PermissionCheck] {
+        // A build without the appex has nothing to switch on, and pointing at
+        // System Settings would show no 7zzUI entry there.
+        guard FinderIntegration.isInstalled else { return [] }
         let enabled = FIFinderSyncController.isExtensionEnabled
         var checks = [
             PermissionCheck(

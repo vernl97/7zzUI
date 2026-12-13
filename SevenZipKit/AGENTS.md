@@ -15,9 +15,8 @@ LGPL, Objective-C++ and C++, built as a **dynamic** framework so the engine stay
 | Checksums | `Internal/SZKHashCore.{hpp,cpp}` (+ `SZKHashInternal.hpp`) | `SZKHash` |
 | HRESULT → status, shared C++ helpers | `Internal/SZKStatus.hpp`, `SZKEngineCoreInternal.hpp` | `SZKError`, `Internal/SZKBridging.{h,mm}` |
 
-The boundary (enforced by `Scripts/check-architecture.sh`): 7-Zip headers are included only by the `.cpp` files and
-the private `*Internal.hpp` / `*Impl.hpp` / `SZKStatus.hpp`. The public `*Core.hpp` headers are plain standard C++,
-because they are what the `.mm` files import. 7-Zip's `typedef int BOOL` must never meet Objective-C's.
+The header boundary — 7-Zip headers only in the `.cpp` files, public `*Core.hpp` staying plain standard C++ because
+the `.mm` files import it — is enforced by `Scripts/check-architecture.sh`.
 
 COM callbacks (`IArchiveExtractCallback`, `ICryptoGetTextPassword2`, `IProgress`, update callbacks) are implemented
 in the `*Core.cpp` files and surface to Swift as blocks; passwords only ever travel through those callbacks.
@@ -36,7 +35,7 @@ entries in `7zzUI.xcodeproj/project.pbxproj` — easiest in Xcode:
   `Scripts/upstream-pin.sh` (a mismatch is a hard failure) and skips rebuilding via a stamp of hash + archs +
   deployment target. Upstream is never patched; the custom makefiles and `SevenZipKitInit.cpp` in `Scripts/engine/`
   are copied into the extracted tree. It is the only target with user-script sandboxing off.
-- `-force_load` of `lib7zip.a`, a single definer of the GUIDs and no `-DZ7_EXTERNAL_CODECS` are enforced by the
-  architecture check; `README.md` explains each.
+- Link flags (`-force_load`), the GUID definers and `-DZ7_EXTERNAL_CODECS` are checked by
+  `Scripts/check-architecture.sh`; `README.md` explains why.
 - Engine upgrades go through `Scripts/bump-7zip-engine.sh`, never by hand.
 - Test engine-facing changes with the full suite: `Scripts/check-fast.sh` does that automatically for any change here.

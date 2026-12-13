@@ -11,7 +11,7 @@ export SEVENZZUI_ADHOC := 1
 endif
 SWIFT_DIRS := 7zzUI 7zzUIFinder 7zzUIPreview 7zzUIThumbnail 7zzUITests
 
-.PHONY: help check check-all test-one build test lint format check-arch check-loc unused smoke
+.PHONY: help check check-all test-one build test lint format check-arch check-loc unused smoke finder
 
 help: ## show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "%-12s %s\n", $$1, $$2}'
@@ -28,6 +28,11 @@ test-one: ## run one test class/method via the fast check (TEST=Class[/method])
 
 build: ## build Debug for the native arch (quiet)
 	@xcodebuild $(PROJECT) $(DEST) -configuration Debug build $(SIGN) -quiet
+
+finder: ## build Debug with the Finder menu extension embedded (opt-in)
+	@xcodebuild $(PROJECT) $(DEST) -configuration Debug build $(SIGN) -quiet \
+		SEVENZZUI_EXCLUDED_EMBEDDED_EXTENSIONS=
+	@printf 'Built 7zzUIDebug.app with its Finder extension. Enable it in System Settings, then run the app.\n'
 
 test: ## run the full test suite (verbose log)
 	@xcodebuild $(PROJECT) $(DEST) test $(SIGN)

@@ -49,7 +49,12 @@ xcodebuild -project "$REPO_ROOT/7zzUI.xcodeproj" -scheme 7zzUI -configuration "$
 }
 
 PRODUCTS="$WORK/dd/Build/Products/$CONFIG"
-APP="$PRODUCTS/7zzUI.app"
+if [ "$CONFIG" = "Debug" ]; then
+    APP_NAME=7zzUIDebug
+else
+    APP_NAME=7zzUI
+fi
+APP="$PRODUCTS/$APP_NAME.app"
 FRAMEWORKS="$APP/Contents/Frameworks"
 BINARY="$FRAMEWORKS/SevenZipKit.framework/Versions/A/SevenZipKit"
 
@@ -80,7 +85,7 @@ check "no non-system dependencies" "" "$foreign"
 
 if [ "$CONFIG" = "Release" ]; then
     check "the framework is universal" "x86_64 arm64" "$(lipo -archs "$BINARY")"
-    check "the app is universal"       "x86_64 arm64" "$(lipo -archs "$APP/Contents/MacOS/7zzUI")"
+    check "the app is universal"       "x86_64 arm64" "$(lipo -archs "$APP/Contents/MacOS/$APP_NAME")"
     for x in 7zzUIFinder 7zzUIPreview 7zzUIThumbnail; do
         check "$x is universal" "x86_64 arm64" "$(lipo -archs "$APP/Contents/PlugIns/$x.appex/Contents/MacOS/$x")"
     done
@@ -163,6 +168,8 @@ unhandled=$(/usr/libexec/PlistBuddy -c 'Print :UTImportedTypeDeclarations' "$pli
 check "every imported type is opened by us" "" "$unhandled"
 check "both services are declared" "extractArchives compressItems" \
       "$(/usr/libexec/PlistBuddy -c 'Print :NSServices' "$plist" | awk '$1 == "NSMessage" { printf "%s ", $3 }' | sed 's/ $//')"
+check "both services register under this app's name" "$APP_NAME $APP_NAME" \
+      "$(/usr/libexec/PlistBuddy -c 'Print :NSServices' "$plist" | awk '$1 == "NSPortName" { printf "%s ", $3 }' | sed 's/ $//')"
 
 printf '\nsandbox\n'
 # Extracting means writing, so the app now
@@ -194,7 +201,15 @@ extension_point() {  # extension_point <appex> -> its NSExtensionPointIdentifier
 }
 check "the preview extension is embedded"   "com.apple.quicklook.preview"   "$(extension_point 7zzUIPreview)"
 check "the thumbnail extension is embedded" "com.apple.quicklook.thumbnail" "$(extension_point 7zzUIThumbnail)"
-check "all three extensions are signed and sandboxed" "3" "$(for x in 7zzUIFinder 7zzUIPreview 7zzUIThumbnail; do
+# Debug leaves the Finder menu out (see SEVENZZUI_EXCLUDED_EMBEDDED_EXTENSIONS).
+if [ "$CONFIG" = "Release" ]; then
+    extension_targets="7zzUIFinder 7zzUIPreview 7zzUIThumbnail"
+    extension_count=3
+else
+    extension_targets="7zzUIPreview 7zzUIThumbnail"
+    extension_count=2
+fi
+check "all embedded extensions are signed and sandboxed" "$extension_count" "$(for x in $extension_targets; do
         codesign -d --entitlements - --xml "$plugins/$x.appex" 2>/dev/null \
             | plutil -convert json -o - - \
             | python3 -c 'import json, sys; print(json.load(sys.stdin).get("com.apple.security.app-sandbox"))'
@@ -203,9 +218,6 @@ check "the extensions use the app's framework, not a copy" "" \
       "$(find "$plugins" -name 'SevenZipKit.framework' | tr '\n' ' ' | sed 's/ $//')"
 
 printf '\nfinder menu\n'
-# The 7zzUI submenu in the Finder. The extension carries no engine;
-# it passes the chosen item to the app through the app group they share.
-check "the Finder extension is embedded" "com.apple.FinderSync" "$(extension_point 7zzUIFinder)"
 group_of() {  # group_of <bundle> -> the app groups it is signed with
     codesign -d --entitlements - --xml "$1" 2>/dev/null \
         | plutil -convert json -o - - \
@@ -213,11 +225,19 @@ group_of() {  # group_of <bundle> -> the app groups it is signed with
 }
 app_group=$(group_of "$APP")
 check "app has an app group" "yes" "$([ -n "$app_group" ] && echo yes || echo no)"
-check "app and extension share one app group" "$app_group" "$(group_of "$plugins/7zzUIFinder.appex")"
-check "the group the code reads is the one it is signed for" "$app_group" \
-      "$(/usr/libexec/PlistBuddy -c 'Print :SevenZzUIAppGroup' "$plugins/7zzUIFinder.appex/Contents/Info.plist")"
-check "the Finder extension does not link the engine" "" \
-      "$(otool -L "$plugins/7zzUIFinder.appex/Contents/MacOS/7zzUIFinder" | grep SevenZipKit)"
+if [ "$CONFIG" = "Release" ]; then
+    # The 7zzUI submenu in the Finder. The extension carries no engine;
+    # it passes the chosen item to the app through the app group they share.
+    check "the Finder extension is embedded" "com.apple.FinderSync" "$(extension_point 7zzUIFinder)"
+    check "app and extension share one app group" "$app_group" "$(group_of "$plugins/7zzUIFinder.appex")"
+    check "the group the code reads is the one it is signed for" "$app_group" \
+          "$(/usr/libexec/PlistBuddy -c 'Print :SevenZzUIAppGroup' "$plugins/7zzUIFinder.appex/Contents/Info.plist")"
+    check "the Finder extension does not link the engine" "" \
+          "$(otool -L "$plugins/7zzUIFinder.appex/Contents/MacOS/7zzUIFinder" | grep SevenZipKit)"
+else
+    check "the Finder extension is absent in Debug" "no" \
+          "$([ -d "$plugins/7zzUIFinder.appex" ] && echo yes || echo no)"
+fi
 
 printf '\nlocalization\n'
 check "Italian ships" "yes" "$([ -f "$APP/Contents/Resources/it.lproj/Localizable.strings" ] && echo yes || echo no)"

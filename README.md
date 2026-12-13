@@ -84,6 +84,16 @@ cd 7zzUI
 open 7zzUI.xcodeproj        # build and run the "7zzUI" scheme
 ```
 
+A Debug build is named `7zzUIDebug` and has its own bundle ID, preferences and
+sandbox container, so it can run beside the installed release app. (The Finder
+hand-off app group is shared with the release app, since both point at the same
+menu settings.) It deliberately leaves the Finder menu extension out, so
+running a Debug build never registers a second extension with the Finder. To
+work on the menu itself, build once with `make finder`, then enable
+**7zzUIDebug** in **System Settings → General → Login Items & Extensions →
+Finder** and launch the built `7zzUIDebug.app` directly: an Xcode Run rebuilds
+Debug with the menu extension left out again.
+
 To check that the engine the app carries actually works, run the smoke test:
 
 ```sh

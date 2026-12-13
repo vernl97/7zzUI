@@ -31,12 +31,15 @@ struct WelcomeView: View {
     /// Curated types another app still opens: one system dialog each.
     @State private var typesToChange = DefaultArchiveApp.typesToChange.count
 
+    /// The questions this build can actually ask. A Debug build without the
+    /// Finder extension skips that step: System Settings would have no 7zzUI
+    /// entry to switch on.
+    private var steps: [Step] {
+        Step.allCases.filter { $0 != .finderMenu || FinderIntegration.isInstalled }
+    }
+
     private var stepNumber: Int {
-        switch step {
-        case .defaultApp: 1
-        case .finderMenu: 2
-        case .folderAccess: 3
-        }
+        (steps.firstIndex(of: step) ?? 0) + 1
     }
 
     var body: some View {
@@ -53,7 +56,7 @@ struct WelcomeView: View {
 
             Divider()
             HStack {
-                Text("\(stepNumber) of \(Step.allCases.count)")
+                Text("\(stepNumber) of \(steps.count)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -166,10 +169,10 @@ struct WelcomeView: View {
         switch step {
         case .defaultApp:
             if refusal != nil || typesToChange == 0 {
-                Button("Continue") { step = .finderMenu }
+                Button("Continue") { advance(from: .defaultApp) }
                     .keyboardShortcut(.defaultAction)
             } else {
-                Button("Not Now") { step = .finderMenu }
+                Button("Not Now") { advance(from: .defaultApp) }
                     .keyboardShortcut(.cancelAction)
                     .disabled(isWorking)
                 Button("Use 7zzUI") { makeDefault() }
@@ -178,10 +181,10 @@ struct WelcomeView: View {
             }
         case .finderMenu:
             if finderMenuEnabled {
-                Button("Done") { step = .folderAccess }
+                Button("Done") { advance(from: .finderMenu) }
                     .keyboardShortcut(.defaultAction)
             } else {
-                Button("Not Now") { step = .folderAccess }
+                Button("Not Now") { advance(from: .finderMenu) }
                     .keyboardShortcut(.cancelAction)
                 Button("Open System Settings…") {
                     FIFinderSyncController.showExtensionManagementInterface()
@@ -202,7 +205,7 @@ struct WelcomeView: View {
             let refused = await DefaultArchiveApp.makeDefault()
             isWorking = false
             if refused.isEmpty {
-                step = .finderMenu
+                advance(from: .defaultApp)
             } else {
                 let names = refused.map { $0.preferredFilenameExtension.map { ".\($0)" } ?? $0.identifier }
                 refusal = String(
@@ -240,6 +243,15 @@ struct WelcomeView: View {
             FolderAccess.shared.grant(chosen)
             finish()
         }
+    }
+
+    /// The next question this build has, or the end of the list.
+    private func advance(from step: Step) {
+        guard let index = steps.firstIndex(of: step), steps.indices.contains(index + 1) else {
+            finish()
+            return
+        }
+        self.step = steps[index + 1]
     }
 
     private func finish() {

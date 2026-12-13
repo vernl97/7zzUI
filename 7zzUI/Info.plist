@@ -388,7 +388,7 @@
 			<key>NSMessage</key>
 			<string>extractArchives</string>
 			<key>NSPortName</key>
-			<string>7zzUI</string>
+			<string>$(PRODUCT_NAME)</string>
 			<key>NSSendFileTypes</key>
 			<array>
 				<string>public.data</string>
@@ -403,7 +403,7 @@
 			<key>NSMessage</key>
 			<string>compressItems</string>
 			<key>NSPortName</key>
-			<string>7zzUI</string>
+			<string>$(PRODUCT_NAME)</string>
 			<key>NSSendFileTypes</key>
 			<array>
 				<string>public.item</string>
