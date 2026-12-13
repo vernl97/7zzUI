@@ -85,6 +85,136 @@ final class ArchiveExtractionTests: XCTestCase {
         XCTAssertGreaterThan(all.map(\.archiveBytesRead).max() ?? 0, 0)
         XCTAssertTrue(all.allSatisfy { $0.archiveBytesRead <= $0.archiveSize })
     }
+
+    // MARK: - Symlinks
+
+    func testFrameworkStyleChainedSymlinksExtractCleanly() async throws {
+        // The shape every .framework bundle has: Zebra -> Versions/Current/Zebra
+        // where Versions/Current -> A. It is named Zebra so it sorts after
+        // Versions/Current and reliably triggers 7-Zip's link-via-link check.
+        let framework = fixtures.path("Zebra.framework")
+        let versionsA = framework.appendingPathComponent("Versions/A")
+        try FileManager.default.createDirectory(at: versionsA, withIntermediateDirectories: true)
+        try "binary\n".write(
+            to: versionsA.appendingPathComponent("Zebra"), atomically: true, encoding: .utf8)
+        try FileManager.default.createSymbolicLink(
+            atPath: framework.appendingPathComponent("Versions/Current").path,
+            withDestinationPath: "A")
+        try FileManager.default.createSymbolicLink(
+            atPath: framework.appendingPathComponent("Zebra").path,
+            withDestinationPath: "Versions/Current/Zebra")
+
+        let url = fixtures.path("framework.zip")
+        try await Archive.create(at: url, from: [framework], format: "zip")
+        let archive = try await Archive.open(url)
+
+        let destination = fixtures.path("out-framework")
+        try await archive.extract(to: destination)
+
+        let extracted = destination.appendingPathComponent("Zebra.framework")
+        assertSymlink(
+            extracted.appendingPathComponent("Versions/Current"), pointsTo: "A")
+        assertSymlink(
+            extracted.appendingPathComponent("Zebra"), pointsTo: "Versions/Current/Zebra")
+        XCTAssertEqual(
+            try String(
+                contentsOf: extracted.appendingPathComponent("Zebra"), encoding: .utf8),
+            "binary\n", "the contents behind the chain")
+    }
+
+    func testRelativeParentSymlinkInsideRootExtractsCleanly() async throws {
+        let tree = fixtures.path("parent-tree")
+        try FileManager.default.createDirectory(
+            at: tree.appendingPathComponent("sub"), withIntermediateDirectories: true)
+        try "hello\n".write(
+            to: tree.appendingPathComponent("hello.txt"), atomically: true, encoding: .utf8)
+        try FileManager.default.createSymbolicLink(
+            atPath: tree.appendingPathComponent("sub/up.txt").path,
+            withDestinationPath: "../hello.txt")
+
+        let url = fixtures.path("parent-link.zip")
+        try await Archive.create(at: url, from: [tree], format: "zip")
+
+        let destination = fixtures.path("out-parent-link")
+        try await Archive.open(url).extract(to: destination)
+
+        assertSymlink(
+            destination.appendingPathComponent("parent-tree/sub/up.txt"),
+            pointsTo: "../hello.txt")
+    }
+
+    func testDangerousSymlinksRemainBlocked() async throws {
+        // An absolute target. 7-Zip does not error on these below level 20: it
+        // strips the leading `/` and re-roots the link under the extraction
+        // folder, so the guard to assert is that it never points at /etc/hosts.
+        let absTree = fixtures.path("abs-tree")
+        try FileManager.default.createDirectory(at: absTree, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            atPath: absTree.appendingPathComponent("abs").path,
+            withDestinationPath: "/etc/hosts")
+        let absURL = fixtures.path("abs.zip")
+        try await Archive.create(at: absURL, from: [absTree], format: "zip")
+
+        let absDestination = fixtures.path("out-abs")
+        try await Archive.open(absURL).extract(to: absDestination)
+        let absExtracted = absDestination.appendingPathComponent("abs-tree/abs")
+        if let target = try? FileManager.default.destinationOfSymbolicLink(atPath: absExtracted.path) {
+            XCTAssertNotEqual(target, "/etc/hosts", "the absolute target must be blocked")
+            XCTAssertTrue(
+                target.hasPrefix(absDestination.path + "/"),
+                "the absolute target was re-rooted: \(target)")
+        }
+
+        // A relative target that escapes the extraction root. The `sub` folder
+        // itself is the source, so the entry is `sub/escape` and `../../`
+        // really leaves the destination -- a wrapper folder would absorb one.
+        let escapeTree = fixtures.path("escape-tree")
+        let sub = escapeTree.appendingPathComponent("sub")
+        try FileManager.default.createDirectory(at: sub, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            atPath: sub.appendingPathComponent("escape").path,
+            withDestinationPath: "../../outside")
+        let escapeURL = fixtures.path("escape.zip")
+        try await Archive.create(at: escapeURL, from: [sub], format: "zip")
+
+        let escapeDestination = fixtures.path("out-escape")
+        let escapeArchive = try await Archive.open(escapeURL)
+        await assertExtractThrows(escapeArchive, to: escapeDestination)
+        assertNotSymbolicLink(escapeDestination.appendingPathComponent("sub/escape"))
+    }
+
+    private func assertSymlink(
+        _ url: URL, pointsTo expected: String,
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+        XCTAssertEqual(
+            attributes?[.type] as? FileAttributeType, .typeSymbolicLink,
+            "\(url.path) should be a symlink", file: file, line: line)
+        XCTAssertEqual(
+            try? FileManager.default.destinationOfSymbolicLink(atPath: url.path), expected,
+            file: file, line: line)
+    }
+
+    private func assertNotSymbolicLink(
+        _ url: URL, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        if let destination = try? FileManager.default.destinationOfSymbolicLink(atPath: url.path) {
+            XCTFail("\(url.path) was created as a symlink to \(destination)", file: file, line: line)
+        }
+    }
+
+    private func assertExtractThrows(
+        _ archive: Archive, to destination: URL,
+        file: StaticString = #filePath, line: UInt = #line
+    ) async {
+        do {
+            _ = try await archive.extract(to: destination)
+            XCTFail("expected extraction to throw, but it succeeded", file: file, line: line)
+        } catch {
+            // The dangerous link was refused: that is the expected outcome.
+        }
+    }
 }
 
 /// Progress arrives on the archive's queue; collect it behind a lock.

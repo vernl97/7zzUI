@@ -793,6 +793,14 @@ Result Archive::Extract(const std::vector<std::uint32_t> &indices,
 
     CExtractNtOptions ntOptions;  // defaults already enable symlinks and hard links
     ntOptions.MemLimit = options.memoryLimit != 0 ? options.memoryLimit : DefaultMemoryLimit();
+    // 7-Zip's default dangerous-link level (5) rejects relative links with
+    // `..` and links whose target traverses another symlink (<= 9). Every
+    // macOS .framework bundle uses chained relative symlinks (e.g. Foo ->
+    // Versions/Current/Foo where Versions/Current -> A), so the default drops
+    // them and reports an error. Level 10 allows relative and chained links
+    // while keeping the < 20 guards: absolute targets are re-rooted under the
+    // extraction root and paths escaping it stay blocked.
+    ntOptions.SymLinks_DangerousLevel = 10;
 
     NExtract::NPathMode::EEnum pathMode = (options.paths == PathPolicy::flatten)
         ? NExtract::NPathMode::kNoPaths
