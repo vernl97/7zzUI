@@ -52,15 +52,7 @@ nonisolated enum EntryFilter: String, CaseIterable, Identifiable, Sendable {
     /// Whether a file node belongs. Folders never do: a filtered view is a
     /// flat list of matching files, since a folder "being an image" means
     /// nothing. Nor does a symlink to a kind: what it holds is a path.
-    func admits(_ node: ArchiveNode) -> Bool {
-        guard !node.isDirectory else { return false }
-        if self == .everything { return true }
-        if self == .encrypted { return node.isEncrypted }
-        guard !node.isSymbolicLink else { return false }
-        return extensionAdmits(node.lowercasedFileExtension)
-    }
-
-    /// `admits` with the per-extension verdict memoised by the caller: a search
+    /// The per-extension verdict is memoised by the caller: a search
     /// pass tests thousands of nodes sharing a handful of extensions, so one
     /// dictionary hit per node replaces a lock acquisition per node.
     func admits(_ node: ArchiveNode, extensionVerdicts: inout [String: Bool]) -> Bool {
