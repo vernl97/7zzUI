@@ -13,6 +13,8 @@ import UniformTypeIdentifiers
 /// A window of its own, for files on disk.
 struct ChecksumWindow: View {
     @State private var model: ChecksumModel
+    @State private var isDropTargeted = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(target: ChecksumTarget) {
         _model = State(initialValue: ChecksumModel(source: .files(target.urls)))
@@ -25,15 +27,51 @@ struct ChecksumWindow: View {
             // Preview and Xcode do.
             .navigationTitle(model.title)
             .navigationSubtitle(Text("Checksums"))
+            .overlay {
+                if isDropTargeted {
+                    dropOverlay
+                        .transition(.opacity)
+                }
+            }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: isDropTargeted)
             // onDrop rather than dropDestination: the providers carry the
             // sandbox extension for a Finder drop, which a decoded URL loses.
-            .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+            .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
                 Task {
                     let urls = await fileURLs(from: providers)
                     if !urls.isEmpty { model.replace(with: urls) }
                 }
                 return !providers.isEmpty
             }
+    }
+
+    private var dropOverlay: some View {
+        ZStack(alignment: .bottom) {
+            dropBorder
+            Label("Drop files to compute checksums", systemImage: "number")
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .floatingCapsule()
+                .padding(.bottom, 16)
+        }
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
+    }
+
+    /// The drop boundary, stroked as `DropChoice` in `ContentView` is:
+    /// inset by half its width, following the window's corners on
+    /// macOS 26 and later.
+    @ViewBuilder
+    private var dropBorder: some View {
+        if #available(macOS 26, *) {
+            ConcentricRectangle(corners: .concentric(minimum: 12), isUniform: false)
+                .stroke(Color.accentColor, lineWidth: 2)
+                .padding(1)
+        } else {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(Color.accentColor, lineWidth: 2)
+                .padding(1)
+        }
     }
 }
 

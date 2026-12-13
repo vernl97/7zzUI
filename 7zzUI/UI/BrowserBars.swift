@@ -15,7 +15,6 @@ struct BrowserBars: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Divider()
             if showPathBar {
                 PathBar(browser: browser)
             }
@@ -26,6 +25,5 @@ struct BrowserBars: View {
                 StatusBar(browser: browser)
             }
         }
-        .background(.bar)
     }
 }

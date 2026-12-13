@@ -16,6 +16,8 @@ nonisolated struct CompressionRequest: Sendable {
     var formatName: String
     var profile: CompressionProfile
     var password: String?
+    /// Save `password` to the Keychain once the archive is built.
+    var remembersPassword = false
     var encryptsHeader: Bool
     /// Split into volumes of this many bytes; 0 for one file.
     var volumeSize: UInt64 = 0
