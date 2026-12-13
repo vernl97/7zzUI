@@ -100,10 +100,12 @@ extension ArchiveBrowser {
         _ archive: Archive, title: String, password: String?,
         isInPlace: Bool
     ) async -> Level {
-        var tree = await Task.detached(priority: .userInitiated) {
-            ArchiveTree(entries: archive.entries)
+        let comparators = sortOrder
+        let tree = await Task.detached(priority: .userInitiated) {
+            var tree = ArchiveTree(entries: archive.entries)
+            tree.sort(using: comparators)
+            return tree
         }.value
-        tree.sort(using: sortOrder)
         return Level(
             archive: archive, tree: tree, title: title, password: password,
             isInPlace: isInPlace)

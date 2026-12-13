@@ -31,9 +31,11 @@ nonisolated struct TestReport: Sendable, Identifiable {
     /// Problems not tied to one entry — the archive's end missing, say.
     let generalProblems: [String]
 
-    var failedCount: Int { rows.count(where: { $0.problem != nil }) + generalProblems.count }
+    /// Computed once in `init`: SwiftUI bodies read these on every render,
+    /// and rescanning every row each time made large reports jank.
+    let failedCount: Int
+    let byteCount: UInt64
     var fileCount: Int { rows.count }
-    var byteCount: UInt64 { rows.reduce(0) { $0 + $1.size } }
     var isHealthy: Bool { failedCount == 0 }
 
     /// Built from a CRC32 pass over the archive.
@@ -68,6 +70,14 @@ nonisolated struct TestReport: Sendable, Identifiable {
         }
         self.rows = rows
         generalProblems = general
+        var failed = general.count
+        var bytes: UInt64 = 0
+        for row in rows {
+            if row.problem != nil { failed += 1 }
+            bytes += row.size
+        }
+        failedCount = failed
+        byteCount = bytes
     }
 
     var summary: String {

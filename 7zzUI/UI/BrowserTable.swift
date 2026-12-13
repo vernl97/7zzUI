@@ -16,7 +16,10 @@ struct BrowserTable: View {
     @Binding var renaming: ArchiveNode?
     let clampedIconSize: Double
     let addTarget: () -> ArchiveNode?
-    let addTargetName: String
+    /// A closure, not the string: the name depends on the selection, and
+    /// computing it here would tie every selection change to a re-diff of
+    /// the table and its columns. Only the drop hint reads it.
+    let addTargetName: () -> String
     let onIncreaseIconSize: () -> Void
     let onOpen: (Set<ArchiveNode.ID>) -> Void
     let onExtract: () -> Void
@@ -177,7 +180,7 @@ struct BrowserTable: View {
             if isDropTargeted {
                 BrowserDropHint(
                     canEdit: browser.canEdit,
-                    addTargetName: addTargetName,
+                    addTargetName: addTargetName(),
                     editBlockedReason: browser.editBlockedReason)
             }
         }

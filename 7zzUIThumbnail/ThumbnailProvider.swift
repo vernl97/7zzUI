@@ -18,9 +18,18 @@ final class ThumbnailProvider: QLThumbnailProvider {
         let height = request.maximumSize.height
         let size = CGSize(width: (height * 0.78).rounded(), height: height)
         let icon = ArchiveIcon(fileName: request.fileURL.lastPathComponent)
+        // The cache is keyed in whole pixels, so the point size at the
+        // request's scale is rounded to integral pixels first.
+        let scale = request.scale > 0 ? request.scale : 1
+        let pixelWidth = Int((size.width * scale).rounded())
+        let pixelHeight = Int((size.height * scale).rounded())
 
         let reply = QLThumbnailReply(contextSize: size) { () -> Bool in
-            icon.draw(in: CGRect(origin: .zero, size: size))
+            if let image = icon.cachedImage(pixelWidth: pixelWidth, pixelHeight: pixelHeight, scale: scale) {
+                image.draw(in: CGRect(origin: .zero, size: size), from: .zero, operation: .sourceOver, fraction: 1)
+            } else {
+                icon.draw(in: CGRect(origin: .zero, size: size))
+            }
             return true
         }
         // Our drawing is already the whole icon: ask for the plain flavour so

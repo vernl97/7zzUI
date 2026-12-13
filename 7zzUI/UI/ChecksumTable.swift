@@ -17,9 +17,32 @@ struct ChecksumTable: View {
     let copyDigest: (Set<HashReport.Item.ID>, String) -> Void
     let copyNames: (Set<HashReport.Item.ID>) -> Void
     let revealInFinder: (Set<HashReport.Item.ID>) -> Void
+    /// Filtered once, when the table is made for a report, instead of on
+    /// every render of `body`.
+    let files: [HashReport.Item]
+    let methodColumns: [(offset: Int, element: String)]
+
+    init(
+        report: HashReport,
+        selection: Binding<Set<HashReport.Item.ID>>,
+        isMatch: @escaping (HashReport.Item, String) -> Bool,
+        canReveal: Bool,
+        copyDigest: @escaping (Set<HashReport.Item.ID>, String) -> Void,
+        copyNames: @escaping (Set<HashReport.Item.ID>) -> Void,
+        revealInFinder: @escaping (Set<HashReport.Item.ID>) -> Void
+    ) {
+        self.report = report
+        _selection = selection
+        self.isMatch = isMatch
+        self.canReveal = canReveal
+        self.copyDigest = copyDigest
+        self.copyNames = copyNames
+        self.revealInFinder = revealInFinder
+        files = report.items.filter { !$0.isDirectory }
+        methodColumns = Array(report.methods.enumerated())
+    }
 
     var body: some View {
-        let files = report.items.filter { !$0.isDirectory }
         Table(files, selection: $selection) {
             TableColumn("Name") { item in
                 Text(item.path)
@@ -35,7 +58,7 @@ struct ChecksumTable: View {
             }
             .width(min: 60, ideal: 80)
             .alignment(.trailing)
-            TableColumnForEach(Array(report.methods.enumerated()), id: \.offset) { position, method in
+            TableColumnForEach(methodColumns, id: \.offset) { position, method in
                 TableColumn(method) { item in
                     DigestCell(
                         digest: position < item.digests.count ? item.digests[position] : "",

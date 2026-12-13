@@ -35,7 +35,7 @@ struct BrowserContent: View {
             renaming: $renaming,
             clampedIconSize: clampedIconSize,
             addTarget: { addTarget },
-            addTargetName: addTargetName,
+            addTargetName: { addTargetName },
             onIncreaseIconSize: { increaseIconSize() },
             onOpen: { ids in open(ids) },
             onExtract: { chooseDestinationAndExtract() },
@@ -74,7 +74,22 @@ struct BrowserContent: View {
                     .frame(width: 820, height: 440)
             }
         }
-        .focusedSceneValue(\.browserActions, makeActions())
+        .modifier(
+            BrowserActionsModifier(
+                browser: browser,
+                showInspector: $showInspector,
+                showPathBar: $showPathBar,
+                showStatusBar: $showStatusBar,
+                canIncreaseIconSize: clampedIconSize < (Self.iconSizes.last ?? 32),
+                canDecreaseIconSize: clampedIconSize > (Self.iconSizes.first ?? 16),
+                canResetIconSize: clampedIconSize != 16,
+                onOpenSelection: { open(browser.selection) },
+                onAddFiles: { chooseFilesToAdd() },
+                onRename: { renaming = $0 },
+                onIncreaseIconSize: { increaseIconSize() },
+                onDecreaseIconSize: { decreaseIconSize() },
+                onResetIconSize: { resetIconSize() })
+        )
         .onAppear {
             browser.undoManager = undoManager
             autoExpandSingleRootIfNeeded()
@@ -162,55 +177,6 @@ struct BrowserContent: View {
         iconSize = 16
     }
 
-    private func makeActions() -> BrowserActions {
-        let singleNode: ArchiveNode? =
-            if browser.selection.count == 1,
-                let id = browser.selection.first
-            {
-                browser.current?.tree.node(id)
-            } else {
-                nil
-            }
-        return BrowserActions(
-            canGoBack: browser.canGoBackInHistory && browser.activity == nil,
-            canGoForward: browser.canGoForwardInHistory && browser.activity == nil,
-            canGoUp: browser.canGoUp && browser.activity == nil,
-            canOpenSelection: singleNode != nil && browser.activity == nil,
-            canEdit: browser.canEdit,
-            hasSelection: !browser.selection.isEmpty,
-            hasSingleSelection: singleNode != nil,
-            isInspectorShown: showInspector,
-            isPathBarShown: showPathBar,
-            isStatusBarShown: showStatusBar,
-            canIncreaseIconSize: clampedIconSize < (Self.iconSizes.last ?? 32),
-            canDecreaseIconSize: clampedIconSize > (Self.iconSizes.first ?? 16),
-            canResetIconSize: clampedIconSize != 16,
-            goBack: { browser.goBackInHistory() },
-            goForward: { browser.goForwardInHistory() },
-            goUp: { browser.goUp() },
-            openSelection: { open(browser.selection) },
-            addFiles: { chooseFilesToAdd() },
-            renameSelection: {
-                if let node = singleNode { renaming = node }
-            },
-            deleteSelection: {
-                let ids = browser.selection
-                Task { await browser.delete(ids) }
-            },
-            copyPath: {
-                guard let node = singleNode else { return }
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(node.path, forType: .string)
-            },
-            toggleInspector: { showInspector.toggle() },
-            togglePathBar: { showPathBar.toggle() },
-            toggleStatusBar: { showStatusBar.toggle() },
-            increaseIconSize: { increaseIconSize() },
-            decreaseIconSize: { decreaseIconSize() },
-            resetIconSize: { resetIconSize() }
-        )
-    }
-
     private func chooseFilesToAdd() {
         let panel = NSOpenPanel()
         panel.canChooseFiles = true
@@ -242,6 +208,80 @@ struct BrowserContent: View {
         guard panel.runModal() == .OK, let folder = panel.url else { return }
         FolderAccess.shared.grant(folder)
         Task { await browser.extract(to: folder) }
+    }
+}
+
+/// The menu actions as a scene value, in their own lightweight modifier.
+/// Building them reads the selection, activity and history on every
+/// arrow-key step; doing that in `BrowserContent.body` re-diffed the whole
+/// window — the table and its columns included — each time. Here only this
+/// modifier's body re-runs, and the content it wraps is passed through.
+private struct BrowserActionsModifier: ViewModifier {
+    let browser: ArchiveBrowser
+    @Binding var showInspector: Bool
+    @Binding var showPathBar: Bool
+    @Binding var showStatusBar: Bool
+    let canIncreaseIconSize: Bool
+    let canDecreaseIconSize: Bool
+    let canResetIconSize: Bool
+    let onOpenSelection: () -> Void
+    let onAddFiles: () -> Void
+    let onRename: (ArchiveNode) -> Void
+    let onIncreaseIconSize: () -> Void
+    let onDecreaseIconSize: () -> Void
+    let onResetIconSize: () -> Void
+
+    func body(content: Content) -> some View {
+        content.focusedSceneValue(\.browserActions, makeActions())
+    }
+
+    private func makeActions() -> BrowserActions {
+        let singleNode: ArchiveNode? =
+            if browser.selection.count == 1,
+                let id = browser.selection.first
+            {
+                browser.current?.tree.node(id)
+            } else {
+                nil
+            }
+        return BrowserActions(
+            canGoBack: browser.canGoBackInHistory && browser.activity == nil,
+            canGoForward: browser.canGoForwardInHistory && browser.activity == nil,
+            canGoUp: browser.canGoUp && browser.activity == nil,
+            canOpenSelection: singleNode != nil && browser.activity == nil,
+            canEdit: browser.canEdit,
+            hasSelection: !browser.selection.isEmpty,
+            hasSingleSelection: singleNode != nil,
+            isInspectorShown: showInspector,
+            isPathBarShown: showPathBar,
+            isStatusBarShown: showStatusBar,
+            canIncreaseIconSize: canIncreaseIconSize,
+            canDecreaseIconSize: canDecreaseIconSize,
+            canResetIconSize: canResetIconSize,
+            goBack: { browser.goBackInHistory() },
+            goForward: { browser.goForwardInHistory() },
+            goUp: { browser.goUp() },
+            openSelection: { onOpenSelection() },
+            addFiles: { onAddFiles() },
+            renameSelection: {
+                if let singleNode { onRename(singleNode) }
+            },
+            deleteSelection: {
+                let ids = browser.selection
+                Task { await browser.delete(ids) }
+            },
+            copyPath: {
+                guard let singleNode else { return }
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(singleNode.path, forType: .string)
+            },
+            toggleInspector: { showInspector.toggle() },
+            togglePathBar: { showPathBar.toggle() },
+            toggleStatusBar: { showStatusBar.toggle() },
+            increaseIconSize: { onIncreaseIconSize() },
+            decreaseIconSize: { onDecreaseIconSize() },
+            resetIconSize: { onResetIconSize() }
+        )
     }
 }
 

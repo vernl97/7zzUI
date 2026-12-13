@@ -22,21 +22,43 @@ extension ChecksumModel {
         return text.lowercased()
     }
 
+    /// Rebuilds the cached matches. Called from the `didSet` of `expected`
+    /// and `report`, so the full scan happens once per change instead of
+    /// once per table cell on every render.
+    func recomputeMatches() {
+        let wanted = Self.normalized(expected)
+        guard !wanted.isEmpty, let report else {
+            cachedMatches = nil
+            matchedMethodsByItem = [:]
+            return
+        }
+        var found: [(item: HashReport.Item.ID, method: String)] = []
+        var byItem: [HashReport.Item.ID: Set<String>] = [:]
+        for item in report.items {
+            for (position, digest) in item.digests.enumerated() where digest.lowercased() == wanted {
+                guard position < report.methods.count else { continue }
+                let method = report.methods[position]
+                found.append((item.id, method))
+                byItem[item.id, default: []].insert(method)
+            }
+        }
+        cachedMatches = found
+        matchedMethodsByItem = byItem
+    }
+
     /// Where the expected checksum turns up: item and method. `nil` while
     /// nothing is pasted; an empty list when it matches nothing.
     var matches: [(item: HashReport.Item.ID, method: String)]? {
-        let wanted = Self.normalized(expected)
-        guard !wanted.isEmpty, let report else { return nil }
-        var found: [(HashReport.Item.ID, String)] = []
-        for item in report.items {
-            for (position, digest) in item.digests.enumerated() where digest.lowercased() == wanted {
-                found.append((item.id, report.methods[position]))
-            }
-        }
-        return found
+        // Touch the tracked inputs so views reading `matches` still rerender
+        // when they change, even though the cached value itself is ignored.
+        _ = expected
+        _ = report
+        return cachedMatches
     }
 
+    /// One dictionary lookup: the scan that used to run per cell now lives
+    /// in `recomputeMatches()`.
     func isMatch(_ item: HashReport.Item, method: String) -> Bool {
-        matches?.contains { $0.item == item.id && $0.method == method } ?? false
+        matchedMethodsByItem[item.id]?.contains(method) ?? false
     }
 }

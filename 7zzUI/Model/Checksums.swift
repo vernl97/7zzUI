@@ -34,9 +34,20 @@ final class ChecksumModel {
         didSet { UserDefaults.standard.set(methods, forKey: Self.methodsKey) }
     }
     /// A checksum pasted from elsewhere, to find among the results.
-    var expected = ""
+    var expected = "" {
+        didSet { recomputeMatches() }
+    }
 
-    private(set) var report: HashReport?
+    private(set) var report: HashReport? {
+        didSet { recomputeMatches() }
+    }
+
+    /// Cached comparison results, rebuilt only when `expected` or `report`
+    /// changes (see `Checksums+Comparing.swift`). Ignored by Observation:
+    /// `matches` reads `expected`/`report` itself for tracking, then returns
+    /// these without rescanning every digest on every cell render.
+    @ObservationIgnored var cachedMatches: [(item: HashReport.Item.ID, method: String)]?
+    @ObservationIgnored var matchedMethodsByItem: [HashReport.Item.ID: Set<String>] = [:]
     private(set) var isRunning = false
     private(set) var completedBytes: UInt64 = 0
     private(set) var totalBytes: UInt64 = 0
@@ -132,9 +143,21 @@ final class ChecksumModel {
             do {
                 switch source {
                 case .files(let urls):
-                    let scoped = urls.filter { $0.startAccessingSecurityScopedResource() }
-                    defer { scoped.forEach { $0.stopAccessingSecurityScopedResource() } }
-                    let result = try await SevenZip.hash(urls, methods: methods, onProgress: progress)
+                    // The security-scoped start/stop calls are synchronous
+                    // sandbox XPC: thousands of dropped files used to freeze
+                    // the main actor before hashing even began. The detached
+                    // task holds the scopes for exactly the hash call and
+                    // balances them there; cancelling this task cancels it.
+                    let detached = Task.detached {
+                        let scoped = urls.filter { $0.startAccessingSecurityScopedResource() }
+                        defer { scoped.forEach { $0.stopAccessingSecurityScopedResource() } }
+                        return try await SevenZip.hash(urls, methods: methods, onProgress: progress)
+                    }
+                    let result = try await withTaskCancellationHandler {
+                        try await detached.value
+                    } onCancel: {
+                        detached.cancel()
+                    }
                     if generation == run { report = result }
                 case .entries(let archive, let indexes, _, let password):
                     let provider: PasswordProvider? = password.map { value in { @Sendable in value } }

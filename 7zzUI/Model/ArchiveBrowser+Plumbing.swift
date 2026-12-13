@@ -21,9 +21,40 @@ extension ArchiveBrowser {
         refreshMatches()
     }
 
+    /// Recomputes the stored `isShowingMatches` from the live query and
+    /// filter. Called only from their observers, once per change, so rows
+    /// never trim the search text while rendering.
+    func updateIsShowingMatches() {
+        let showing =
+            !searchText.trimmingCharacters(in: .whitespaces).isEmpty || filter != .everything
+        if showing != isShowingMatches { isShowingMatches = showing }
+    }
+
+    /// Rebuilds the cached breadcrumb trail for the current level. Called
+    /// from the `levels` observer, which fires for every `folderPath`
+    /// change as well as for stack and tree replacements.
+    func updateFolderTrailCache() {
+        let trail: [ArchiveNode]
+        if let level = current {
+            let components = ArchiveTree.components(of: level.folderPath)
+            trail = components.indices.compactMap {
+                level.tree.folder(at: components[...$0].joined(separator: "/"))
+            }
+        } else {
+            trail = []
+        }
+        let unchanged =
+            trail.count == folderTrail.count
+            && zip(trail, folderTrail).allSatisfy { $0.0 === $0.1 }
+        if !unchanged { folderTrail = trail }
+    }
+
     func refreshMatches() {
+        // Empty query with the everything filter clears synchronously:
+        // callers (and tests) read `matches` straight after setting
+        // `searchText`, so this must never be debounced or deferred.
         guard isShowingMatches, let tree = current?.tree else {
-            matches = []
+            if !matches.isEmpty { matches = [] }
             return
         }
         matches = tree.matches(searchText, filter: filter, comparators: sortOrder)

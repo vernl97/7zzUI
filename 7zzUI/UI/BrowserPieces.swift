@@ -19,7 +19,7 @@ struct NameCell: View {
         HStack(spacing: iconSize > 16 ? 8 : 6) {
             Image(nsImage: FileIcons.icon(for: node))
                 .resizable()
-                .interpolation(.high)
+                .interpolation(.none)
                 .frame(width: iconSize, height: iconSize)
             VStack(alignment: .leading, spacing: 0) {
                 Text(node.name)

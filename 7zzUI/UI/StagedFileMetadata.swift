@@ -9,7 +9,9 @@ import AppKit
 import QuickLook
 import SwiftUI
 
-struct StagedFileMetadata {
+/// Nonisolated so `MetadataCache` can build it off the main actor while
+/// prewarming; the icon and resource values it reads are safe to fetch there.
+nonisolated struct StagedFileMetadata {
     /// Nil for a folder: the Finder shows no size until asked to work it out.
     let bytes: Int64?
     let kind: String

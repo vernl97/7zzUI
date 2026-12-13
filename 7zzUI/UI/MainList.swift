@@ -23,6 +23,11 @@ struct MainList: View {
     @SceneStorage("MainColumns.v1") private var columns = TableColumnCustomization<MainRow>()
     @State private var previewURL: URL?
     @State private var metadataCache = MetadataCache()
+    /// Memoized gathered rows, rebuilt only on staged/sort changes below —
+    /// never in `body`, where 15 Hz job ticks re-sorted thousands of rows.
+    @State private var stagedArchiveRows: [MainRow] = []
+    @State private var stagedItemRows: [MainRow] = []
+    @State private var stagedRowsGeneration = 0
 
     var body: some View {
         Table(
@@ -49,25 +54,25 @@ struct MainList: View {
             .width(min: 100, ideal: 200)
             .customizationID("kind")
         } rows: {
-            if !model.stagedArchives.isEmpty {
+            if !stagedArchiveRows.isEmpty {
                 Section {
-                    ForEach(stagedRows(model.stagedArchives, MainRow.archive)) { row in
+                    ForEach(stagedArchiveRows) { row in
                         TableRow(row).itemProvider { dragProvider(for: row) }
                     }
                 } header: {
                     Text("To Extract")
                 }
             }
-            if !model.stagedItems.isEmpty {
+            if !stagedItemRows.isEmpty {
                 Section {
-                    ForEach(stagedRows(model.stagedItems, MainRow.item)) { row in
+                    ForEach(stagedItemRows) { row in
                         TableRow(row).itemProvider { dragProvider(for: row) }
                     }
                 } header: {
                     Text("To Compress")
                 }
             }
-            // Activity stays in the order things were started.
+            // Activity stays in start order; staged rows are memoized in @State.
             if !model.queue.jobs.isEmpty {
                 Section {
                     ForEach(model.queue.jobs) { job in
@@ -118,8 +123,14 @@ struct MainList: View {
                 }
             )
         )
-        .onChange(of: stagedURLs) { _, urls in
-            metadataCache.prune(keeping: Set(urls))
+        .onChange(of: model.stagedArchives, initial: true) { _, _ in
+            prewarmStagedMetadata()
+        }
+        .onChange(of: model.stagedItems, initial: true) { _, _ in
+            prewarmStagedMetadata()
+        }
+        .onChange(of: sortOrder) { _, _ in
+            rebuildStagedRows()
         }
         .onChange(of: validIDs) { _, ids in
             selection.formIntersection(ids)
@@ -132,6 +143,30 @@ struct MainList: View {
     /// The gathered URLs as rows, in the order the headers ask for.
     private func stagedRows(_ urls: [URL], _ make: (URL, StagedFileMetadata) -> MainRow) -> [MainRow] {
         urls.map { make($0, metadataCache.metadata(for: $0)) }.sorted(using: sortOrder)
+    }
+
+    /// Refreshes the memoized rows from the cache; never called from `body`.
+    private func rebuildStagedRows() {
+        stagedArchiveRows = stagedRows(model.stagedArchives, MainRow.archive)
+        stagedItemRows = stagedRows(model.stagedItems, MainRow.item)
+    }
+
+    /// Prunes the cache, prewarms misses off-main, then rebuilds the rows.
+    private func prewarmStagedMetadata() {
+        let urls = stagedURLs
+        metadataCache.prune(keeping: Set(urls))
+        stagedRowsGeneration += 1
+        let generation = stagedRowsGeneration
+        guard !urls.isEmpty, !metadataCache.containsAll(urls) else {
+            rebuildStagedRows()
+            return
+        }
+        let cache = metadataCache
+        Task {
+            await Task.detached { cache.prewarm(urls) }.value
+            guard stagedRowsGeneration == generation else { return }
+            rebuildStagedRows()
+        }
     }
 
     /// Dragged to another app, a gathered row is the file itself and a

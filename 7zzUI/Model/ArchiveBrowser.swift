@@ -46,7 +46,10 @@ final class ArchiveBrowser {
     /// The archive the window was opened on.
     let url: URL
     var levels: [Level] = [] {
-        didSet { recordVisit(leaving: oldValue) }
+        didSet {
+            recordVisit(leaving: oldValue)
+            updateFolderTrailCache()
+        }
     }
     /// Where Back and Forward go: whole stacks, as Finder keeps whole
     /// windows. Levels are cheap to keep — the archive is shared and the
@@ -65,18 +68,24 @@ final class ArchiveBrowser {
         didSet { resort() }
     }
     var searchText = "" {
-        didSet { refreshMatches() }
+        didSet {
+            updateIsShowingMatches()
+            refreshMatches()
+        }
     }
     var filter: EntryFilter = .everything {
-        didSet { refreshMatches() }
+        didSet {
+            updateIsShowingMatches()
+            refreshMatches()
+        }
     }
 
     /// Search results or a filtered list: flat, because a match is only
     /// useful where you can see it.
     var matches: [ArchiveNode] = []
-    var isShowingMatches: Bool {
-        !searchText.trimmingCharacters(in: .whitespaces).isEmpty || filter != .everything
-    }
+    /// Stored, and kept current by the `searchText`/`filter` observers
+    /// above, so table rows never trim the query on every render.
+    var isShowingMatches = false
 
     /// Bound to `.quickLookPreview`.
     var previewURL: URL?
@@ -146,12 +155,9 @@ final class ArchiveBrowser {
         return level.tree.folder(at: level.folderPath)
     }
 
-    /// The open folder and the ones above it, outermost first.
-    var folderTrail: [ArchiveNode] {
-        guard let level = current else { return [] }
-        let components = ArchiveTree.components(of: level.folderPath)
-        return components.indices.compactMap {
-            level.tree.folder(at: components[...$0].joined(separator: "/"))
-        }
-    }
+    /// The open folder and the ones above it, outermost first. Cached in
+    /// `updateFolderTrailCache()` whenever `levels` (and so the current
+    /// level's `folderPath` or tree) changes, rather than splitting and
+    /// joining the path on every breadcrumb render.
+    var folderTrail: [ArchiveNode] = []
 }
