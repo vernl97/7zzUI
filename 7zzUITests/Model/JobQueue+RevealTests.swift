@@ -18,6 +18,7 @@ final class JobQueueRevealTests: XCTestCase {
     private var queue: JobQueue!
     private var suiteName: String!
     private var suite: UserDefaults!
+    private var extraSuites: [(name: String, defaults: UserDefaults)] = []
 
     override func setUp() async throws {
         try await super.setUp()
@@ -39,6 +40,11 @@ final class JobQueueRevealTests: XCTestCase {
             suite?.removePersistentDomain(forName: suiteName)
             UserDefaults.standard.removeSuite(named: suiteName)
         }
+        for extra in extraSuites {
+            extra.defaults.removePersistentDomain(forName: extra.name)
+            UserDefaults.standard.removeSuite(named: extra.name)
+        }
+        extraSuites.removeAll()
         suite = nil
         queue = nil
         try await super.tearDown()
@@ -86,7 +92,117 @@ final class JobQueueRevealTests: XCTestCase {
             otherFolder.appending(component: "tree").path(percentEncoded: false))
     }
 
+    // MARK: - After extracting
+
+    func testDefaultsRevealAndKeepTheArchive() throws {
+        let fresh = Preferences(defaults: try makeDefaults())
+        XCTAssertEqual(fresh.postExtractionAction, .reveal)
+        XCTAssertFalse(fresh.trashesArchiveAfterExtracting)
+    }
+
+    func testTheOldSwitchSeedsTheNewChoice() throws {
+        // An upgrade that had turned "Show in Finder" off keeps it off; one
+        // that never touched it keeps revealing.
+        XCTAssertEqual(try makePreferences(revealing: false).postExtractionAction, .nothing)
+        XCTAssertEqual(try makePreferences(revealing: true).postExtractionAction, .reveal)
+    }
+
+    func testAStoredChoiceWinsOverTheOldSwitch() throws {
+        let defaults = try makeDefaults()
+        defaults.set(false, forKey: "RevealWhenDone")
+        defaults.set(PostExtractionAction.open.rawValue, forKey: "PostExtractionAction")
+        XCTAssertEqual(Preferences(defaults: defaults).postExtractionAction, .open)
+    }
+
+    func testRevealWhenDoneBridgesBothWays() {
+        preferences.revealWhenDone = false
+        XCTAssertEqual(preferences.postExtractionAction, .nothing)
+        preferences.revealWhenDone = true
+        XCTAssertEqual(preferences.postExtractionAction, .reveal)
+        preferences.postExtractionAction = .open
+        XCTAssertTrue(preferences.revealWhenDone)
+    }
+
+    // MARK: - Trash after extracting
+
+    func testCleanExtractionTrashesTheSourceArchive() async throws {
+        preferences.trashesArchiveAfterExtracting = true
+        let name = "trash-me-\(UUID().uuidString).7z"
+        let archive = try await makeArchive(named: name)
+
+        let job = try XCTUnwrap(queue.enqueue([.extract(archive: archive, fromFinder: false)]).first)
+        try await finish(job)
+
+        XCTAssertEqual(job.state, .finished, job.statusLine)
+        XCTAssertTrue(job.outcome?.entryErrors.isEmpty ?? false)
+        XCTAssertFalse(
+            FileManager.default.fileExists(atPath: archive.path(percentEncoded: false)),
+            "a clean extraction should have moved the archive to the Trash")
+        removeTrashedCopies(of: name)
+    }
+
+    func testExtractionWithEntryErrorsKeepsTheSourceArchive() throws {
+        preferences.trashesArchiveAfterExtracting = true
+        let skipped = NSError(domain: SZKErrorDomain, code: SZKError.Code.unreadable.rawValue)
+        // An entry failed: the archive may still hold the only copy of what
+        // did not come out, so it stays.
+        XCTAssertFalse(
+            queue.trashesSourceArchive(after: ArchiveOutcome(files: 9, entryErrors: [skipped])))
+        XCTAssertTrue(queue.trashesSourceArchive(after: ArchiveOutcome(files: 9)))
+    }
+
+    func testFailedExtractionKeepsTheSourceArchive() async throws {
+        preferences.trashesArchiveAfterExtracting = true
+        preferences.destinationPolicy = .fixedFolder
+        let destination = fixtures.path("blocked-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        // A dangling link named after the archive's single root makes the
+        // folder the engine would create impossible, while `fileExists` (which
+        // follows the link) still reports the name as free — so the destination
+        // stays the one this test knows.
+        try FileManager.default.createSymbolicLink(
+            at: destination.appending(component: "tree"),
+            withDestinationURL: fixtures.path("gone-\(UUID().uuidString)"))
+        preferences.fixedDestination = destination
+
+        let archive = try await makeArchive()
+        let job = try XCTUnwrap(queue.enqueue([.extract(archive: archive, fromFinder: false)]).first)
+        try await finish(job)
+
+        XCTAssertEqual(job.state, .failed, job.statusLine)
+        XCTAssertTrue(
+            FileManager.default.fileExists(atPath: archive.path(percentEncoded: false)),
+            "an extraction that failed must not take the archive with it")
+    }
+
     // MARK: - Helpers
+
+    private func makeDefaults() throws -> UserDefaults {
+        let name = "7zzUITests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        extraSuites.append((name, defaults))
+        return defaults
+    }
+
+    private func makePreferences(revealing: Bool) throws -> Preferences {
+        let defaults = try makeDefaults()
+        defaults.set(revealing, forKey: "RevealWhenDone")
+        return Preferences(defaults: defaults)
+    }
+
+    /// The archive went to the person's own Trash, not into a fixture: clear
+    /// out the copies this test made, matched by its unique name.
+    private func removeTrashedCopies(of name: String) {
+        guard
+            let trash = FileManager.default.urls(for: .trashDirectory, in: .userDomainMask).first,
+            let items = try? FileManager.default.contentsOfDirectory(
+                atPath: trash.path(percentEncoded: false))
+        else { return }
+        let stem = (name as NSString).deletingPathExtension
+        for item in items where item.hasPrefix(stem) {
+            try? FileManager.default.removeItem(at: trash.appending(component: item))
+        }
+    }
 
     private func makeArchive(
         named name: String = "source.7z",

@@ -30,6 +30,8 @@ final class CompressionDraft: Identifiable {
         }
     }
     var password = ""
+    /// Saves the password to the Keychain once the archive is built.
+    var rememberPassword = false
     var encryptsHeader = false
     /// Bytes per volume; 0 for one file.
     var volumeSize: UInt64 = 0
@@ -131,7 +133,10 @@ final class CompressionDraft: Identifiable {
         output = ArchiveNaming.unique(
             output.deletingLastPathComponent()
                 .appending(component: "\(stem).\(Self.fileExtension(for: formatName))"))
-        if !supportsPassword { password = "" }
+        if !supportsPassword {
+            password = ""
+            rememberPassword = false
+        }
         if !supportsHeaderEncryption { encryptsHeader = false }
         // A method one format has and the next does not falls back to the
         // new format's default, as does its dictionary.
@@ -167,6 +172,7 @@ final class CompressionDraft: Identifiable {
             formatName: formatName,
             profile: profile,
             password: password.isEmpty ? nil : password,
+            remembersPassword: rememberPassword && supportsPassword && !password.isEmpty,
             encryptsHeader: encryptsHeader && supportsHeaderEncryption,
             volumeSize: volumeSize,
             excludedNames: preferences.creationExclusions,

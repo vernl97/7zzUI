@@ -81,7 +81,7 @@ extension Job {
     }
 
     func pause() {
-        guard isExtraction, state == .running else { return }
+        guard isExtraction || isCompression, state == .running else { return }
         state = .paused
         bytesPerSecond = nil
         secondsRemaining = nil

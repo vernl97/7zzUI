@@ -15,6 +15,7 @@ struct BrowserActions {
     let canGoForward: Bool
     let canGoUp: Bool
     let canOpenSelection: Bool
+    let canCopy: Bool
     let canEdit: Bool
     let hasSelection: Bool
     let hasSingleSelection: Bool
@@ -29,7 +30,9 @@ struct BrowserActions {
     let goForward: () -> Void
     let goUp: () -> Void
     let openSelection: () -> Void
+    let copySelection: () -> Void
     let addFiles: () -> Void
+    let newFolder: () -> Void
     let renameSelection: () -> Void
     let deleteSelection: () -> Void
     let copyPath: () -> Void

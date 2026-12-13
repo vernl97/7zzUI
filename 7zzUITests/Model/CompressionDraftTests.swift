@@ -78,6 +78,35 @@ final class CompressionDraftTests: XCTestCase {
         XCTAssertNil(draft.request.password)
     }
 
+    /// Remembering is opt-in, and only means something when there is a
+    /// password to save in a format that takes one.
+    func testRememberingAPasswordNeedsAPasswordAndAPasswordFormat() {
+        let draft = CompressionDraft(sources: [fixtures.tree], preferences: Preferences())
+        draft.formatName = "7z"
+        draft.password = "secret"
+        XCTAssertFalse(draft.request.remembersPassword, "not asked for")
+
+        draft.rememberPassword = true
+        XCTAssertTrue(draft.request.remembersPassword)
+
+        draft.password = ""
+        XCTAssertFalse(draft.request.remembersPassword, "nothing to remember")
+    }
+
+    /// A format that cannot take a password must not leave the Keychain
+    /// opt-in set for the next one that can.
+    func testChangingToAFormatWithoutPasswordsClearsRememberPassword() {
+        let draft = CompressionDraft(sources: [fixtures.tree], preferences: Preferences())
+        draft.formatName = "7z"
+        draft.password = "secret"
+        draft.rememberPassword = true
+        draft.formatName = "tar"
+        draft.formatChanged()
+        XCTAssertTrue(draft.password.isEmpty)
+        XCTAssertFalse(draft.rememberPassword)
+        XCTAssertFalse(draft.request.remembersPassword)
+    }
+
     func testASingleSelectionIsNamedAfterItself() {
         let draft = CompressionDraft(sources: [fixtures.tree], preferences: Preferences())
         XCTAssertEqual(ArchiveNaming.stem(of: draft.output), "tree")

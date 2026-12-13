@@ -29,6 +29,9 @@ struct SettingsExtractTab: View {
                             )
                             .foregroundStyle(preferences.fixedDestination == nil ? .secondary : .primary)
                             Button("Choose…") { chooseFixedFolder() }
+                            if preferences.fixedDestination != nil {
+                                Button("Clear") { preferences.fixedDestination = nil }
+                            }
                         }
                     }
                 }
@@ -37,7 +40,14 @@ struct SettingsExtractTab: View {
                         Text(policy.title).tag(policy)
                     }
                 }
-                Toggle("Show in Finder", isOn: $preferences.revealWhenDone)
+                Picker("After extracting", selection: $preferences.postExtractionAction) {
+                    ForEach(PostExtractionAction.allCases) { action in
+                        Text(action.title).tag(action)
+                    }
+                }
+                Toggle(
+                    "Move archive to Trash after extracting",
+                    isOn: $preferences.trashesArchiveAfterExtracting)
             }
         }
         .formStyle(.grouped)

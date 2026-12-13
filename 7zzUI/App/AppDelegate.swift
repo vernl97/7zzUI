@@ -12,6 +12,8 @@ import SwiftUI
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let services = ServicesProvider()
+    /// Kept for the app's lifetime: the queue observation it holds is weak.
+    private var dockProgress: DockProgress?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         // Before any window opens, even one for a file the launch came with.
@@ -21,6 +23,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.servicesProvider = services
         AppModel.shared.preferences.applyAppearance()
+        // A bar under the Dock icon while a job runs.
+        let progress = DockProgress()
+        progress.start()
+        dockProgress = progress
         // Whatever a browser window left behind when it could not clean up.
         ArchiveBrowser.sweepAbandonedScratch()
         // Without this the entries in Info.plist only appear after the system
@@ -77,6 +83,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         let files = urls.filter(\.isFileURL)
+        for file in files where ArchiveNaming.looksLikeArchive(file) {
+            RecentArchives.shared.record(file)
+        }
         if !files.isEmpty { AppModel.shared.open(files) }
     }
 
@@ -100,6 +109,59 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return .terminateNow
         }
         return .terminateCancel
+    }
+
+    // MARK: - Dock menu
+
+    /// Right-clicking the Dock icon: the three ways in, then what was
+    /// opened last.
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        let menu = NSMenu()
+        menu.addItem(dockItem(String(localized: "Open…"), action: #selector(openArchivesFromDock)))
+        menu.addItem(dockItem(String(localized: "Extract…"), action: #selector(extractArchivesFromDock)))
+        menu.addItem(dockItem(String(localized: "Compress…"), action: #selector(compressItemsFromDock)))
+
+        let recents = RecentArchives.shared.entries.prefix(5)
+        guard !recents.isEmpty else { return menu }
+        menu.addItem(.separator())
+        for entry in recents {
+            let item = NSMenuItem(
+                title: entry.name, action: #selector(openRecentFromDock(_:)), keyEquivalent: "")
+            // Not a tag: the list may be rewritten while the menu is open.
+            item.target = self
+            item.representedObject = entry.id
+            menu.addItem(item)
+        }
+        return menu
+    }
+
+    private func dockItem(_ title: String, action: Selector) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        item.target = self
+        return item
+    }
+
+    @objc private func openArchivesFromDock() {
+        NSApp.activate()
+        AppModel.shared.chooseArchivesToBrowse()
+    }
+
+    @objc private func extractArchivesFromDock() {
+        NSApp.activate()
+        AppModel.shared.chooseArchivesToExtract()
+    }
+
+    @objc private func compressItemsFromDock() {
+        NSApp.activate()
+        AppModel.shared.chooseItemsToCompress()
+    }
+
+    @objc private func openRecentFromDock(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String,
+            let entry = RecentArchives.shared.entries.first(where: { $0.id == id })
+        else { return }
+        NSApp.activate()
+        RecentArchives.shared.open(entry, using: AppModel.shared)
     }
 }
 

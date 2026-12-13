@@ -76,12 +76,17 @@ struct SettingsPermissionsTab: View {
                     FIFinderSyncController.showExtensionManagementInterface()
                 }
                 .controlSize(.small)
+                .accessibilityLabel(
+                    check.status == .ok
+                        ? Text("Manage \(check.title)")
+                        : Text("Turn on \(check.title)"))
             case .forget(let folder):
                 Button("Remove", role: .destructive) {
                     FolderAccess.shared.forget(folder)
                     refreshSelf()
                 }
                 .controlSize(.small)
+                .accessibilityLabel(Text("Remove access to \(folder.lastPathComponent)"))
             case nil:
                 EmptyView()
             }
@@ -105,8 +110,8 @@ struct SettingsPermissionsTab: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .accessibilityElement(children: .combine)
         }
-        .accessibilityElement(children: .combine)
     }
 
     private func refreshSelf() {

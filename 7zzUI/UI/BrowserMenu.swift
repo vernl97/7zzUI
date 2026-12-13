@@ -18,11 +18,27 @@ struct BrowserMenu: View {
     var body: some View {
         let nodes = ids.compactMap { browser.current?.tree.node($0) }
         if nodes.count == 1, let node = nodes.first, !node.isDirectory {
+            Button("Open", systemImage: "arrow.up.forward.app") {
+                Task { await browser.openInDefaultApp(node) }
+            }
+            let applications = browser.applicationsForOpening(node)
+            if !applications.isEmpty {
+                Menu("Open With", systemImage: "app.badge") {
+                    ForEach(applications, id: \.self) { application in
+                        Button(FileManager.default.displayName(atPath: application.path(percentEncoded: false))) {
+                            Task { await browser.open(node, withApplicationAt: application) }
+                        }
+                    }
+                }
+            }
             Button("Quick Look", systemImage: "eye") { Task { await browser.preview(node) } }
             Button("Open as Archive", systemImage: "shippingbox") { Task { await browser.descend(into: node) } }
             Divider()
         }
         if !nodes.isEmpty {
+            Button("Copy", systemImage: "doc.on.doc") {
+                BrowserPasteboard.copy(ids, from: browser)
+            }
             Button("Extract…", systemImage: "arrow.down.document") {
                 browser.selection = ids
                 onExtract()

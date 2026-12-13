@@ -14,6 +14,12 @@ struct NameCell: View {
     let node: ArchiveNode
     let showsPath: Bool
     var iconSize: CGFloat = 16
+    /// The row is renamed in place: the name becomes a field instead of text.
+    var isRenaming = false
+    /// A drag is over this folder row, which is where the drop would land.
+    var isDropHighlighted = false
+    var browser: ArchiveBrowser?
+    var onFinishRename: (() -> Void)?
 
     var body: some View {
         HStack(spacing: iconSize > 16 ? 8 : 6) {
@@ -21,17 +27,11 @@ struct NameCell: View {
                 .resizable()
                 .interpolation(.none)
                 .frame(width: iconSize, height: iconSize)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(node.name)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                if showsPath, node.path != node.name {
-                    Text((node.path as NSString).deletingLastPathComponent)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.head)
-                }
+            if isRenaming, let browser {
+                InlineRenameField(
+                    browser: browser, node: node, onFinish: onFinishRename ?? {})
+            } else {
+                nameText
             }
             if node.isEncrypted {
                 Image(systemName: "lock.fill")
@@ -48,8 +48,27 @@ struct NameCell: View {
         }
         .padding(.vertical, iconSize > 16 ? 2 : 0)
         .background(DragTag(nodeID: node.id))
+        .background(
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(isDropHighlighted ? Color.accentColor.opacity(0.15) : Color.clear)
+        )
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityLabel)
+    }
+
+    private var nameText: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(node.name)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            if showsPath, node.path != node.name {
+                Text((node.path as NSString).deletingLastPathComponent)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.head)
+            }
+        }
     }
 
     private var accessibilityLabel: String {

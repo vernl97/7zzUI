@@ -19,7 +19,6 @@
 
 import AppKit
 import SwiftUI
-import UniformTypeIdentifiers
 
 /// Marks a row with the node it shows, so a mouse-down on the row can be
 /// traced back to an entry. Sits in the name cell; draws nothing and is
@@ -83,22 +82,17 @@ final class DragSourceView: NSView {
     }
 }
 
-/// What one promise stands for: the entry, and the level it was dragged from.
-private struct DragPayload {
-    let node: ArchiveNode
-    let level: ArchiveBrowser.Level.ID
-}
+/// Turns a mouse-down on a row into a drag of the selection when the pointer
+/// moves far enough. What the Finder is handed when it lands is a promise,
+/// fulfilled by `ArchivePromiseDelegate`.
+final class DragOutController: NSObject, NSDraggingSource {
+    weak var browser: ArchiveBrowser? {
+        get { promises.browser }
+        set { promises.browser = newValue }
+    }
 
-final class DragOutController: NSObject, NSDraggingSource, NSFilePromiseProviderDelegate {
-    weak var browser: ArchiveBrowser?
-
-    /// Where promises are kept: off the main thread, which the unpacking
-    /// they wait for needs.
-    private nonisolated let promiseQueue: OperationQueue = {
-        let queue = OperationQueue()
-        queue.qualityOfService = .userInitiated
-        return queue
-    }()
+    /// Fulfils this drag's promises; shared code, see `ArchivePromiseDelegate`.
+    private let promises = ArchivePromiseDelegate()
 
     /// Watches `event` until it is either a click — `false`, deliver it as
     /// usual — or a drag of one or more rows, which this starts: `true`.
@@ -138,8 +132,7 @@ final class DragOutController: NSObject, NSDraggingSource, NSFilePromiseProvider
 
         let cell = table.frameOfCell(atColumn: 0, row: row)
         let items = nodes.enumerated().map { position, node in
-            let provider = NSFilePromiseProvider(fileType: Self.fileType(of: node), delegate: self)
-            provider.userInfo = DragPayload(node: node, level: level.id)
+            let provider = ArchivePromiseDelegate.provider(for: node, from: level.id, delegate: promises)
             let item = NSDraggingItem(pasteboardWriter: provider)
             let image = Self.dragImage(for: node)
             let origin = NSPoint(x: cell.minX, y: cell.minY + CGFloat(position) * table.rowHeight)
@@ -161,65 +154,12 @@ final class DragOutController: NSObject, NSDraggingSource, NSFilePromiseProvider
         context == .outsideApplication ? .copy : []
     }
 
-    // MARK: NSFilePromiseProviderDelegate
-
-    nonisolated func filePromiseProvider(
-        _ filePromiseProvider: NSFilePromiseProvider,
-        fileNameForType fileType: String
-    ) -> String {
-        (filePromiseProvider.userInfo as? DragPayload)?.node.name ?? "Untitled"
-    }
-
-    nonisolated func filePromiseProvider(
-        _ filePromiseProvider: NSFilePromiseProvider,
-        writePromiseTo url: URL,
-        completionHandler: @escaping @Sendable ((any Error)?) -> Void
-    ) {
-        guard let payload = filePromiseProvider.userInfo as? DragPayload else {
-            completionHandler(CocoaError(.fileWriteUnknown))
-            return
-        }
-        let node = payload.node
-        let level = payload.level
-        Task { @MainActor [weak self] in
-            // A window closed before the drop, or an unpacking that did not
-            // happen: the browser has already said why, if there was a why.
-            guard let browser = self?.browser, browser.beginReading() else {
-                completionHandler(CocoaError(.userCancelled))
-                return
-            }
-            // Held until the copy is made: closing the window meanwhile
-            // would delete the file from under it.
-            guard let source = await browser.fileForDrag(node, from: level) else {
-                browser.endReading()
-                completionHandler(CocoaError(.userCancelled))
-                return
-            }
-            let error = await Task.detached(priority: .userInitiated) { () -> (any Error)? in
-                do {
-                    try DragOutController.deliver(source, to: url)
-                    return nil
-                } catch {
-                    return error
-                }
-            }.value
-            browser.endReading()
-            completionHandler(error)
-        }
-    }
-
-    nonisolated func operationQueue(for filePromiseProvider: NSFilePromiseProvider) -> OperationQueue {
-        promiseQueue
-    }
-
-    /// Copies what was unpacked to where the Finder asked for it. A clone on
-    /// APFS when the two share a volume, so a large entry costs no space
-    /// twice. The unpacked copy stays: a second drag reuses it.
-    nonisolated static func deliver(_ source: URL, to destination: URL) throws {
-        try FileManager.default.copyItem(at: source, to: destination)
-    }
-
     // MARK: Pieces
+
+    /// Kept for the drag-retry tests; the promise delegate does the copying.
+    nonisolated static func deliver(_ source: URL, to destination: URL) throws {
+        try ArchivePromiseDelegate.deliver(source, to: destination)
+    }
 
     /// The table view under the pointer, if the pointer is on one. SwiftUI's
     /// `Table` is an `NSTableView` (an `NSOutlineView` with an outline)
@@ -263,12 +203,6 @@ final class DragOutController: NSObject, NSDraggingSource, NSFilePromiseProvider
             let moved = hypot(next.locationInWindow.x - start.x, next.locationInWindow.y - start.y)
             if moved >= 4 { return true }
         }
-    }
-
-    private static func fileType(of node: ArchiveNode) -> String {
-        if node.isDirectory { return UTType.folder.identifier }
-        let ext = (node.name as NSString).pathExtension
-        return (UTType(filenameExtension: ext) ?? .data).identifier
     }
 
     /// Icon and name, as the Finder draws a dragged file.

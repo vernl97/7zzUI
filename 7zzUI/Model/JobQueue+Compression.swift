@@ -35,6 +35,7 @@ extension JobQueue {
             output = chosen.appending(component: output.lastPathComponent)
             job.note = nil
         }
+        job.destinationFolder = output.deletingLastPathComponent()
 
         // `create` refuses to write over an existing file, which is the right
         // default for the engine and the wrong one for a queue: two jobs may
@@ -79,23 +80,34 @@ extension JobQueue {
             excluding: request.excludedNames,
             storesSymbolicLinks: request.storesSymbolicLinks,
             storesHardLinks: request.storesHardLinks,
+            pauseGate: job.pauseGate,
             onProgress: progressSink(job)
         )
         .adding(entryErrors: unreadable)
+        let finalURL: URL
         if replacing {
             _ = try FileManager.default.replaceItemAt(destination, withItemAt: output)
             built = true
-            return (outcome, destination)
-        }
-        // Split output is `name.7z.001`, `.002`…; the first volume is what
-        // to show, and what opens the set.
-        if request.volumeSize > 0 {
+            finalURL = destination
+        } else if request.volumeSize > 0 {
+            // Split output is `name.7z.001`, `.002`…; the first volume is what
+            // to show, and what opens the set.
             let first = output.appendingPathExtension("001")
-            if FileManager.default.fileExists(atPath: first.path(percentEncoded: false)) {
-                return (outcome, first)
-            }
+            finalURL =
+                FileManager.default.fileExists(atPath: first.path(percentEncoded: false))
+                ? first
+                : output
+        } else {
+            finalURL = output
         }
-        return (outcome, output)
+        // Keyed to the name the person will open later — the replaced file, or
+        // the set's first volume — never the temporary name it was built under.
+        if request.remembersPassword, let password = request.password,
+            preferences.offersKeychain
+        {
+            await PasswordStore.store(password, for: finalURL)
+        }
+        return (outcome, finalURL)
     }
 
     /// Which sources can be read, and an error for each one that cannot.

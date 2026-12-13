@@ -43,28 +43,7 @@ struct CompressOptions: View {
 
             FormRow("Preset:") { profilePicker }
 
-            FormRow("Password:") {
-                if draft.supportsPassword {
-                    // The title stays for VoiceOver; on screen the field
-                    // is left blank like the panel's own, since the label
-                    // beside it already says "Password:".
-                    SecureField(
-                        "Password:", text: $draft.password,
-                        prompt: Text(verbatim: "")
-                    )
-                    .textFieldStyle(.roundedBorder)
-                    .labelsHidden()
-                } else {
-                    Text("\(draft.formatName) archives cannot be encrypted.")
-                        .foregroundStyle(.secondary)
-                }
-            }
-            if draft.supportsHeaderEncryption {
-                FormRow {
-                    Toggle("Also hide the list of files", isOn: $draft.encryptsHeader)
-                        .disabled(draft.password.isEmpty)
-                }
-            }
+            CompressPasswordRows(draft: draft)
 
             if draft.needsPermission {
                 FormRow {

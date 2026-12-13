@@ -50,7 +50,7 @@ final class JobQueuePausingTests: XCTestCase {
         let archive = try await makeManyFileArchive(named: "many-pause.7z", fileCount: 600)
 
         let job = try XCTUnwrap(queue.enqueue([.extract(archive: archive)]).first)
-        try await waitUntilRunning(job)
+        guard try await waitUntilRunning(job) else { return }
         job.pause()
 
         XCTAssertEqual(job.state, .paused)
@@ -93,7 +93,7 @@ final class JobQueuePausingTests: XCTestCase {
         XCTAssertFalse(queue.isBusy)
     }
 
-    func testCompressionJobCannotPause() throws {
+    func testCompressionJobCanPause() throws {
         let output = fixtures.path("out/comp.7z")
         let request = CompressionRequest(
             sources: [fixtures.tree],
@@ -104,9 +104,54 @@ final class JobQueuePausingTests: XCTestCase {
             encryptsHeader: false)
         let job = Job(.compress(request))
         job.begin()
-        XCTAssertFalse(job.canPause)
+        XCTAssertTrue(job.isCompression)
+        XCTAssertTrue(job.canPause)
         job.pause()
+        XCTAssertEqual(job.state, .paused)
+        XCTAssertTrue(job.isPaused)
+        job.resume()
         XCTAssertEqual(job.state, .running)
+    }
+
+    func testPausingAndResumingACompressionJob() async throws {
+        let output = fixtures.path("out/paused.7z")
+        try FileManager.default.createDirectory(
+            at: output.deletingLastPathComponent(),
+            withIntermediateDirectories: true)
+        let request = CompressionRequest(
+            sources: [fixtures.tree],
+            output: output,
+            formatName: "7z",
+            profile: .fast,
+            password: nil,
+            encryptsHeader: false)
+
+        let job = try XCTUnwrap(queue.enqueue([.compress(request)]).first)
+        // Every exit path releases the gate: a test that fails while the engine
+        // is parked on it would leave the queue blocked for good.
+        defer { job.pauseGate.resume() }
+        // Hold the gate before the engine's first checkpoint, so even a tiny
+        // fixture cannot finish before the test gets to pause it.
+        job.pauseGate.pause()
+        guard try await waitUntilRunning(job) else { return }
+        job.pause()
+
+        XCTAssertEqual(job.state, .paused)
+        XCTAssertTrue(job.canPause)
+        XCTAssertEqual(job.destinationFolder, output.deletingLastPathComponent())
+
+        // Confirm it stays paused rather than finishing while suspended.
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertEqual(job.state, .paused)
+
+        job.resume()
+        XCTAssertEqual(job.state, .running)
+        try await finish(job)
+
+        XCTAssertEqual(job.state, .finished, job.statusLine)
+        let written = try XCTUnwrap(job.resultURL)
+        let opened = try await Archive.open(written)
+        XCTAssertTrue(opened.entries.contains { $0.path == "tree/hello.txt" })
     }
 
     func testRateEstimateSuspendIgnoresPauseDuration() {
@@ -131,35 +176,33 @@ final class JobQueuePausingTests: XCTestCase {
     private func makeManyFileArchive(named name: String, fileCount: Int) async throws -> URL {
         let box = fixtures.path("many-\(UUID().uuidString)")
         let folder = box.appendingPathComponent("payload")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        // Large enough that extraction cannot finish before the test pauses it on fast arm64 machines.
-        let data = Data(repeating: 0x61, count: 4096)
-        for index in 0..<fileCount {
-            let filename = String(format: "file-%03d.txt", index)
-            try data.write(to: folder.appendingPathComponent(filename))
-        }
+        try Fixtures.fill(folder, withFiles: fileCount)
         let archive = box.appendingPathComponent(name)
         try await Archive.create(at: archive, from: [folder], level: .store)
         return archive
     }
 
-    private func waitUntilRunning(_ job: Job, timeout: TimeInterval = 10) async throws {
+    /// Waits for `job` to leave `.waiting`; false when it never ran (the
+    /// failure is already reported) or finished first.
+    @discardableResult
+    private func waitUntilRunning(_ job: Job, timeout: TimeInterval = 10) async throws -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while job.state == .waiting {
             if job.isFinished {
                 XCTFail("\(job.title) finished before pausing: \(job.statusLine)")
-                return
+                return false
             }
             if Date() > deadline {
                 XCTFail("\(job.title) never started running: \(job.statusLine)")
-                return
+                return false
             }
             try await Task.sleep(for: .milliseconds(1))
         }
+        return true
     }
 
     /// Waits for the queue to be done with `job`.
-    private func finish(_ job: Job, timeout: TimeInterval = 60) async throws {
+    private func finish(_ job: Job, timeout: TimeInterval = 15) async throws {
         let deadline = Date().addingTimeInterval(timeout)
         while !job.isFinished {
             if Date() > deadline {

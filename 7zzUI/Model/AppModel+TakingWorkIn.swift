@@ -146,11 +146,17 @@ extension AppModel {
             beginCompression(of: urls)
             return
         }
-        show(.main)
         let draft = CompressionDraft(sources: urls, preferences: preferences)
         draft.formatName = format
         draft.formatChanged()
-        queue.enqueue([.compress(draft.request)])
+        if isMainWindowOpen {
+            show(.main)
+            queue.enqueue([.compress(draft.request)])
+        } else {
+            if !hasOtherVisibleWindows { shouldTerminateAfterProgress = true }
+            let jobs = queue.enqueue([.compress(draft.request)])
+            presentInProgressWindow(jobs)
+        }
     }
 
     func startCompression(_ draft: CompressionDraft) {

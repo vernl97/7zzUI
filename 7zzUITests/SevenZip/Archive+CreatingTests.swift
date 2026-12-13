@@ -101,4 +101,45 @@ final class ArchiveCreatingTests: XCTestCase {
         let separateCount = try await packedFiles(notSolid)
         XCTAssertGreaterThan(separateCount, solidCount)
     }
+
+    func testPausingTheGateHoldsCreationUntilResumed() async throws {
+        let url = fixtures.path("paused-create.7z")
+        // Resolved here so the task does not capture the non-Sendable test case.
+        let tree = fixtures.tree
+        let gate = PauseGate()
+        // Every exit path releases the gate: a test that fails while the
+        // engine is parked on it would leave the queue blocked for good.
+        defer { gate.resume() }
+        let paused = EngineSignal()
+
+        let task = Task {
+            try await Archive.create(
+                at: url, from: [tree], pauseGate: gate,
+                onProgress: { _ in
+                    // Progress fires once per chunk: pausing on every one would
+                    // re-pause the gate right after the test resumes it, and
+                    // create would never end.
+                    if paused.signal() {
+                        gate.pause()
+                    }
+                })
+        }
+
+        let reachedFirstCheckpoint = await paused.wait()
+        XCTAssertTrue(reachedFirstCheckpoint, "creation never reported progress")
+        guard reachedFirstCheckpoint else {
+            task.cancel()
+            return
+        }
+        // The engine queue reached its next checkpoint and is waiting there:
+        // nothing more can be written until the gate is resumed.
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertTrue(gate.isPaused)
+
+        gate.resume()
+        let outcome = try await awaiting(task)
+        XCTAssertGreaterThan(outcome.files, 0)
+        let archive = try await Archive.open(url)
+        XCTAssertTrue(archive.entries.contains { $0.path == "tree/hello.txt" })
+    }
 }

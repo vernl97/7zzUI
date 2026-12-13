@@ -2,9 +2,10 @@
 //  ExtractionProgressView.swift
 //  7zzUI
 //
-//  A compact progress window shown when extracting archives without opening
-//  the main window. Modelled on the Finder's own copy window: one row per
-//  job, rows leave as they finish, and the window goes with the last one.
+//  A compact progress window shown when extracting archives or compressing
+//  files without opening the main window. Modelled on the Finder's own copy
+//  window: one row per job, rows leave as they finish, and the window goes
+//  with the last one.
 //
 
 import AppKit
@@ -80,18 +81,34 @@ struct ExtractionProgressView: View {
 
     /// The static scene title said "Extracting" even over a list of failures.
     private func title(jobs: [Job], isActive: Bool) -> String {
+        let compressing = jobs.contains(where: \.isCompression)
+        let extracting = jobs.contains(where: \.isExtraction)
+        let mixed = compressing && extracting
         if isActive {
-            guard jobs.count > 1 else { return String(localized: "Extracting") }
+            guard jobs.count > 1 else {
+                if mixed { return String(localized: "Working") }
+                return compressing ? String(localized: "Compressing") : String(localized: "Extracting")
+            }
             let current = min(jobs.count(where: \.isFinished) + 1, jobs.count)
-            return String(localized: "Extracting \(current) of \(jobs.count)")
+            if mixed { return String(localized: "Working \(current) of \(jobs.count)") }
+            return compressing
+                ? String(localized: "Compressing \(current) of \(jobs.count)")
+                : String(localized: "Extracting \(current) of \(jobs.count)")
         }
-        if jobs.contains(where: { $0.state == .failed }) {
-            return String(localized: "Extraction Failed")
+        let failed = jobs.filter { $0.state == .failed }
+        if !failed.isEmpty {
+            return failed.allSatisfy(\.isCompression)
+                ? String(localized: "Compression Failed")
+                : String(localized: "Extraction Failed")
         }
-        if jobs.contains(where: \.finishedWithSkips) {
-            return String(localized: "Extraction Finished with Warnings")
+        let skipped = jobs.filter(\.finishedWithSkips)
+        if !skipped.isEmpty {
+            return skipped.allSatisfy(\.isCompression)
+                ? String(localized: "Compression Finished with Warnings")
+                : String(localized: "Extraction Finished with Warnings")
         }
-        return String(localized: "Extracting")
+        if mixed { return String(localized: "Working") }
+        return compressing ? String(localized: "Compressing") : String(localized: "Extracting")
     }
 }
 

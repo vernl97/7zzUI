@@ -14,10 +14,16 @@ import SevenZipKit
 extension ArchiveBrowser {
     // MARK: - Preview
 
+    /// How many files a multiple selection may unpack just for a look. A
+    /// stray Select All should not pull a whole archive into the scratch
+    /// folder before anyone has seen a single page.
+    static let previewLimit = 50
+
     /// Unpacks one file to the scratch folder and hands it to Quick Look.
     func preview(_ node: ArchiveNode) async {
         guard !node.isDirectory, let level = current else { return }
         guard let file = await extractForViewing(node, in: level) else { return }
+        previewURLs = [file]
         previewURL = file
     }
 
@@ -27,6 +33,34 @@ extension ArchiveBrowser {
             let node = current?.tree.node(id), !node.isDirectory
         else { return nil }
         return node
+    }
+
+    /// The selected files, in the tree's own order, capped at `previewLimit`.
+    /// Selected folders are left out: Quick Look pages through files.
+    var previewableNodes: [ArchiveNode] {
+        guard !selection.isEmpty, let level = current else { return [] }
+        return Array(
+            level.tree.allNodes.lazy
+                .filter { !$0.isDirectory && self.selection.contains($0.id) }
+                .prefix(Self.previewLimit))
+    }
+
+    /// The space bar's look at a selection: one file as before, several
+    /// unpacked and handed over together so Quick Look can page through them.
+    func previewSelection() async {
+        guard let level = current else { return }
+        if selection.count == 1, let id = selection.first, let node = level.tree.node(id) {
+            await preview(node)
+            return
+        }
+        var urls: [URL] = []
+        for node in previewableNodes {
+            guard let file = await extractForViewing(node, in: level) else { continue }
+            urls.append(file)
+        }
+        guard !urls.isEmpty else { return }
+        previewURLs = urls
+        previewURL = urls.first
     }
 
     /// Unpacks `node` into the scratch folder, asking for a password when
@@ -51,6 +85,7 @@ extension ArchiveBrowser {
                 return scratch.appending(component: parts[root.count], directoryHint: .isDirectory)
             })
         extracted = [:]
+        previewURLs = []
         guard !folders.isEmpty else { return }
         if readers > 0 {
             deferredDeletions.append(contentsOf: folders)

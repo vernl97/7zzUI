@@ -32,29 +32,36 @@ final class ArchiveCancellationTests: XCTestCase {
         let destination = fixtures.path("out-pause")
 
         let gate = PauseGate()
-        let paused = expectation(description: "extraction hit first progress and paused")
-        paused.assertForOverFulfill = false
-        let pauseOnce = PauseOnce()
+        // Every exit path releases the gate: a test that fails while the
+        // engine is parked on it would leave the queue blocked for good.
+        defer { gate.resume() }
+        let paused = EngineSignal()
 
         let task = Task {
             try await archive.extract(
                 to: destination, pauseGate: gate,
                 onProgress: { _ in
-                    if pauseOnce.tryAcquire() {
+                    // Progress fires once per chunk: pausing on every one would
+                    // re-pause the gate right after the test resumes it.
+                    if paused.signal() {
                         gate.pause()
-                        paused.fulfill()
                     }
                 })
         }
 
-        await fulfillment(of: [paused], timeout: 10)
+        let reachedFirstCheckpoint = await paused.wait()
+        XCTAssertTrue(reachedFirstCheckpoint, "extraction never reported progress")
+        guard reachedFirstCheckpoint else {
+            task.cancel()
+            return
+        }
         // Give the engine queue a brief moment to reach the next checkpoint and block,
         // and verify it does not finish while paused.
         try await Task.sleep(for: .milliseconds(100))
         XCTAssertTrue(gate.isPaused)
 
         gate.resume()
-        let outcome = try await task.value
+        let outcome = try await awaiting(task)
         XCTAssertTrue(outcome.entryErrors.isEmpty)
         XCTAssertEqual(
             Fixtures.differences(
@@ -68,8 +75,8 @@ final class ArchiveCancellationTests: XCTestCase {
         let archive = try await Archive.open(url)
 
         let gate = PauseGate()
-        let paused = expectation(description: "extraction hit first progress and paused")
-        paused.assertForOverFulfill = false
+        defer { gate.resume() }
+        let paused = EngineSignal()
 
         // Resolved here so the task does not capture the non-Sendable test case.
         let destination = fixtures.path("out-pause-cancel")
@@ -78,17 +85,23 @@ final class ArchiveCancellationTests: XCTestCase {
                 to: destination,
                 pauseGate: gate,
                 onProgress: { _ in
-                    gate.pause()
-                    paused.fulfill()
+                    if paused.signal() {
+                        gate.pause()
+                    }
                 })
         }
 
-        await fulfillment(of: [paused], timeout: 10)
+        let reachedFirstCheckpoint = await paused.wait()
+        XCTAssertTrue(reachedFirstCheckpoint, "extraction never reported progress")
+        guard reachedFirstCheckpoint else {
+            task.cancel()
+            return
+        }
         try await Task.sleep(for: .milliseconds(50))
         task.cancel()
 
         do {
-            _ = try await task.value
+            _ = try await awaiting(task)
             XCTFail("a cancelled paused extraction should not succeed")
         } catch {
             XCTAssertTrue(
@@ -98,47 +111,40 @@ final class ArchiveCancellationTests: XCTestCase {
     }
 
     func testCancellingAnExtractionStopsIt() async throws {
+        // Enough files that the cancel lands mid-run rather than after the
+        // tiny fixture has already finished.
+        let payload = fixtures.path("cancel-payload")
+        try Fixtures.fill(payload, withFiles: 600)
         let url = fixtures.path("cancel.7z")
-        try await Archive.create(at: url, from: [fixtures.tree], format: "7z", level: .store)
+        try await Archive.create(at: url, from: [payload], format: "7z", level: .store)
         let archive = try await Archive.open(url)
 
-        let started = expectation(description: "extraction started")
-        // Progress fires once per chunk, so the first one is the signal and
-        // the rest are noise.
-        started.assertForOverFulfill = false
+        let started = EngineSignal()
         // Resolved here so the task does not capture the non-Sendable test case.
         let destination = fixtures.path("out-cancel")
         let task = Task {
             try await archive.extract(
                 to: destination,
                 onProgress: { _ in
-                    started.fulfill()
+                    started.signal()
                 })
         }
-        await fulfillment(of: [started], timeout: 10)
+        let reportedProgress = await started.wait()
+        XCTAssertTrue(reportedProgress, "extraction never reported progress")
+        guard reportedProgress else {
+            task.cancel()
+            return
+        }
         task.cancel()
 
         do {
-            _ = try await task.value
+            _ = try await awaiting(task)
             XCTFail("a cancelled extraction should not succeed")
         } catch {
             // Either the engine noticed first or Swift did; both are cancellation.
             XCTAssertTrue(
                 error is CancellationError || error.sevenZipCode == .cancelled,
                 "got \(error)")
-        }
-    }
-}
-
-nonisolated private final class PauseOnce: @unchecked Sendable {
-    private let lock = NSLock()
-    private var triggered = false
-
-    func tryAcquire() -> Bool {
-        lock.withLock {
-            guard !triggered else { return false }
-            triggered = true
-            return true
         }
     }
 }

@@ -84,6 +84,11 @@ extension JobQueue {
                     pauseGate: job.pauseGate,
                     onProgress: progressSink(job))
                 if remember, let password { await PasswordStore.store(password, for: archiveURL) }
+                // While the security scope is still open: the archive is the
+                // resource, and moving it after `defer` ran may be denied.
+                if trashesSourceArchive(after: outcome) {
+                    try? FileManager.default.trashItem(at: archiveURL, resultingItemURL: nil)
+                }
                 return (outcome, target.result)
             } catch  where error.isPasswordProblem {
                 await discardStale(loaded, ifStill: password, for: archiveURL)
@@ -98,6 +103,14 @@ extension JobQueue {
                 job.restartMeasurement()
             }
         }
+    }
+
+    /// Whether the archive an extraction just read should now go to the Trash.
+    /// Only a clean run counts: an entry that failed may be the only copy of
+    /// something the archive still holds, and moving the archive away would
+    /// take that with it.
+    func trashesSourceArchive(after outcome: ArchiveOutcome) -> Bool {
+        preferences.trashesArchiveAfterExtracting && outcome.entryErrors.isEmpty
     }
 
     /// Entries a browser picked, from the archive it already has open. No

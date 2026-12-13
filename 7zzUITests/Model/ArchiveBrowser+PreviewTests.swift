@@ -53,6 +53,7 @@ final class ArchiveBrowserPreviewTests: XCTestCase {
 
         await browser.preview(hello)
         let first = try XCTUnwrap(browser.previewURL)
+        XCTAssertEqual(browser.previewURLs, [first], "one look is a list of one, for Quick Look's arrows")
         XCTAssertEqual(first.lastPathComponent, "hello.txt")
         XCTAssertEqual(try String(contentsOf: first, encoding: .utf8), Fixtures.files["hello.txt"])
         XCTAssertTrue(first.path.hasPrefix(browser.scratch.path))
@@ -60,6 +61,55 @@ final class ArchiveBrowserPreviewTests: XCTestCase {
         browser.previewURL = nil
         await browser.preview(hello)
         XCTAssertEqual(browser.previewURL, first, "a second look reuses the first copy")
+        browser.discardExtracted()
+        XCTAssertTrue(browser.previewURLs.isEmpty, "the files the list named are gone with the copies")
+        browser.close()
+    }
+
+    func testPreviewSelectionUnpacksEverySelectedFileAndNoFolder() async throws {
+        let browser = ArchiveBrowser(
+            url: try await make("tree.7z", from: [fixtures.tree]),
+            preferences: preferences, queue: queue)
+        await browser.open()
+        let tree = try XCTUnwrap(browser.current?.tree)
+        let hello = try XCTUnwrap(tree.allNodes.first { $0.path == "tree/hello.txt" })
+        let nested = try XCTUnwrap(tree.allNodes.first { $0.path == "tree/sub/nested.txt" })
+        let folder = try XCTUnwrap(tree.allNodes.first { $0.path == "tree/sub" && $0.isDirectory })
+        browser.selection = [hello.id, nested.id, folder.id]
+
+        let expected = tree.allNodes.filter {
+            !$0.isDirectory && [hello.id, nested.id, folder.id].contains($0.id)
+        }
+        XCTAssertEqual(browser.previewableNodes.map(\.id), expected.map(\.id), "tree order, folders left out")
+
+        await browser.previewSelection()
+
+        XCTAssertEqual(browser.previewURLs.map(\.lastPathComponent), expected.map(\.name))
+        XCTAssertEqual(browser.previewURL, browser.previewURLs.first)
+        XCTAssertTrue(browser.previewURLs.allSatisfy { $0.path.hasPrefix(browser.scratch.path) })
+        let firstPath = expected[0].path.replacingOccurrences(of: "tree/", with: "")
+        XCTAssertEqual(
+            try String(contentsOf: try XCTUnwrap(browser.previewURLs.first), encoding: .utf8),
+            try XCTUnwrap(Fixtures.files[firstPath]))
+        browser.close()
+    }
+
+    func testApplicationsForOpeningListsHandlersForAFileOnly() async throws {
+        let browser = ArchiveBrowser(
+            url: try await make("tree.7z", from: [fixtures.tree]),
+            preferences: preferences, queue: queue)
+        await browser.open()
+        let tree = try XCTUnwrap(browser.current?.tree)
+        let hello = try XCTUnwrap(tree.allNodes.first { $0.path == "tree/hello.txt" })
+        let folder = try XCTUnwrap(tree.allNodes.first { $0.isDirectory && $0.path == "tree" })
+
+        let applications = browser.applicationsForOpening(hello)
+        XCTAssertFalse(applications.isEmpty, "plain text has at least one handler")
+        XCTAssertLessThanOrEqual(applications.count, ArchiveBrowser.applicationLimit)
+        XCTAssertEqual(
+            Set(applications.map(\.standardizedFileURL)).count, applications.count,
+            "no app is listed twice")
+        XCTAssertTrue(browser.applicationsForOpening(folder).isEmpty, "folders are not opened this way")
         browser.close()
     }
 

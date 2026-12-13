@@ -1,0 +1,67 @@
+//
+//  ArchiveBrowser+OpenWith.swift
+//  7zzUI
+//
+//  Handing an entry to another app: unpack it once, then let the Finder's
+//  default handler — or one picked from Open With — take over.
+//
+
+import AppKit
+import Foundation
+import Observation
+import SevenZipKit
+import UniformTypeIdentifiers
+
+extension ArchiveBrowser {
+    // MARK: - Opening elsewhere
+
+    /// Unpacks one file and lets its default app open it.
+    func openInDefaultApp(_ node: ArchiveNode) async {
+        guard !node.isDirectory, let level = current else { return }
+        guard let file = await extractForViewing(node, in: level) else { return }
+        _ = NSWorkspace.shared.open(file)
+    }
+
+    /// Unpacks one file and opens it with the app chosen in Open With.
+    func open(_ node: ArchiveNode, withApplicationAt appURL: URL) async {
+        guard !node.isDirectory, let level = current else { return }
+        guard let file = await extractForViewing(node, in: level) else { return }
+        do {
+            _ = try await NSWorkspace.shared.open(
+                [file], withApplicationAt: appURL,
+                configuration: NSWorkspace.OpenConfiguration())
+        } catch {
+            problem = String(
+                localized: "“\(node.name)” could not be opened: \(error.localizedDescription.lowercased()).")
+        }
+    }
+
+    /// Apps that can open `node`, most useful first: Launch Services answers
+    /// for a file of the entry's type, not for the entry itself.
+    func applicationsForOpening(_ node: ArchiveNode) -> [URL] {
+        guard !node.isDirectory else { return [] }
+        let ext = (node.name as NSString).pathExtension
+        guard !ext.isEmpty, let type = UTType(filenameExtension: ext) else { return [] }
+        // A file, not just a name: Launch Services ignores a URL that is not
+        // there. It is gone before the menu closes.
+        try? FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+        let probe = scratch.appending(
+            component: "open-with-\(UUID().uuidString).\(ext)", directoryHint: .notDirectory)
+        guard FileManager.default.createFile(atPath: probe.path(percentEncoded: false), contents: nil)
+        else { return [] }
+        defer { try? FileManager.default.removeItem(at: probe) }
+
+        var seen: Set<String> = []
+        var applications = NSWorkspace.shared.urlsForApplications(toOpen: probe).filter { url in
+            seen.insert(url.standardizedFileURL.path).inserted
+        }
+        if applications.isEmpty, let fallback = NSWorkspace.shared.urlForApplication(toOpen: type) {
+            applications = [fallback]
+        }
+        return Array(applications.prefix(Self.applicationLimit))
+    }
+
+    /// Long enough for every app someone might want, short enough to stay a
+    /// menu. Launch Services can list twenty handlers for plain text.
+    static let applicationLimit = 12
+}
