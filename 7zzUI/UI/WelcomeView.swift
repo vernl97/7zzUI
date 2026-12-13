@@ -115,7 +115,7 @@ struct WelcomeView: View {
                 if let refusal {
                     Label(refusal, systemImage: "exclamationmark.triangle.fill")
                         .font(.caption)
-                        .foregroundStyle(.orange)
+                        .symbolRenderingMode(.multicolor)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)

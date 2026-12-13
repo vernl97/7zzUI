@@ -28,7 +28,7 @@ struct MemoryLine: View {
                     }
                     if excessive {
                         Text("That is more than this Mac can spare. Choose a smaller dictionary or fewer threads.")
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(.primary)
                     }
                 }
             } icon: {

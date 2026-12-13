@@ -168,7 +168,7 @@ struct SettingsGeneralTab: View {
             if let refusal {
                 Label(refusal, systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
-                    .foregroundStyle(.orange)
+                    .symbolRenderingMode(.multicolor)
             }
             HStack {
                 Button("Select All") { picked = Set(DefaultArchiveApp.allFormats.map(\.id)) }
