@@ -20,6 +20,8 @@ struct SettingsView: View {
         // toolbar tabs are what the system draws for a Settings scene.
         // The state stays here, above the tabs, so an unticked format or a
         // permission list survives a switch to another tab and back.
+        // All tabs share one window size, so switching tabs does not
+        // resize the window.
         TabView {
             SettingsGeneralTab(
                 preferences: model.preferences,
@@ -44,7 +46,7 @@ struct SettingsView: View {
             )
             .tabItem { Label("Permissions", systemImage: "hand.raised") }
         }
-        .frame(width: 500)
+        .frame(width: 500, height: 600)
         .onAppear(perform: refreshPermissions)
         // Asked again whenever the app comes back to the front: these switches
         // live in System Settings, and that is where the person just was.

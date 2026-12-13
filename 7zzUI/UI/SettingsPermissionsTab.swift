@@ -54,9 +54,6 @@ struct SettingsPermissionsTab: View {
             }
         }
         .formStyle(.grouped)
-        // Not sized to its content like the other tabs: the folder list grows
-        // with every grant, and the window must not follow it.
-        .frame(height: 440)
         .onAppear(perform: refreshSelf)
         .confirmationDialog("Forget all allowed folders?", isPresented: $confirmsForgetAll) {
             Button("Forget All Folders", role: .destructive) {

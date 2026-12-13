@@ -86,10 +86,6 @@ struct SettingsGeneralTab: View {
             }
         }
         .formStyle(.grouped)
-        .fixedSize(horizontal: false, vertical: true)
-        // Sized to its content, so a scroll bar can only be a few points
-        // of rounding.
-        .scrollDisabled(true)
     }
 
     /// A nested container: the form's corner on macOS 26, a fixed one before it.
