@@ -108,6 +108,12 @@ while IFS= read -r test_file; do
 done < <(find 7zzUITests -name '*Tests.swift' -type f | sort)
 violation "tests mirror sources: 7zzUI/<Dir>/<Name>.swift ↔ 7zzUITests/<Dir>/<Name>Tests.swift (or <Name>+<Aspect>Tests.swift)" "$MATCHES"
 
+# 9. Keep Swift app/extension source files focused (<= 320 lines).
+#    Split large types into Type+Topic.swift or extract SwiftUI subviews.
+MATCHES=$(wc -l $(find 7zzUI 7zzUIFinder 7zzUIPreview 7zzUIThumbnail -name '*.swift' -type f | sort) 2>/dev/null \
+    | awk '$2 != "total" && $1 > 320 { printf "%s: %d lines (limit 320)\n", $2, $1 }' || true)
+violation "Swift app/extension files must stay <= 320 lines (split into Type+Topic.swift or extract subviews)" "$MATCHES"
+
 if [ "$FAILURES" -eq 0 ]; then
     printf '✓ architecture\n'
     exit 0
