@@ -15,7 +15,7 @@ struct SettingsGeneralTab: View {
     @Binding var picked: Set<String>
     @Binding var handlers: [String: Handler]
     @Binding var isApplying: Bool
-    @Binding var refusal: String?
+    @State private var refusal: String?
 
     struct Handler {
         let isOurs: Bool

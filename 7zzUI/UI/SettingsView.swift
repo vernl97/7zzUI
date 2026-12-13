@@ -9,12 +9,10 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var isApplying = false
-    @State private var refusal: String?
     @State private var handlers = SettingsGeneralTab.currentHandlers()
     @State private var picked = Set(SettingsGeneralTab.currentHandlers().filter { $0.value.isOurs }.keys)
     @State private var finderChecks: [PermissionCheck] = []
     @State private var folderChecks: [PermissionCheck] = []
-    @State private var confirmsForgetAll = false
 
     var body: some View {
         // Tabs, as in every Mac app's settings window: one page of eight
@@ -27,8 +25,7 @@ struct SettingsView: View {
                 preferences: model.preferences,
                 picked: $picked,
                 handlers: $handlers,
-                isApplying: $isApplying,
-                refusal: $refusal
+                isApplying: $isApplying
             )
             .tabItem { Label("General", systemImage: "gearshape") }
             SettingsExtractTab(preferences: model.preferences)
@@ -41,8 +38,7 @@ struct SettingsView: View {
                 .tabItem { Label("Finder Menu", systemImage: "contextualmenu.and.cursorarrow") }
             SettingsPermissionsTab(
                 finderChecks: $finderChecks,
-                folderChecks: $folderChecks,
-                confirmsForgetAll: $confirmsForgetAll
+                folderChecks: $folderChecks
             )
             .tabItem { Label("Permissions", systemImage: "hand.raised") }
         }
@@ -61,7 +57,8 @@ struct SettingsView: View {
     }
 
     private func refreshPermissions() {
-        SettingsPermissionsTab.refresh(finderChecks: $finderChecks, folderChecks: $folderChecks)
+        finderChecks = PermissionReport.finderChecks()
+        folderChecks = PermissionReport.folderChecks()
     }
 
     /// `a, b ,, c` → `["a", "b", "c"]`. `Icon\r`, the Finder's custom icon

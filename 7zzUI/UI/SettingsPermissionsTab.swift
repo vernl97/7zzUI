@@ -13,12 +13,7 @@ struct SettingsPermissionsTab: View {
     @Environment(AppModel.self) private var model
     @Binding var finderChecks: [PermissionCheck]
     @Binding var folderChecks: [PermissionCheck]
-    @Binding var confirmsForgetAll: Bool
-
-    static func refresh(finderChecks: Binding<[PermissionCheck]>, folderChecks: Binding<[PermissionCheck]>) {
-        finderChecks.wrappedValue = PermissionReport.finderChecks()
-        folderChecks.wrappedValue = PermissionReport.folderChecks()
-    }
+    @State private var confirmsForgetAll = false
 
     var body: some View {
         Form {
@@ -103,7 +98,8 @@ struct SettingsPermissionsTab: View {
     }
 
     private func refreshSelf() {
-        Self.refresh(finderChecks: $finderChecks, folderChecks: $folderChecks)
+        finderChecks = PermissionReport.finderChecks()
+        folderChecks = PermissionReport.folderChecks()
     }
 
     private func allowFolder() {
