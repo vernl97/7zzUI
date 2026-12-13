@@ -89,6 +89,9 @@ final class ArchiveBrowser {
 
     /// Bound to `.quickLookPreview`.
     var previewURL: URL?
+    /// Everything the Quick Look panel can page through: the one previewed
+    /// file, or every file of a multiple selection.
+    var previewURLs: [URL] = []
     var passwordPrompt: PasswordPrompt?
     /// A problem worth an alert that does not end the window.
     var problem: String?

@@ -14,13 +14,14 @@ import XCTest
 final class PasswordStoreTests: XCTestCase {
     private var archive: URL!
 
-    override func setUp() {
-        super.setUp()
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        try XCTSkipUnless(hasSignedTeamIdentifier(), "the login keychain needs a team-signed test host")
         archive = URL(filePath: "/tmp/7zzUITests-\(UUID().uuidString)/locked.7z")
     }
 
     override func tearDown() async throws {
-        await forget(archive)
+        if let archive { await forget(archive) }
         try await super.tearDown()
     }
 
@@ -86,5 +87,45 @@ final class PasswordStoreTests: XCTestCase {
         try XCTSkipIf(stored == nil, "no keychain access in this environment")
         let passwordForArchive = await password(for: archive)
         XCTAssertEqual(passwordForArchive, "pässwörd-☃-🔐")
+    }
+
+    /// The Settings list is built from attributes only; the entry we just
+    /// saved has to show up with the parts the row displays.
+    func testSavedArchivesFindsTheNewEntry() async throws {
+        await save("hunter2", for: archive)
+        let stored = await password(for: archive)
+        try XCTSkipIf(stored == nil, "no keychain access in this environment")
+
+        let path = archive.standardized.path(percentEncoded: false)
+        let saved = await PasswordStore.loadSavedArchives()
+        let entry = try XCTUnwrap(saved.first { $0.path == path }, "saved entry is missing from the list")
+        XCTAssertEqual(entry.id, path)
+        XCTAssertEqual(entry.name, "locked.7z")
+        XCTAssertEqual(entry.url.path(percentEncoded: false), path)
+        XCTAssertEqual(
+            entry.folderPath,
+            archive.standardized.deletingLastPathComponent().path(percentEncoded: false))
+    }
+
+    /// Removing one row must not touch anyone else's saved password — which
+    /// is why the delete goes by path, never by service alone.
+    func testForgetPathRemovesOnlyThatEntry() async throws {
+        let other = URL(filePath: "/tmp/7zzUITests-\(UUID().uuidString)/other.7z")
+        addTeardownBlock { await Task.detached { PasswordStore.forget(other) }.value }
+
+        await save("one", for: archive)
+        let stored = await password(for: archive)
+        try XCTSkipIf(stored == nil, "no keychain access in this environment")
+        await save("two", for: other)
+
+        let path = archive.standardized.path(percentEncoded: false)
+        let otherPath = other.standardized.path(percentEncoded: false)
+        await PasswordStore.discard(path: path)
+
+        let saved = await PasswordStore.loadSavedArchives()
+        XCTAssertFalse(saved.contains { $0.path == path }, "the removed entry is still listed")
+        XCTAssertTrue(saved.contains { $0.path == otherPath }, "an unrelated entry was removed")
+        let otherPassword = await password(for: other)
+        XCTAssertEqual(otherPassword, "two")
     }
 }

@@ -127,6 +127,10 @@ struct BrowserInspectorView: View {
 
         HStack(spacing: 8) {
             if !node.isDirectory {
+                Button("Open", systemImage: "arrow.up.forward.app") {
+                    Task { await browser.openInDefaultApp(node) }
+                }
+                .frame(maxWidth: .infinity)
                 Button("Quick Look", systemImage: "eye") {
                     Task { await browser.preview(node) }
                 }

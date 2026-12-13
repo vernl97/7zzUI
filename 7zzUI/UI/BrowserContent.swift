@@ -24,6 +24,10 @@ struct BrowserContent: View {
     @State private var expandedRoots: Set<ArchiveNode.ID> = []
     @State private var autoExpandedLevelID: ArchiveBrowser.Level.ID?
     @State private var renaming: ArchiveNode?
+    /// The row renamed in place; a folder with contents renames in the sheet.
+    @State private var inlineRenamingID: ArchiveNode.ID?
+    /// The folder a drag is over, so its row can show where the drop lands.
+    @State private var hoveredDropTarget: ArchiveNode?
 
     var body: some View {
         // The path and the status line are bars the table scrolls under,
@@ -39,7 +43,9 @@ struct BrowserContent: View {
             onIncreaseIconSize: { increaseIconSize() },
             onOpen: { ids in open(ids) },
             onExtract: { chooseDestinationAndExtract() },
-            onAddFiles: { chooseFilesToAdd() }
+            onAddFiles: { chooseFilesToAdd(to: addTarget, named: addTargetName) },
+            inlineRenamingID: $inlineRenamingID,
+            hoveredDropTarget: $hoveredDropTarget
         )
         .edgeBar(.bottom, isPresent: showPathBar || showStatusBar) {
             BrowserBars(browser: browser, showPathBar: showPathBar, showStatusBar: showStatusBar)
@@ -49,14 +55,14 @@ struct BrowserContent: View {
                 .inspectorColumnWidth(min: 220, ideal: 260, max: 360)
         }
         .searchable(text: $browser.searchText, placement: .toolbar, prompt: "Search")
-        .quickLookPreview($browser.previewURL)
+        .quickLookPreview($browser.previewURL, in: browser.previewURLs)
         .toolbar(id: "archive-browser") {
             BrowserToolbar(
                 browser: browser,
                 showInspector: $showInspector,
                 addTargetName: addTargetName,
                 onExtract: { chooseDestinationAndExtract() },
-                onAddFiles: { chooseFilesToAdd() })
+                onAddFiles: { chooseFilesToAdd(to: addTarget, named: addTargetName) })
         }
         .sheet(item: $renaming) { node in
             RenameSheet(browser: browser, node: node)
@@ -84,8 +90,23 @@ struct BrowserContent: View {
                 canDecreaseIconSize: clampedIconSize > (Self.iconSizes.first ?? 16),
                 canResetIconSize: clampedIconSize != 16,
                 onOpenSelection: { open(browser.selection) },
-                onAddFiles: { chooseFilesToAdd() },
-                onRename: { renaming = $0 },
+                onAddFiles: { chooseFilesToAdd(to: addTarget, named: addTargetName) },
+                onNewFolder: {
+                    Task {
+                        if let node = await browser.createFolder(in: addTarget) {
+                            inlineRenamingID = node.id
+                        }
+                    }
+                },
+                onRename: { node in
+                    // A folder with contents renames in the sheet, which can
+                    // say that everything inside moves with it.
+                    if node.isDirectory, node.fileCount > 0 {
+                        renaming = node
+                    } else {
+                        inlineRenamingID = node.id
+                    }
+                },
                 onIncreaseIconSize: { increaseIconSize() },
                 onDecreaseIconSize: { decreaseIconSize() },
                 onResetIconSize: { resetIconSize() })
@@ -100,6 +121,11 @@ struct BrowserContent: View {
             // archive, reload after an edit) reuses them for other folders.
             expandedRoots = []
             autoExpandSingleRootIfNeeded()
+        }
+        .onChange(of: browser.previewURL) { _, url in
+            // Closing Quick Look forgets the files it was paging through, so
+            // the next look does not inherit a stale list.
+            if url == nil { browser.previewURLs = [] }
         }
     }
 
@@ -176,39 +202,6 @@ struct BrowserContent: View {
     private func resetIconSize() {
         iconSize = 16
     }
-
-    private func chooseFilesToAdd() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = true
-        panel.allowsMultipleSelection = true
-        panel.message = String(localized: "Add to \(addTargetName) in “\(browser.current?.title ?? "")”:")
-        panel.prompt = String(localized: "Add")
-        let onlyOlder = NSButton(
-            checkboxWithTitle: String(localized: "Only replace entries older than the file"),
-            target: nil, action: nil)
-        onlyOlder.state = browser.preferences.onlyReplaceOlder ? .on : .off
-        panel.accessoryView = onlyOlder
-        panel.isAccessoryViewDisclosed = true
-        guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
-        browser.preferences.onlyReplaceOlder = onlyOlder.state == .on
-        let target = addTarget
-        Task { await browser.add(panel.urls, into: target) }
-    }
-
-    private func chooseDestinationAndExtract() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.canCreateDirectories = true
-        panel.allowsMultipleSelection = false
-        panel.directoryURL = browser.defaultDestination
-        panel.message = String(localized: "Extract \(browser.extractionSummary.lowercasedFirst) into:")
-        panel.prompt = String(localized: "Extract")
-        guard panel.runModal() == .OK, let folder = panel.url else { return }
-        FolderAccess.shared.grant(folder)
-        Task { await browser.extract(to: folder) }
-    }
 }
 
 /// The menu actions as a scene value, in their own lightweight modifier.
@@ -226,6 +219,7 @@ private struct BrowserActionsModifier: ViewModifier {
     let canResetIconSize: Bool
     let onOpenSelection: () -> Void
     let onAddFiles: () -> Void
+    let onNewFolder: () -> Void
     let onRename: (ArchiveNode) -> Void
     let onIncreaseIconSize: () -> Void
     let onDecreaseIconSize: () -> Void
@@ -249,6 +243,7 @@ private struct BrowserActionsModifier: ViewModifier {
             canGoForward: browser.canGoForwardInHistory && browser.activity == nil,
             canGoUp: browser.canGoUp && browser.activity == nil,
             canOpenSelection: singleNode != nil && browser.activity == nil,
+            canCopy: !browser.selection.isEmpty && browser.activity == nil,
             canEdit: browser.canEdit,
             hasSelection: !browser.selection.isEmpty,
             hasSingleSelection: singleNode != nil,
@@ -262,7 +257,9 @@ private struct BrowserActionsModifier: ViewModifier {
             goForward: { browser.goForwardInHistory() },
             goUp: { browser.goUp() },
             openSelection: { onOpenSelection() },
+            copySelection: { BrowserPasteboard.copy(browser.selection, from: browser) },
             addFiles: { onAddFiles() },
+            newFolder: { onNewFolder() },
             renameSelection: {
                 if let singleNode { onRename(singleNode) }
             },
@@ -283,8 +280,4 @@ private struct BrowserActionsModifier: ViewModifier {
             resetIconSize: { onResetIconSize() }
         )
     }
-}
-
-extension String {
-    fileprivate var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
 }

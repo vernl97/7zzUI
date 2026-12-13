@@ -141,6 +141,11 @@ final class Job: Identifiable {
         return false
     }
 
+    var isCompression: Bool {
+        if case .compress = request { return true }
+        return false
+    }
+
     /// Set when a test finishes, healthy or not.
     var testReport: TestReport?
 
@@ -188,7 +193,7 @@ final class Job: Identifiable {
     }
 
     var isPaused: Bool { state == .paused }
-    var canPause: Bool { isExtraction && (state == .running || state == .paused) }
+    var canPause: Bool { (isExtraction || isCompression) && (state == .running || state == .paused) }
 
     var isFinished: Bool {
         state == .finished || state == .failed || state == .cancelled

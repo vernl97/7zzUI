@@ -70,6 +70,20 @@ struct SettingsGeneralTab: View {
                     "Items dropped on the window are gathered to extract or compress. File › Open… always shows contents."
                 )
             }
+
+            if Updater.shared.isAvailable {
+                Section("Updates") {
+                    Toggle(
+                        "Check for updates automatically",
+                        isOn: Binding(
+                            get: { Updater.shared.automaticallyChecksForUpdates },
+                            set: { Updater.shared.automaticallyChecksForUpdates = $0 }
+                        )
+                    )
+                    Button("Check Now") { Updater.shared.checkForUpdates() }
+                        .disabled(!Updater.shared.canCheckForUpdates)
+                }
+            }
         }
         .formStyle(.grouped)
         .fixedSize(horizontal: false, vertical: true)

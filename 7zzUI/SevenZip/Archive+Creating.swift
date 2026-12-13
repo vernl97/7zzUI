@@ -29,6 +29,7 @@ nonisolated extension Archive {
         excluding excludedNames: [String] = [],
         storesSymbolicLinks: Bool = true,
         storesHardLinks: Bool = true,
+        pauseGate: PauseGate? = nil,
         onProgress: ProgressObserver? = nil
     ) async throws -> ArchiveOutcome {
         let options = SZKCreateOptions()
@@ -42,7 +43,7 @@ nonisolated extension Archive {
         options.volumeSize = volumeSize
         options.methodProperties = methodProperties
 
-        return try await withTaskCancellationState { isCancelled in
+        return try await withTaskCancellationState(pauseGate: pauseGate) { isCancelled in
             try await withCheckedThrowingContinuation { continuation in
                 openQueue.async {
                     do {
@@ -51,7 +52,7 @@ nonisolated extension Archive {
                             at: url,
                             from: sources,
                             options: options,
-                            progress: progressBridge(isCancelled, onProgress),
+                            progress: progressBridge(isCancelled, onProgress, pauseGate: pauseGate),
                             outcome: &outcome)
                         continuation.resume(returning: ArchiveOutcome(outcome ?? SZKOutcome()))
                     } catch {

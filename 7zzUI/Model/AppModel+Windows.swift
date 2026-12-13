@@ -142,7 +142,9 @@ extension AppModel {
             switch request {
             case .main: openWindow(id: WindowID.main)
             case .progress: openWindow(id: WindowID.progress)
-            case .browser(let target): openWindow(id: WindowID.browser, value: target)
+            case .browser(let target):
+                RecentArchives.shared.record(target.url)
+                openWindow(id: WindowID.browser, value: target)
             case .checksums(let target): openWindow(id: WindowID.checksums, value: target)
             }
         }

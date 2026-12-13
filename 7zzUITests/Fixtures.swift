@@ -57,6 +57,17 @@ struct Fixtures {
     /// A scratch path inside the fixture directory, for archives and output.
     func path(_ name: String) -> URL { root.appendingPathComponent(name) }
 
+    /// Fills `folder` with `count` small files: enough work that a run can be
+    /// paused or cancelled before it has finished on its own.
+    static func fill(_ folder: URL, withFiles count: Int) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let data = Data(repeating: 0x61, count: 4096)
+        for index in 0..<count {
+            try data.write(
+                to: folder.appendingPathComponent(String(format: "file-%03d.txt", index)))
+        }
+    }
+
     /// Compares an extracted copy of `tree` against the original, byte for
     /// byte, including whether symlinks came back as symlinks.
     static func differences(between original: URL, and extracted: URL) -> [String] {

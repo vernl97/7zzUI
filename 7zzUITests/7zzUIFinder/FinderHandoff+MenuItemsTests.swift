@@ -104,7 +104,8 @@ final class FinderHandoffMenuItemsTests: XCTestCase {
         XCTAssertEqual(compression.output.lastPathComponent, "notes.txt.zip")
         XCTAssertNil(compression.password)
         XCTAssertNil(model.compressionDraft)
-        XCTAssertEqual(model.pendingWindows, [.main])
+        XCTAssertEqual(model.pendingWindows, [.progress])
+        XCTAssertTrue(model.shouldTerminateAfterProgress, "no main window: the progress window quits when done")
     }
 
     func testOneClickCompressionLeavesTheSheetsDefaultsAlone() async {

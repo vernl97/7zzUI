@@ -150,9 +150,23 @@ final class Preferences {
         }
     }
 
-    /// Show the extraction or the new archive in the Finder when a job ends.
+    /// What to do with a finished job's result: nothing, show it in the
+    /// Finder, or open it when it is a folder.
+    var postExtractionAction: PostExtractionAction {
+        didSet { defaults.set(postExtractionAction.rawValue, forKey: "PostExtractionAction") }
+    }
+
+    /// The old two-way switch, kept so every existing caller and test that
+    /// only knows "show it or not" compiles unchanged. "Open folder" shows
+    /// the result too; only "Do nothing" does not.
     var revealWhenDone: Bool {
-        didSet { defaults.set(revealWhenDone, forKey: "RevealWhenDone") }
+        get { postExtractionAction != .nothing }
+        set { postExtractionAction = newValue ? .reveal : .nothing }
+    }
+
+    /// Move the source archive to the Trash once it was unpacked cleanly.
+    var trashesArchiveAfterExtracting: Bool {
+        didSet { defaults.set(trashesArchiveAfterExtracting, forKey: "TrashesArchiveAfterExtracting") }
     }
 
     /// The first-launch questions — default app, Finder menu — have been
@@ -212,7 +226,17 @@ final class Preferences {
         storesHardLinks = defaults.bool(forKey: "StoresHardLinks")
         defaultFormat = defaults.string(forKey: "DefaultFormat") ?? "7z"
         offersKeychain = defaults.bool(forKey: "OffersKeychain")
-        revealWhenDone = defaults.bool(forKey: "RevealWhenDone")
+        // Older builds only knew a yes/no "Show in Finder", so the first
+        // launch after the upgrade starts from that answer. Not written back:
+        // until the person chooses, the old switch is the only truth there is.
+        if let stored = defaults.string(forKey: "PostExtractionAction"),
+            let action = PostExtractionAction(rawValue: stored)
+        {
+            postExtractionAction = action
+        } else {
+            postExtractionAction = defaults.bool(forKey: "RevealWhenDone") ? .reveal : .nothing
+        }
+        trashesArchiveAfterExtracting = defaults.bool(forKey: "TrashesArchiveAfterExtracting")
         openAction = OpenAction(rawValue: defaults.string(forKey: "OpenAction") ?? "") ?? .browse
         onlyReplaceOlder = defaults.bool(forKey: "OnlyReplaceOlder")
         appearance = AppearanceChoice(rawValue: defaults.string(forKey: "Appearance") ?? "") ?? .system

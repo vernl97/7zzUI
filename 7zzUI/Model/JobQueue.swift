@@ -94,8 +94,22 @@ final class JobQueue {
             do {
                 let (outcome, url) = try await perform(job)
                 job.finish(outcome, at: url)
-                if preferences.revealWhenDone, job.shouldRevealWhenDone {
-                    job.revealResult()
+                if job.shouldRevealWhenDone {
+                    switch preferences.postExtractionAction {
+                    case .nothing:
+                        break
+                    case .reveal:
+                        job.revealResult()
+                    case .open:
+                        // A folder is what "open folder" means; a file is only
+                        // revealed, since opening it would launch whatever app
+                        // claims it.
+                        if let result = job.resultURL, ArchiveNaming.isDirectory(result) {
+                            NSWorkspace.shared.open(result)
+                        } else {
+                            job.revealResult()
+                        }
+                    }
                 }
             } catch {
                 job.fail(error)

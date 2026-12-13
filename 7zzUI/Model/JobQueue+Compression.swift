@@ -35,6 +35,7 @@ extension JobQueue {
             output = chosen.appending(component: output.lastPathComponent)
             job.note = nil
         }
+        job.destinationFolder = output.deletingLastPathComponent()
 
         // `create` refuses to write over an existing file, which is the right
         // default for the engine and the wrong one for a queue: two jobs may
@@ -79,6 +80,7 @@ extension JobQueue {
             excluding: request.excludedNames,
             storesSymbolicLinks: request.storesSymbolicLinks,
             storesHardLinks: request.storesHardLinks,
+            pauseGate: job.pauseGate,
             onProgress: progressSink(job)
         )
         .adding(entryErrors: unreadable)

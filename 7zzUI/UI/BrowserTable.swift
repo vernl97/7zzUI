@@ -14,6 +14,11 @@ struct BrowserTable: View {
     @Binding var columns: TableColumnCustomization<ArchiveNode>
     @Binding var expandedRoots: Set<ArchiveNode.ID>
     @Binding var renaming: ArchiveNode?
+    /// The row being renamed in place. The sheet (`renaming`) stays for
+    /// folders with contents, where the scope of the rename is worth saying.
+    @Binding var inlineRenamingID: ArchiveNode.ID?
+    /// The folder a drag is over, so its row can show where the drop lands.
+    @Binding var hoveredDropTarget: ArchiveNode?
     let clampedIconSize: Double
     let addTarget: () -> ArchiveNode?
     /// A closure, not the string: the name depends on the selection, and
@@ -28,13 +33,48 @@ struct BrowserTable: View {
     @State private var isDropTargeted = false
     @FocusState private var tableFocused: Bool
 
+    init(
+        browser: ArchiveBrowser,
+        columns: Binding<TableColumnCustomization<ArchiveNode>>,
+        expandedRoots: Binding<Set<ArchiveNode.ID>>,
+        renaming: Binding<ArchiveNode?>,
+        clampedIconSize: Double,
+        addTarget: @escaping () -> ArchiveNode?,
+        addTargetName: @escaping () -> String,
+        onIncreaseIconSize: @escaping () -> Void,
+        onOpen: @escaping (Set<ArchiveNode.ID>) -> Void,
+        onExtract: @escaping () -> Void,
+        onAddFiles: @escaping () -> Void,
+        inlineRenamingID: Binding<ArchiveNode.ID?> = .constant(nil),
+        hoveredDropTarget: Binding<ArchiveNode?> = .constant(nil)
+    ) {
+        _browser = Bindable(wrappedValue: browser)
+        _columns = columns
+        _expandedRoots = expandedRoots
+        _renaming = renaming
+        _inlineRenamingID = inlineRenamingID
+        _hoveredDropTarget = hoveredDropTarget
+        self.clampedIconSize = clampedIconSize
+        self.addTarget = addTarget
+        self.addTargetName = addTargetName
+        self.onIncreaseIconSize = onIncreaseIconSize
+        self.onOpen = onOpen
+        self.onExtract = onExtract
+        self.onAddFiles = onAddFiles
+    }
+
     var body: some View {
         Table(
             of: ArchiveNode.self, selection: $browser.selection,
             sortOrder: $browser.sortOrder, columnCustomization: $columns
         ) {
             TableColumn("Name", value: \.name, comparator: .localizedStandard) { node in
-                NameCell(node: node, showsPath: browser.isShowingMatches, iconSize: clampedIconSize)
+                NameCell(
+                    node: node, showsPath: browser.isShowingMatches, iconSize: clampedIconSize,
+                    isRenaming: inlineRenamingID == node.id,
+                    isDropHighlighted: hoveredDropTarget?.id == node.id,
+                    browser: browser,
+                    onFinishRename: { inlineRenamingID = nil })
             }
             .width(min: 180, ideal: 300)
             .customizationID("name")
@@ -144,8 +184,23 @@ struct BrowserTable: View {
                 browser.previewURL = nil
                 return .handled
             }
-            guard let node = browser.previewableSelection else { return .ignored }
-            Task { await browser.preview(node) }
+            guard !browser.previewableNodes.isEmpty else { return .ignored }
+            Task { await browser.previewSelection() }
+            return .handled
+        }
+        .onKeyPress(.return) {
+            // While a row is being renamed in place, Return belongs to its field.
+            guard inlineRenamingID == nil, browser.canEdit, browser.selection.count == 1,
+                let id = browser.selection.first,
+                let node = browser.current?.tree.node(id)
+            else { return .ignored }
+            // A folder with contents renames in the sheet, which can say that
+            // everything inside moves with it; everything else renames in place.
+            if node.isDirectory, node.fileCount > 0 {
+                renaming = node
+            } else {
+                inlineRenamingID = node.id
+            }
             return .handled
         }
         .onKeyPress(characters: CharacterSet(charactersIn: "="), phases: .down) { press in
@@ -159,16 +214,15 @@ struct BrowserTable: View {
             Task { await browser.delete(ids) }
         }
         // Item providers, as on the main window: that is the route that
-        // brings a Finder drag's sandbox extension along with the URL.
-        .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
-            guard browser.canEdit else { return false }
-            let target = addTarget()
-            Task {
-                let urls = await fileURLs(from: providers)
-                await browser.add(urls, into: target)
-            }
-            return true
-        }
+        // brings a Finder drag's sandbox extension along with the URL. The
+        // delegate finds the row under the pointer, so a drop can land in a
+        // folder other than the selected one.
+        .onDrop(
+            of: [.fileURL],
+            delegate: BrowserDropDelegate(
+                browser: browser, isTargeted: $isDropTargeted,
+                hoveredTarget: $hoveredDropTarget)
+        )
         // Rows dragged out become files where they land: see DragOut.swift.
         .background(ArchiveDragSource(browser: browser))
         .overlay {
@@ -180,9 +234,19 @@ struct BrowserTable: View {
             if isDropTargeted {
                 BrowserDropHint(
                     canEdit: browser.canEdit,
-                    addTargetName: addTargetName(),
+                    addTargetName: dropTargetName,
                     editBlockedReason: browser.editBlockedReason)
             }
         }
+    }
+
+    /// Where a drop would land, named the way the hint says it: the row
+    /// under the pointer when there is one, otherwise whatever Add Files…
+    /// would use.
+    private var dropTargetName: String {
+        guard let folder = hoveredDropTarget else { return addTargetName() }
+        return folder.path.isEmpty
+            ? String(localized: "the top of the archive")
+            : "“\(folder.name)”"
     }
 }

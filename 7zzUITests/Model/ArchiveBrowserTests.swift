@@ -218,6 +218,42 @@ final class ArchiveBrowserTests: XCTestCase {
         browser.close()
     }
 
+    // MARK: - New folders
+
+    func testANewFolderIsWrittenIntoTheArchive() async throws {
+        for format in ["zip", "7z"] {
+            let url = try await make("new-folder.\(format)", from: [fixtures.tree])
+            let browser = ArchiveBrowser(url: url, preferences: preferences, queue: queue)
+            await browser.open()
+            XCTAssertEqual(browser.phase, .ready, format)
+
+            let first = await browser.createFolder(in: nil)
+            let folder = try XCTUnwrap(first, format)
+            XCTAssertEqual(folder.name, "untitled folder", format)
+            XCTAssertTrue(folder.isDirectory, format)
+            XCTAssertEqual(browser.selection, [folder.id], "the new folder is selected")
+            XCTAssertNil(browser.problem, format)
+
+            let second = await browser.createFolder(in: nil)
+            XCTAssertEqual(try XCTUnwrap(second, format).name, "untitled folder 2", "the name does not collide")
+
+            // The same name is free in another folder, and that is where it goes.
+            let tree = try XCTUnwrap(browser.roots.first { $0.name == "tree" }, format)
+            let nestedResult = await browser.createFolder(in: tree)
+            let nested = try XCTUnwrap(nestedResult, format)
+            XCTAssertEqual(nested.path, "tree/untitled folder", format)
+            browser.close()
+
+            // Read afresh from disk: an empty folder is a real entry, not just
+            // something the browser remembered.
+            let entries = try await Archive.open(url).entries
+            let reopened = ArchiveTree(entries: entries)
+            XCTAssertNotNil(reopened.folder(at: "untitled folder"), format)
+            XCTAssertNotNil(reopened.folder(at: "untitled folder 2"), format)
+            XCTAssertNotNil(reopened.folder(at: "tree/untitled folder"), format)
+        }
+    }
+
     // MARK: - Helpers
 
     private func make(_ name: String, from sources: [URL], format: String? = nil) async throws -> URL {

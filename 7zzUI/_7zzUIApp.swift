@@ -103,6 +103,14 @@ struct SevenZzUICommands: Commands {
         CommandGroup(replacing: .newItem) {
             Button("Open…") { model.chooseArchivesToBrowse() }
                 .keyboardShortcut("o")
+            Menu("Open Recent") {
+                ForEach(RecentArchives.shared.entries) { entry in
+                    Button(entry.name) { RecentArchives.shared.open(entry, using: model) }
+                }
+                Divider()
+                Button("Clear Menu") { RecentArchives.shared.clear() }
+                    .disabled(RecentArchives.shared.entries.isEmpty)
+            }
             Button("Extract…") { model.chooseArchivesToExtract() }
                 .keyboardShortcut("e")
             Button("Compress…") { model.chooseItemsToCompress() }
@@ -114,6 +122,9 @@ struct SevenZzUICommands: Commands {
                 .keyboardShortcut("c", modifiers: [.command, .shift])
         }
         CommandGroup(after: .newItem) {
+            Button("New Folder") { browserActions?.newFolder() }
+                .keyboardShortcut("n", modifiers: [.command, .shift])
+                .disabled(browserActions?.canEdit != true)
             Divider()
             Button("Save Checksums…") { checksumActions?.save() }
                 .keyboardShortcut("s")
@@ -124,6 +135,9 @@ struct SevenZzUICommands: Commands {
                 .disabled(!model.queue.hasFinishedJobs)
         }
         CommandGroup(after: .pasteboard) {
+            Button("Copy") { browserActions?.copySelection() }
+                .keyboardShortcut("c", modifiers: .command)
+                .disabled(browserActions?.canCopy != true)
             Divider()
             Button("Copy Path") { browserActions?.copyPath() }
                 .keyboardShortcut("c", modifiers: [.command, .option])

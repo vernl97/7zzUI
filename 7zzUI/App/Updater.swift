@@ -18,8 +18,18 @@ final class Updater {
     /// that cannot verify an update -- see `init`.
     private(set) var canCheckForUpdates = false
 
+    var automaticallyChecksForUpdates: Bool = false {
+        didSet {
+            guard let controller,
+                controller.updater.automaticallyChecksForUpdates != automaticallyChecksForUpdates
+            else { return }
+            controller.updater.automaticallyChecksForUpdates = automaticallyChecksForUpdates
+        }
+    }
+
     @ObservationIgnored private var controller: SPUStandardUpdaterController?
     @ObservationIgnored private var observation: NSKeyValueObservation?
+    @ObservationIgnored private var automaticallyChecksObservation: NSKeyValueObservation?
 
     private init() {
         // A build from source has no public key, and Sparkle refuses to
@@ -31,12 +41,24 @@ final class Updater {
         let controller = SPUStandardUpdaterController(
             startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
         self.controller = controller
+        automaticallyChecksForUpdates = controller.updater.automaticallyChecksForUpdates
         observation = controller.updater.observe(\.canCheckForUpdates, options: [.initial, .new]) {
             [weak self] _, change in
             // The change's value, not the updater's main-actor property: this
             // closure is @Sendable.
             let value = change.newValue ?? false
             MainActor.assumeIsolated { self?.canCheckForUpdates = value }
+        }
+        automaticallyChecksObservation = controller.updater.observe(
+            \.automaticallyChecksForUpdates, options: [.initial, .new]
+        ) { [weak self] _, change in
+            let value = change.newValue ?? false
+            MainActor.assumeIsolated {
+                // The didSet guard already stops a change made through this
+                // property from writing straight back to the updater.
+                guard let self, self.automaticallyChecksForUpdates != value else { return }
+                self.automaticallyChecksForUpdates = value
+            }
         }
     }
 

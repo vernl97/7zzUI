@@ -276,6 +276,52 @@
           }
         }
       }
+    },
+    "Showing %lld of %lld entries — open in 7zzUI to browse all" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld von %lld Einträgen angezeigt — in 7zzUI öffnen, um alle zu durchsuchen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrando %lld de %lld entradas — abre en 7zzUI para verlas todas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affichage de %lld sur %lld éléments — ouvrez dans 7zzUI pour tout parcourir"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld di %lld elementi mostrati — apri in 7zzUI per sfogliare tutto"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld van %lld items getoond — open in 7zzUI om alles te bekijken"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyświetlono %lld z %lld pozycji — otwórz w 7zzUI, aby przeglądać wszystkie"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A mostrar %lld de %lld entradas — abra no 7zzUI para explorar tudo"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
