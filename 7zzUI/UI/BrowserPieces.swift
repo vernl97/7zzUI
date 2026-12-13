@@ -182,13 +182,13 @@ struct StatusBar: View {
                     Spacer(minLength: 0)
                 }
             } else {
-                ZStack {
+                HStack(spacing: 10) {
                     Text(selectionLine)
                         .lineLimit(1)
-
-                    HStack(spacing: 10) {
-                        Spacer(minLength: 0)
-                        if let level = browser.current {
+                        .truncationMode(.tail)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                    if let level = browser.current {
+                        HStack(spacing: 10) {
                             if let reason = browser.editBlockedReason, browser.levels.count == 1 {
                                 Label("Read-only", systemImage: "lock.doc")
                                     .help("This archive cannot be changed: \(reason)")
@@ -206,6 +206,7 @@ struct StatusBar: View {
                                             ))
                             }
                         }
+                        .fixedSize()
                     }
                 }
             }
