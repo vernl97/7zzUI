@@ -14,6 +14,9 @@ struct SettingsPermissionsTab: View {
     @Binding var finderChecks: [PermissionCheck]
     @Binding var folderChecks: [PermissionCheck]
     @State private var confirmsForgetAll = false
+    /// Refreshed on appear and after a grant, not per render: checking
+    /// starts security scopes for granted folders.
+    @State private var homeGranted = false
 
     var body: some View {
         Form {
@@ -27,6 +30,9 @@ struct SettingsPermissionsTab: View {
                 }
                 ForEach(folderChecks) { permissionRow($0) }
                 HStack {
+                    if !homeGranted {
+                        Button("Allow Home Folder…") { allowHome() }
+                    }
                     Button("Allow a Folder…") { allowFolder() }
                     Spacer()
                     Button("Forget All Folders", role: .destructive) {
@@ -37,15 +43,19 @@ struct SettingsPermissionsTab: View {
             } header: {
                 Text("Folders")
             } footer: {
-                Text(
-                    "Folders protected by macOS itself, such as the Photos library, stay closed to every app whatever you allow here. 7zzUI skips them and says so."
-                )
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(
+                        "Folders protected by macOS itself, such as the Photos library, stay closed to every app whatever you allow here. 7zzUI skips them and says so."
+                    )
+                    Text("External drives are not inside your home folder, so each drive needs its own grant once.")
+                }
             }
         }
         .formStyle(.grouped)
         // Not sized to its content like the other tabs: the folder list grows
         // with every grant, and the window must not follow it.
         .frame(height: 440)
+        .onAppear(perform: refreshSelf)
         .confirmationDialog("Forget all allowed folders?", isPresented: $confirmsForgetAll) {
             Button("Forget All Folders", role: .destructive) {
                 FolderAccess.shared.forgetEverything()
@@ -100,6 +110,7 @@ struct SettingsPermissionsTab: View {
     private func refreshSelf() {
         finderChecks = PermissionReport.finderChecks()
         folderChecks = PermissionReport.folderChecks()
+        homeGranted = FolderAccess.shared.prepare(PermissionReport.realHome)
     }
 
     private func allowFolder() {
@@ -108,6 +119,18 @@ struct SettingsPermissionsTab: View {
                 message: String(
                     localized:
                         "Choose a folder 7zzUI may use without asking. Everything inside it is included: your home folder covers almost everything."
+                ),
+                suggesting: PermissionReport.realHome)
+            refreshSelf()
+        }
+    }
+
+    private func allowHome() {
+        Task {
+            _ = await model.askWritableFolder(
+                message: String(
+                    localized:
+                        "Choose your home folder so 7zzUI can write beside archives anywhere inside it. Everything in it is included: Desktop, Documents and Downloads too."
                 ),
                 suggesting: PermissionReport.realHome)
             refreshSelf()

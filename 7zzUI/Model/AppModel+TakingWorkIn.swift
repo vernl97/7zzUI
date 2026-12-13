@@ -90,10 +90,15 @@ extension AppModel {
         for folder in folders.sorted(by: { $0.path < $1.path }) {
             if FolderAccess.shared.prepare(folder) { continue }
             NSApp.activate()
-            let message = String(
+            let hint = String(
                 localized:
-                    "7zzUI needs your permission to use the folder “\(folder.lastPathComponent)”. Choose it, or a folder that contains it — your home folder, for instance — and 7zzUI will not ask again for anything inside."
+                    "Or allow your home folder once in Settings › Permissions and 7zzUI will not ask again for anything inside it."
             )
+            let message =
+                String(
+                    localized:
+                        "7zzUI needs your permission to use the folder “\(folder.lastPathComponent)”. Choose it, or a folder that contains it — your home folder, for instance — and 7zzUI will not ask again for anything inside."
+                ) + " " + hint
             guard await askWritableFolder(message: message, suggesting: folder) != nil else { return false }
             guard FolderAccess.shared.prepare(folder) else {
                 let alert = NSAlert()

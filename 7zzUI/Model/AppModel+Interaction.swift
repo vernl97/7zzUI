@@ -64,7 +64,14 @@ extension AppModel {
         if let suggesting { panel.directoryURL = suggesting }
 
         guard panel.runModal() == .OK, let chosen = panel.url else { return nil }
-        FolderAccess.shared.grant(chosen)
+        guard FolderAccess.shared.grant(chosen) else {
+            let alert = NSAlert()
+            alert.messageText = String(localized: "“\(chosen.lastPathComponent)” cannot be written to.")
+            alert.informativeText =
+                String(localized: "Choose a folder inside your home folder or on a writable drive.")
+            alert.runModal()
+            return nil
+        }
         return chosen
     }
 }

@@ -46,12 +46,16 @@ extension JobQueue {
         // the folder holding it. One panel per folder, then never again.
         job.note = String(localized: "Waiting for a destination")
         defer { job.note = nil }
+        let hint = String(
+            localized:
+                "Or allow your home folder once in Settings › Permissions and 7zzUI will not ask again for anything inside it."
+        )
         guard
             let chosen = await interaction?.askWritableFolder(
                 message: String(
                     localized:
                         "7zzUI needs permission to write into “\(suggestion.lastPathComponent)”. Choose it, or pick somewhere else."
-                ),
+                ) + " " + hint,
                 suggesting: suggestion)
         else { throw CancellationError() }
         return chosen

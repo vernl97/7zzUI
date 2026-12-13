@@ -50,7 +50,7 @@ final class FolderAccess {
         let path = Self.key(for: folder)
         if isWritable(path) { return true }
 
-        for candidate in selfAndAncestors(of: folder) {
+        for candidate in Self.selfAndAncestors(of: folder) {
             guard let bookmark = bookmarks[candidate] else { continue }
             if opened[candidate] != nil {
                 // Already started once; starting again would add an
@@ -81,10 +81,28 @@ final class FolderAccess {
         return prepare(folder)
     }
 
+    /// Whether `folder` could usefully be granted: it exists, is a
+    /// directory, and the sandbox lets us write to it. A grant for a folder
+    /// we cannot write to (the root, a read-only volume) would be inert —
+    /// `prepare` stops before `/`, so it would never even be consulted —
+    /// and remembering it only hides the problem until a job fails.
+    nonisolated static func isGrantable(_ folder: URL) -> Bool {
+        Self.probeWritable(Self.key(for: folder))
+    }
+
     /// Records a folder the user just handed us through a panel, so the next
     /// job into it does not ask again.
-    func grant(_ folder: URL) {
+    ///
+    /// Returns whether the folder was granted. A folder that is not writable
+    /// is not bookmarked, persisted, or scoped, so the caller can tell the
+    /// user to pick another one instead of failing mid-job.
+    @discardableResult
+    func grant(_ folder: URL) -> Bool {
         let path = Self.key(for: folder)
+        guard Self.isGrantable(folder) else {
+            log.error("not granting folder that is not writable \(path, privacy: .public)")
+            return false
+        }
         do {
             let bookmark = try folder.bookmarkData(
                 options: .withSecurityScope,
@@ -103,6 +121,7 @@ final class FolderAccess {
         if folder.startAccessingSecurityScopedResource() {
             opened[path] = folder
         }
+        return true
     }
 
     /// The folders granted so far, as the person chose them.
@@ -153,7 +172,7 @@ final class FolderAccess {
         key(for: folder.standardized.path(percentEncoded: false))
     }
 
-    private func selfAndAncestors(of folder: URL) -> [String] {
+    nonisolated static func selfAndAncestors(of folder: URL) -> [String] {
         var result: [String] = []
         var current = folder.standardized
         while current.pathComponents.count > 1 {

@@ -2751,98 +2751,6 @@
         }
       }
     },
-    "1 of 2" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 von 2"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 de 2"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 sur 2"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 di 2"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 van 2"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 z 2"
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 de 2"
-          }
-        }
-      }
-    },
-    "2 of 2" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2 von 2"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2 de 2"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2 sur 2"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2 di 2"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2 van 2"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2 z 2"
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2 de 2"
-          }
-        }
-      }
-    },
     "7-Zip" : {
       "localizations" : {
         "de" : {
@@ -23689,6 +23597,512 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pode alterar isto mais tarde nas Definições, ou para um único tipo na janela Obter informações do Finder."
+          }
+        }
+      }
+    },
+    "Let 7zzUI write next to your archives?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Darf 7zzUI neben deinen Archiven schreiben?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Permitir que 7zzUI escriba junto a tus archivos?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoriser 7zzUI à écrire à côté de vos archives ?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consentire a 7zzUI di scrivere accanto ai tuoi archivi?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7zzUI naast je archieven laten schrijven?"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Czy 7zzUI może zapisywać obok Twoich archiwów?"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permitir que o 7zzUI escreva ao lado dos seus arquivos?"
+          }
+        }
+      }
+    },
+    "Extracting has to write files beside the archive. Allowing your home folder once lets 7zzUI write anywhere inside it — Desktop, Documents, Downloads and the rest — without asking again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entpacken muss Dateien neben dem Archiv schreiben. Wenn du deinen Benutzerordner einmal erlaubst, kann 7zzUI überall darin schreiben — Schreibtisch, Dokumente, Downloads und der Rest —, ohne erneut zu fragen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraer debe escribir archivos junto al archivo comprimido. Permitir tu carpeta de inicio una vez permite a 7zzUI escribir en cualquier lugar dentro de ella — Escritorio, Documentos, Descargas y el resto — sin volver a preguntar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’extraction doit écrire des fichiers à côté de l’archive. Autoriser votre dossier de départ une fois permet à 7zzUI d’écrire partout à l’intérieur — Bureau, Documents, Téléchargements et le reste — sans demander à nouveau."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’estrazione deve scrivere file accanto all’archivio. Autorizzare una volta la tua cartella Inizio consente a 7zzUI di scrivere ovunque al suo interno — Scrivania, Documenti, Download e il resto — senza chiedere di nuovo."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uitpakken moet bestanden naast het archief schrijven. Als je je thuismap eenmaal toestaat, kan 7zzUI er overal in schrijven — Bureaublad, Documenten, Downloads en de rest — zonder het opnieuw te vragen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rozpakowywanie musi zapisywać pliki obok archiwum. Zezwolenie na katalog domowy raz pozwala 7zzUI zapisywać wszędzie w jego wnętrzu — Pulpit, Dokumenty, Pobrane i reszta — bez ponownego pytania."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extrair tem de escrever ficheiros ao lado do arquivo. Autorizar uma vez a sua pasta pessoal permite ao 7zzUI escrever em qualquer lugar dentro dela — Área de Trabalho, Documentos, Descargas e o resto — sem voltar a perguntar."
+          }
+        }
+      }
+    },
+    "External drives are not inside your home folder; you can allow one when 7zzUI first needs it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Externe Laufwerke befinden sich nicht in deinem Benutzerordner; du kannst eines erlauben, sobald 7zzUI es zum ersten Mal braucht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las unidades externas no están dentro de tu carpeta de inicio; puedes permitir una cuando 7zzUI la necesite por primera vez."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les disques externes ne se trouvent pas dans votre dossier de départ ; vous pouvez en autoriser un lorsque 7zzUI en a besoin pour la première fois."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le unità esterne non si trovano nella tua cartella Inizio; puoi autorizzarne una quando 7zzUI ne ha bisogno per la prima volta."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Externe schijven staan niet in je thuismap; je kunt er een toestaan wanneer 7zzUI die voor het eerst nodig heeft."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dyski zewnętrzne nie znajdują się w katalogu domowym; możesz zezwolić na jeden, gdy 7zzUI będzie go potrzebować po raz pierwszy."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As unidades externas não estão dentro da sua pasta pessoal; pode autorizar uma quando o 7zzUI precisar dela pela primeira vez."
+          }
+        }
+      }
+    },
+    "Allow the Home Folder…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benutzerordner erlauben …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permitir la carpeta de inicio…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoriser le dossier de départ…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorizza la cartella Inizio…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thuismap toestaan…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zezwól na katalog domowy…"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorizar a pasta pessoal…"
+          }
+        }
+      }
+    },
+    "Choose your home folder so 7zzUI can write beside archives anywhere inside it. Everything in it is included: Desktop, Documents and Downloads too." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle deinen Benutzerordner, damit 7zzUI überall darin neben Archiven schreiben kann. Alles darin ist eingeschlossen: auch Schreibtisch, Dokumente und Downloads."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige tu carpeta de inicio para que 7zzUI pueda escribir junto a los archivos en cualquier lugar dentro de ella. Todo lo que contiene está incluido: Escritorio, Documentos y Descargas también."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez votre dossier de départ pour que 7zzUI puisse écrire à côté des archives partout à l’intérieur. Tout ce qu’il contient est inclus : Bureau, Documents et Téléchargements aussi."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli la tua cartella Inizio affinché 7zzUI possa scrivere accanto agli archivi ovunque al suo interno. È compreso tutto ciò che contiene: anche Scrivania, Documenti e Download."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies je thuismap zodat 7zzUI er overal naast archieven kan schrijven. Alles erin hoort erbij: ook Bureaublad, Documenten en Downloads."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz katalog domowy, aby 7zzUI mógł zapisywać obok archiwów wszędzie w jego wnętrzu. Obejmuje to całą jego zawartość: także Pulpit, Dokumenty i Pobrane."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha a sua pasta pessoal para que o 7zzUI possa escrever ao lado dos arquivos em qualquer lugar dentro dela. Está incluído tudo o que contém: Área de Trabalho, Documentos e Descargas também."
+          }
+        }
+      }
+    },
+    "Allow Home Folder…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benutzerordner erlauben …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permitir la carpeta de inicio…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoriser le dossier de départ…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorizza la cartella Inizio…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thuismap toestaan…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zezwól na katalog domowy…"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorizar a pasta pessoal…"
+          }
+        }
+      }
+    },
+    "External drives are not inside your home folder, so each drive needs its own grant once." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Externe Laufwerke befinden sich nicht in deinem Benutzerordner, daher braucht jedes Laufwerk einmal seine eigene Erlaubnis."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las unidades externas no están dentro de tu carpeta de inicio, por lo que cada unidad necesita su propio permiso una vez."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les disques externes ne se trouvent pas dans votre dossier de départ, donc chaque disque a besoin de sa propre autorisation une fois."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le unità esterne non si trovano nella tua cartella Inizio, quindi ogni unità necessita di un’autorizzazione propria una volta."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Externe schijven staan niet in je thuismap, dus elke schijf heeft eenmaal zijn eigen toestemming nodig."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dyski zewnętrzne nie znajdują się w katalogu domowym, więc każdy dysk potrzebuje własnego zezwolenia raz."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As unidades externas não estão dentro da sua pasta pessoal, por isso cada unidade precisa da sua própria autorização uma vez."
+          }
+        }
+      }
+    },
+    "Or allow your home folder once in Settings › Permissions and 7zzUI will not ask again for anything inside it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oder erlaube deinen Benutzerordner einmal in Einstellungen › Berechtigungen, und 7zzUI fragt für nichts darin erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O permite tu carpeta de inicio una vez en Ajustes › Permisos y 7zzUI no volverá a preguntar por nada de su interior."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ou autorisez votre dossier de départ une fois dans Réglages › Autorisations et 7zzUI ne demandera plus rien pour ce qu’il contient."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oppure autorizza una volta la tua cartella Inizio in Impostazioni › Permessi e 7zzUI non lo chiederà più per nulla al suo interno."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Of sta je thuismap eenmaal toe in Instellingen › Toegangsrechten en 7zzUI vraagt het voor niets daarin opnieuw."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lub zezwól raz na katalog domowy w Ustawienia › Uprawnienia, a 7zzUI nie zapyta ponownie o nic, co się w nim znajduje."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ou autorize uma vez a sua pasta pessoal em Definições › Permissões e o 7zzUI não voltará a perguntar por nada lá dentro."
+          }
+        }
+      }
+    },
+    "“%@” cannot be written to." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ kann nicht beschrieben werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede escribir en “%@”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’écrire dans « %@ »."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile scrivere in “%@”."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘%@’ kan niet worden beschreven."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@” nie można zapisać."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível escrever em “%@”."
+          }
+        }
+      }
+    },
+    "Choose a folder inside your home folder or on a writable drive." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle einen Ordner in deinem Benutzerordner oder auf einem beschreibbaren Laufwerk."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige una carpeta dentro de tu carpeta de inicio o en una unidad escribible."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez un dossier situé dans votre dossier de départ ou sur un disque inscriptible."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli una cartella all’interno della tua cartella Inizio o su un’unità scrivibile."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies een map in je thuismap of op een beschrijfbare schijf."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz katalog w katalogu domowym lub na zapisywalnym dysku."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha uma pasta dentro da sua pasta pessoal ou numa unidade gravável."
+          }
+        }
+      }
+    },
+    "%lld of %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld von %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld sur %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld di %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld van %lld"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld z %lld"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de %lld"
           }
         }
       }

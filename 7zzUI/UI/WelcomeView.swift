@@ -2,9 +2,10 @@
 //  WelcomeView.swift
 //  7zzUI
 //
-//  The sheet the first launch opens with: two questions only the person can
-//  answer — whether archives should open in 7zzUI, and whether to add its
-//  menu to the Finder's right-click — each a click away from being skipped.
+//  The sheet the first launch opens with: three questions only the person can
+//  answer — whether archives should open in 7zzUI, whether to add its
+//  menu to the Finder's right-click, and one folder grant that covers
+//  everything inside the home folder — each a click away from being skipped.
 //
 
 import AppKit
@@ -16,9 +17,10 @@ struct WelcomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
-    private enum Step {
+    private enum Step: CaseIterable {
         case defaultApp
         case finderMenu
+        case folderAccess
     }
 
     @State private var step = Step.defaultApp
@@ -29,12 +31,21 @@ struct WelcomeView: View {
     /// Curated types another app still opens: one system dialog each.
     @State private var typesToChange = DefaultArchiveApp.typesToChange.count
 
+    private var stepNumber: Int {
+        switch step {
+        case .defaultApp: 1
+        case .finderMenu: 2
+        case .folderAccess: 3
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             Group {
                 switch step {
                 case .defaultApp: defaultApp
                 case .finderMenu: finderMenu
+                case .folderAccess: folderAccess
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -42,7 +53,7 @@ struct WelcomeView: View {
 
             Divider()
             HStack {
-                Text(step == .defaultApp ? "1 of 2" : "2 of 2")
+                Text("\(stepNumber) of \(Step.allCases.count)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -127,6 +138,27 @@ struct WelcomeView: View {
         }
     }
 
+    private var folderAccess: some View {
+        HStack(alignment: .top, spacing: 16) {
+            Image(systemName: "folder.badge.plus")
+                .font(.system(size: 44))
+                .foregroundStyle(.tint)
+                .frame(width: 64, height: 64)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Let 7zzUI write next to your archives?")
+                    .font(.title2.bold())
+                Text(
+                    "Extracting has to write files beside the archive. Allowing your home folder once lets 7zzUI write anywhere inside it — Desktop, Documents, Downloads and the rest — without asking again."
+                )
+                Text("External drives are not inside your home folder; you can allow one when 7zzUI first needs it.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     // MARK: - Buttons
 
     @ViewBuilder
@@ -146,16 +178,21 @@ struct WelcomeView: View {
             }
         case .finderMenu:
             if finderMenuEnabled {
-                Button("Done") { finish() }
+                Button("Done") { step = .folderAccess }
                     .keyboardShortcut(.defaultAction)
             } else {
-                Button("Not Now") { finish() }
+                Button("Not Now") { step = .folderAccess }
                     .keyboardShortcut(.cancelAction)
                 Button("Open System Settings…") {
                     FIFinderSyncController.showExtensionManagementInterface()
                 }
                 .keyboardShortcut(.defaultAction)
             }
+        case .folderAccess:
+            Button("Not Now") { finish() }
+                .keyboardShortcut(.cancelAction)
+            Button("Allow the Home Folder…") { allowHome() }
+                .keyboardShortcut(.defaultAction)
         }
     }
 
@@ -173,6 +210,35 @@ struct WelcomeView: View {
                         "macOS did not let 7zzUI open these: \(names.formatted(.list(type: .and))). Try again from Settings."
                 )
             }
+        }
+    }
+
+    private func allowHome() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.message = String(
+            localized:
+                "Choose your home folder so 7zzUI can write beside archives anywhere inside it. Everything in it is included: Desktop, Documents and Downloads too."
+        )
+        panel.prompt = String(localized: "Use This Folder")
+        panel.directoryURL = PermissionReport.realHome
+
+        // A modal panel over this sheet looks wrong; sheet the panel on the
+        // welcome window instead, as CompressPanel does.
+        guard let window = NSApp.keyWindow else {
+            if panel.runModal() == .OK, let chosen = panel.url {
+                FolderAccess.shared.grant(chosen)
+                finish()
+            }
+            return
+        }
+        panel.beginSheetModal(for: window) { [self] response in
+            guard response == .OK, let chosen = panel.url else { return }
+            FolderAccess.shared.grant(chosen)
+            finish()
         }
     }
 

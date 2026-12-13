@@ -78,6 +78,48 @@ final class PermissionsTests: XCTestCase {
         XCTAssertEqual(listed?.status, .warning)
     }
 
+    func testAncestorsStopBeforeTheRoot() {
+        // The rule the whole design rests on: a grant for an ancestor covers
+        // everything under it, but the walk stops before `/` — a grant for
+        // the root itself would never be consulted, which is why `/` must
+        // not be an offering in the first place.
+        let ancestors = FolderAccess.selfAndAncestors(
+            of: URL(filePath: "/Users/me/Documents", directoryHint: .isDirectory))
+        XCTAssertEqual(ancestors, ["/Users/me/Documents", "/Users/me", "/Users"])
+        XCTAssertFalse(ancestors.contains("/"))
+    }
+
+    func testTheRootFolderIsNotGrantable() {
+        XCTAssertFalse(FolderAccess.isGrantable(URL(filePath: "/")))
+    }
+
+    func testAReadOnlyFolderIsNotGrantable() throws {
+        let folder = URL(filePath: NSTemporaryDirectory()).appending(
+            component: "ReadOnly-\(UUID().uuidString)",
+            directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer {
+            // Restore writability first, or the folder cannot be removed.
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o755], ofItemAtPath: folder.path(percentEncoded: false))
+            try? FileManager.default.removeItem(at: folder)
+        }
+        try FileManager.default.setAttributes(
+            [.posixPermissions: 0o555], ofItemAtPath: folder.path(percentEncoded: false))
+
+        XCTAssertFalse(FolderAccess.isGrantable(folder))
+    }
+
+    func testANormallyCreatedFolderIsGrantable() throws {
+        let folder = URL(filePath: NSTemporaryDirectory()).appending(
+            component: "Grantable-\(UUID().uuidString)",
+            directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        XCTAssertTrue(FolderAccess.isGrantable(folder))
+    }
+
     func testPathsUnderTheHomeFolderAreShortened() {
         let home = PermissionReport.realHome
         XCTAssertEqual(PermissionReport.displayPath(home), "~")
