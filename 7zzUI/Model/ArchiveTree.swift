@@ -132,15 +132,60 @@ nonisolated struct ArchiveTree: Sendable {
         folderCount = everything.count(where: \.isDirectory)
         totalSize = root.size ?? 0
         totalPackedSize = root.packedSize
+
+        // Cross-checks computed independently of the totals above: the
+        // recursive folder sums and the flat node list every lookup,
+        // selection and search walks must describe the same tree.
+        assert(
+            Set(allNodes.map(\.id)).count == allNodes.count,
+            "ArchiveTree.init(records:); IDs must be unique or lookup by ID returns the wrong node")
+        assert(
+            nodesByID.count == allNodes.count && allNodes.allSatisfy { nodesByID[$0.id] === $0 },
+            "ArchiveTree.init(records:); every node must be reachable by ID as the node the tree holds")
+        assert(
+            allNodes.count == fileCount + folderCount,
+            "ArchiveTree.init(records:); every node is a file or a folder, however fileCount was totalled")
+        assert(
+            totalSize == allNodes.reduce(UInt64(0)) { $0 + ($1.isDirectory ? 0 : $1.size ?? 0) },
+            "ArchiveTree.init(records:); the recursive total must match the files themselves")
+        assert(
+            (totalPackedSize == nil)
+                == allNodes.contains { !$0.isDirectory && $0.packedSize == nil },
+            "ArchiveTree.init(records:); a packed total is known only when every file reports one")
+        assert(
+            foldersByPath.allSatisfy {
+                $0.key == $0.value.path && $0.value.isDirectory && nodesByID[$0.value.id] === $0.value
+            },
+            "ArchiveTree.init(records:); folder(at:) must return the folder held in the tree, under its own path")
+        for node in allNodes where node.isDirectory {
+            assert(
+                node.children.allSatisfy { $0.path == "\(node.path)/\($0.name)" },
+                "ArchiveTree.init(records:); a child's path must extend its folder's path by the child's name")
+        }
+        assert(
+            allNodes.allSatisfy { $0.isDirectory || $0.children.isEmpty },
+            "ArchiveTree.init(records:); only folders have children")
+        assert(
+            allNodes.allSatisfy { !$0.name.isEmpty && !$0.name.contains("/") },
+            "ArchiveTree.init(records:); a node's name is one path component")
+        assert(
+            allNodes.allSatisfy { Self.components(of: $0.path).joined(separator: "/") == $0.path },
+            "ArchiveTree.init(records:); node paths are normalised, with no empty or dot components")
     }
 
     /// `./a//b/` → `["a", "b"]`. Backslashes are left alone: on a Mac they
     /// are a legal character in a name, and 7-Zip has already turned Windows
     /// separators into slashes where the format says they are separators.
     static func components(of path: String) -> [String] {
-        path.split(separator: "/", omittingEmptySubsequences: true)
+        let components =
+            path.split(separator: "/", omittingEmptySubsequences: true)
             .map(String.init)
             .filter { $0 != "." }
+        assert(
+            components.allSatisfy { !$0.isEmpty && $0 != "." && !$0.contains("/") },
+            "ArchiveTree.components(of: \(path)); normalised components carry no empty, dot or separator part for nodes to inherit"
+        )
+        return components
     }
 
     func node(_ id: ArchiveNode.ID) -> ArchiveNode? { nodesByID[id] }
@@ -158,12 +203,19 @@ nonisolated struct ArchiveTree: Sendable {
                 comparators.isEmpty
                 ? nodes.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
                 : nodes.sorted(using: comparators)
-            return sorted.filter(\.isDirectory) + sorted.filter { !$0.isDirectory }
+            let ordered = sorted.filter(\.isDirectory) + sorted.filter { !$0.isDirectory }
+            assert(
+                ordered.prefix(while: \.isDirectory).count == ordered.count(where: \.isDirectory),
+                "ArchiveTree.sort(using:); folders stay above files at every level")
+            return ordered
         }
         for node in allNodes where node.isDirectory {
             node.children = ordered(node.children)
         }
         roots = ordered(roots)
+        assert(
+            roots.count + allNodes.reduce(0) { $0 + $1.children.count } == allNodes.count,
+            "ArchiveTree.sort(using:); sorting reorders children and must never drop, duplicate or reparent a node")
     }
 
     // MARK: - Searching
@@ -215,6 +267,9 @@ nonisolated struct ArchiveTree: Sendable {
                 bytes += member.size ?? 0
             }
         }
+        assert(
+            files <= fileCount && bytes <= totalSize,
+            "ArchiveTree.summary(of:); counting each file once, a selection cannot exceed the archive")
         return (files, bytes)
     }
 }

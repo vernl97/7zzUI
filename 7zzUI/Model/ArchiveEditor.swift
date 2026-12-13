@@ -52,6 +52,9 @@ final class ArchiveEditor {
     init(url: URL, scratch: URL) {
         self.url = url
         snapshots = scratch.appending(component: "undo", directoryHint: .isDirectory)
+        assert(
+            !url.lastPathComponent.isEmpty && url.lastPathComponent != "/",
+            "ArchiveEditor.init for \(url.path); an archive needs a file name to snapshot by")
     }
 
     var folder: URL { url.deletingLastPathComponent() }
@@ -90,6 +93,13 @@ final class ArchiveEditor {
         }
         undoSteps.append(Step(title: title, snapshot: snapshot))
         clear(&redoSteps)
+        assert(
+            undoSteps.last?.snapshot == snapshot,
+            "ArchiveEditor.apply; the edit just made must be the step undo() takes")
+        assert(redoSteps.isEmpty, "ArchiveEditor.apply; a new edit leaves nothing to redo")
+        assert(
+            Set(undoSteps.map(\.snapshot)).count == undoSteps.count,
+            "ArchiveEditor.apply; two steps sharing one snapshot would discard each other's copy")
         return outcome
     }
 
@@ -114,11 +124,15 @@ final class ArchiveEditor {
         undoSteps = []
         redoSteps = []
         try? FileManager.default.removeItem(at: snapshots)
+        assert(
+            undoSteps.isEmpty && redoSteps.isEmpty,
+            "ArchiveEditor.discardHistory; a closed window must not vend undo or redo")
     }
 
     // MARK: - Plumbing
 
     private func step(back: Bool) async throws -> String? {
+        let stepCount = undoSteps.count + redoSteps.count
         guard let step = back ? undoSteps.last : redoSteps.last else { return nil }
         // The present becomes the other side's snapshot before it is replaced.
         // Checked first: if the folder is not writable there is nothing to
@@ -139,6 +153,10 @@ final class ArchiveEditor {
             discard(present)
             throw error
         }
+        assert(
+            Set((undoSteps + redoSteps).map(\.snapshot)).count == stepCount,
+            "ArchiveEditor.step(back: \(back)); snapshots must be unique, or discarding one step would delete another's copy"
+        )
         discard(step.snapshot)
         let reverse = Step(title: step.title, snapshot: present)
         if back {
@@ -148,6 +166,15 @@ final class ArchiveEditor {
             redoSteps.removeLast()
             undoSteps.append(reverse)
         }
+        assert(
+            undoSteps.count + redoSteps.count == stepCount,
+            "ArchiveEditor.step(back: \(back)); stepping moves one step across, never creates or drops one")
+        assert(
+            back ? redoSteps.last?.snapshot == present : undoSteps.last?.snapshot == present,
+            "ArchiveEditor.step(back: \(back)); the state just left must be saved for the return trip")
+        assert(
+            back ? redoSteps.last?.title == step.title : undoSteps.last?.title == step.title,
+            "ArchiveEditor.step(back: \(back)); the moved step keeps its title for the opposite menu item")
         return step.title
     }
 
@@ -158,7 +185,15 @@ final class ArchiveEditor {
         guard FolderAccess.shared.prepare(folder) else {
             throw ArchiveEditError.folderNotWritable(folder)
         }
-        return folder.appending(component: ".\(url.lastPathComponent).7zzUI-\(UUID().uuidString.prefix(8))")
+        let sibling =
+            folder.appending(component: ".\(url.lastPathComponent).7zzUI-\(UUID().uuidString.prefix(8))")
+        assert(
+            sibling.deletingLastPathComponent() == folder,
+            "ArchiveEditor.temporarySibling; the incoming file must sit beside the archive so the swap is one rename")
+        assert(
+            sibling != url,
+            "ArchiveEditor.temporarySibling; the incoming file must never be the archive itself")
+        return sibling
     }
 
     private func snapshotOfCurrent() async throws -> URL {
@@ -168,12 +203,19 @@ final class ArchiveEditor {
             at: snapshot.deletingLastPathComponent(),
             withIntermediateDirectories: true)
         try await clone(url, to: snapshot)
+        assert(
+            snapshot.lastPathComponent == url.lastPathComponent,
+            "ArchiveEditor.snapshotOfCurrent; a snapshot keeps the archive's name inside its own folder")
+        assert(
+            snapshot.deletingLastPathComponent().deletingLastPathComponent() == snapshots,
+            "ArchiveEditor.snapshotOfCurrent; snapshots live under the undo folder discardHistory removes")
         return snapshot
     }
 
     /// `copyItem` clones on APFS and copies elsewhere. Off the main actor,
     /// because elsewhere can take a while.
     private func clone(_ source: URL, to destination: URL) async throws {
+        assert(source != destination, "ArchiveEditor.clone; copying a file onto itself can only fail")
         try await Task.detached(priority: .userInitiated) {
             try FileManager.default.copyItem(at: source, to: destination)
         }.value
@@ -183,17 +225,29 @@ final class ArchiveEditor {
     /// its identity as far as the Finder is concerned: same name, same
     /// place, same tags.
     private func swapIn(_ incoming: URL) throws {
+        assert(
+            incoming.deletingLastPathComponent() == folder,
+            "ArchiveEditor.swapIn; replacing across folders would not be the atomic same-volume rename")
+        assert(incoming != url, "ArchiveEditor.swapIn; an archive cannot be swapped with itself")
         _ = try FileManager.default.replaceItemAt(url, withItemAt: incoming)
     }
 
     private func clear(_ steps: inout [Step]) {
         for step in steps { discard(step.snapshot) }
         steps = []
+        assert(steps.isEmpty, "ArchiveEditor.clear; a cleared stack must stay empty")
     }
 
     /// Each snapshot has a folder of its own, so it can keep the archive's
     /// name; the folder goes with it.
     private func discard(_ snapshot: URL) {
+        assert(
+            snapshot.lastPathComponent == url.lastPathComponent,
+            "ArchiveEditor.discard; only a snapshot of this archive may be discarded")
+        assert(
+            snapshot.deletingLastPathComponent().deletingLastPathComponent() == snapshots,
+            "ArchiveEditor.discard; the folder removed with a snapshot must be its own, under undo, never the archive's folder"
+        )
         try? FileManager.default.removeItem(at: snapshot.deletingLastPathComponent())
     }
 }
