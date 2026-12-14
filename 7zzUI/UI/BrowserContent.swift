@@ -27,6 +27,7 @@ struct BrowserContent: View {
     /// The row renamed in place; a folder with contents renames in the sheet.
     @State private var inlineRenamingID: ArchiveNode.ID?
     /// The folder a drag is over, so its row can show where the drop lands.
+    // periphery:ignore - reached only through the $binding BrowserTable reads and writes
     @State private var hoveredDropTarget: ArchiveNode?
 
     var body: some View {
@@ -38,7 +39,6 @@ struct BrowserContent: View {
             expandedRoots: $expandedRoots,
             renaming: $renaming,
             clampedIconSize: clampedIconSize,
-            addTarget: { addTarget },
             addTargetName: { addTargetName },
             onIncreaseIconSize: { increaseIconSize() },
             onOpen: { ids in open(ids) },

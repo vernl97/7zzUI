@@ -20,7 +20,6 @@ struct BrowserTable: View {
     /// The folder a drag is over, so its row can show where the drop lands.
     @Binding var hoveredDropTarget: ArchiveNode?
     let clampedIconSize: Double
-    let addTarget: () -> ArchiveNode?
     /// A closure, not the string: the name depends on the selection, and
     /// computing it here would tie every selection change to a re-diff of
     /// the table and its columns. Only the drop hint reads it.
@@ -39,7 +38,6 @@ struct BrowserTable: View {
         expandedRoots: Binding<Set<ArchiveNode.ID>>,
         renaming: Binding<ArchiveNode?>,
         clampedIconSize: Double,
-        addTarget: @escaping () -> ArchiveNode?,
         addTargetName: @escaping () -> String,
         onIncreaseIconSize: @escaping () -> Void,
         onOpen: @escaping (Set<ArchiveNode.ID>) -> Void,
@@ -55,7 +53,6 @@ struct BrowserTable: View {
         _inlineRenamingID = inlineRenamingID
         _hoveredDropTarget = hoveredDropTarget
         self.clampedIconSize = clampedIconSize
-        self.addTarget = addTarget
         self.addTargetName = addTargetName
         self.onIncreaseIconSize = onIncreaseIconSize
         self.onOpen = onOpen

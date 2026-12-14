@@ -13,6 +13,7 @@ enum BrowserPasteboard {
     /// The delegate the providers still name. `NSFilePromiseProvider` holds
     /// its delegate weakly, and the Finder may not ask for the files until
     /// the paste, so one copy's delegate stays alive until the next copy.
+    // periphery:ignore - retention only; the providers hold it weakly
     private static var delegate: ArchivePromiseDelegate?
 
     /// Puts `ids` on the general pasteboard as file promises.

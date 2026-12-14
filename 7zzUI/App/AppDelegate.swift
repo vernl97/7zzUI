@@ -13,6 +13,7 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let services = ServicesProvider()
     /// Kept for the app's lifetime: the queue observation it holds is weak.
+    // periphery:ignore - never read; the retention above is the point
     private var dockProgress: DockProgress?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
