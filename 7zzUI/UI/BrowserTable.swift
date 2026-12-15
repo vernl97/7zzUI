@@ -17,6 +17,7 @@ struct BrowserTable: View {
     /// The row being renamed in place. The sheet (`renaming`) stays for
     /// folders with contents, where the scope of the rename is worth saying.
     @Binding var inlineRenamingID: ArchiveNode.ID?
+    @Binding var inlineRenamingLevelID: ArchiveBrowser.Level.ID?
     /// The folder a drag is over, so its row can show where the drop lands.
     @Binding var hoveredDropTarget: ArchiveNode?
     let clampedIconSize: Double
@@ -44,6 +45,7 @@ struct BrowserTable: View {
         onExtract: @escaping () -> Void,
         onAddFiles: @escaping () -> Void,
         inlineRenamingID: Binding<ArchiveNode.ID?> = .constant(nil),
+        inlineRenamingLevelID: Binding<ArchiveBrowser.Level.ID?> = .constant(nil),
         hoveredDropTarget: Binding<ArchiveNode?> = .constant(nil)
     ) {
         _browser = Bindable(wrappedValue: browser)
@@ -51,6 +53,7 @@ struct BrowserTable: View {
         _expandedRoots = expandedRoots
         _renaming = renaming
         _inlineRenamingID = inlineRenamingID
+        _inlineRenamingLevelID = inlineRenamingLevelID
         _hoveredDropTarget = hoveredDropTarget
         self.clampedIconSize = clampedIconSize
         self.addTargetName = addTargetName
@@ -71,7 +74,10 @@ struct BrowserTable: View {
                     isRenaming: inlineRenamingID == node.id,
                     isDropHighlighted: hoveredDropTarget?.id == node.id,
                     browser: browser,
-                    onFinishRename: { inlineRenamingID = nil })
+                    onFinishRename: {
+                        inlineRenamingID = nil
+                        inlineRenamingLevelID = nil
+                    })
             }
             .width(min: 180, ideal: 300)
             .customizationID("name")
@@ -151,12 +157,7 @@ struct BrowserTable: View {
                     if let children = root.outlineChildren {
                         DisclosureTableRow(
                             root,
-                            isExpanded: Binding(
-                                get: { expandedRoots.contains(root.id) },
-                                set: { expanded in
-                                    if expanded { expandedRoots.insert(root.id) } else { expandedRoots.remove(root.id) }
-                                }
-                            )
+                            isExpanded: $expandedRoots[member: root.id]
                         ) {
                             OutlineGroup(children, children: \.outlineChildren) { TableRow($0) }
                         }
@@ -196,6 +197,7 @@ struct BrowserTable: View {
             if node.isDirectory, node.fileCount > 0 {
                 renaming = node
             } else {
+                inlineRenamingLevelID = browser.current?.id
                 inlineRenamingID = node.id
             }
             return .handled
@@ -221,13 +223,15 @@ struct BrowserTable: View {
                 hoveredTarget: $hoveredDropTarget)
         )
         // Rows dragged out become files where they land: see DragOut.swift.
-        .background(ArchiveDragSource(browser: browser))
+        .background {
+            ArchiveDragSource(browser: browser)
+        }
         .overlay {
             if browser.isShowingMatches, browser.matches.isEmpty {
                 if browser.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     BrowserEmptyFilter(browser: browser)
                 } else {
-                    BrowserEmptySearch(searchText: browser.searchText)
+                    BrowserEmptySearch()
                 }
             } else if browser.current != nil, browser.roots.isEmpty {
                 BrowserEmptyArchive(isFolder: browser.currentFolder != nil)

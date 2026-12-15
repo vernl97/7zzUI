@@ -16,6 +16,7 @@ struct SettingsGeneralTab: View {
     @Binding var handlers: [String: Handler]
     @Binding var isApplying: Bool
     @State private var refusal: String?
+    @Bindable private var updater = Updater.shared
 
     struct Handler {
         let isOurs: Bool
@@ -48,6 +49,18 @@ struct SettingsGeneralTab: View {
             }
 
             Section {
+                Picker("Dock icon", selection: $preferences.dockIconPolicy) {
+                    ForEach(DockIconPolicy.allCases) { policy in
+                        Text(policy.title).tag(policy)
+                    }
+                }
+            } footer: {
+                Text(
+                    "“Always” keeps the icon in the Dock. “Only if configuration windows are open” shows it only while Settings, 7-Zip Engine, or About is open. “Never” hides it at all times."
+                )
+            }
+
+            Section {
                 formatsTable
             } header: {
                 Text("Open archives with")
@@ -71,17 +84,13 @@ struct SettingsGeneralTab: View {
                 )
             }
 
-            if Updater.shared.isAvailable {
+            if updater.isAvailable {
                 Section("Updates") {
                     Toggle(
                         "Check for updates automatically",
-                        isOn: Binding(
-                            get: { Updater.shared.automaticallyChecksForUpdates },
-                            set: { Updater.shared.automaticallyChecksForUpdates = $0 }
-                        )
-                    )
-                    Button("Check Now") { Updater.shared.checkForUpdates() }
-                        .disabled(!Updater.shared.canCheckForUpdates)
+                        isOn: $updater.automaticallyChecksForUpdates)
+                    Button("Check Now") { updater.checkForUpdates() }
+                        .disabled(!updater.canCheckForUpdates)
                 }
             }
         }
@@ -130,12 +139,7 @@ struct SettingsGeneralTab: View {
                             HStack(spacing: 8) {
                                 Toggle(
                                     format.name,
-                                    isOn: Binding(
-                                        get: { picked.contains(format.id) },
-                                        set: { on in
-                                            if on { picked.insert(format.id) } else { picked.remove(format.id) }
-                                        }
-                                    )
+                                    isOn: $picked[member: format.id]
                                 )
                                 .labelsHidden()
                                 .disabled(isApplying)
@@ -164,7 +168,9 @@ struct SettingsGeneralTab: View {
             }
             .frame(height: 320)
             .clipShape(containerShape)
-            .overlay(containerShape.stroke(Color(nsColor: .separatorColor), lineWidth: 1))
+            .overlay {
+                containerShape.stroke(Color(nsColor: .separatorColor), lineWidth: 1)
+            }
             if let refusal {
                 Label(refusal, systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)

@@ -55,7 +55,9 @@ struct ExtractionProgressView: View {
         .navigationTitle(title(jobs: jobs, isActive: isActive))
         // A grey zoom button, as on the Finder's copy window: there is
         // nothing to zoom to or take full screen.
-        .background(NoZoom(rowCount: rows.count))
+        .background {
+            NoZoom(rowCount: rows.count)
+        }
         .background {
             // Esc, which the Finder's window has no button for either.
             Button("Cancel All") {

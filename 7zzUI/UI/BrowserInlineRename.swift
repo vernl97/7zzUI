@@ -16,9 +16,16 @@ struct InlineRenameField: View {
     let node: ArchiveNode
     var onFinish: () -> Void = {}
 
-    @State private var name = ""
+    @State private var name: String
     @State private var isFinished = false
     @FocusState private var isFocused: Bool
+
+    init(browser: ArchiveBrowser, node: ArchiveNode, onFinish: @escaping () -> Void = {}) {
+        self.browser = browser
+        self.node = node
+        self.onFinish = onFinish
+        _name = State(initialValue: node.name)
+    }
 
     var body: some View {
         TextField("Name", text: $name)
@@ -26,17 +33,16 @@ struct InlineRenameField: View {
             .font(.body)
             .padding(.horizontal, 4)
             .padding(.vertical, 1)
-            .background(
+            .background {
                 RoundedRectangle(cornerRadius: 4, style: .continuous)
                     .fill(Color(nsColor: .textBackgroundColor))
-            )
-            .overlay(
+            }
+            .overlay {
                 RoundedRectangle(cornerRadius: 4, style: .continuous)
                     .strokeBorder(Color.accentColor, lineWidth: 1)
-            )
+            }
             .frame(maxWidth: 240)
             .focused($isFocused)
-            .onAppear { name = node.name }
             .task { isFocused = true }
             .onSubmit(commit)
             .onExitCommand(perform: cancel)

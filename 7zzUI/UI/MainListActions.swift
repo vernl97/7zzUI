@@ -17,13 +17,6 @@ struct MainListActions {
     let clear: () -> Void
 }
 
-private struct MainListActionsKey: FocusedValueKey {
-    typealias Value = MainListActions
-}
-
 extension FocusedValues {
-    var mainListActions: MainListActions? {
-        get { self[MainListActionsKey.self] }
-        set { self[MainListActionsKey.self] = newValue }
-    }
+    @Entry var mainListActions: MainListActions?
 }

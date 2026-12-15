@@ -67,7 +67,7 @@ struct EngineInfoView: View {
                 (row.writable ? Text("read / write") : Text("read"))
                     .foregroundStyle(row.writable ? .primary : .secondary)
             }
-            .width(90)
+            .width(min: 90, ideal: 130)
             TableColumn("Signatures") { row in
                 Text(row.signatureCount == 0 ? "—" : "\(row.signatureCount)")
                     .foregroundStyle(.secondary)
@@ -86,6 +86,7 @@ struct EngineInfoView: View {
                 .help("Writable only")
             }
         }
+        .dockConfigurationWindow()
     }
 
     /// The engine's version and what it reads and writes, under the title.

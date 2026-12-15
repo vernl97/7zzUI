@@ -49,13 +49,25 @@ extension View {
     }
 
     /// Hides the window title, where the system allows it. Before macOS 15
-    /// the title stays: the window just reads as a named one.
+    /// the title stays: `ToolbarDefaultItemKind.title` needs macOS 15.
     @ViewBuilder
     func hidesTitle(_ hidden: Bool) -> some View {
         if #available(macOS 15, *) {
             toolbar(removing: hidden ? .title : nil)
         } else {
             self
+        }
+    }
+
+    /// The app's rounded text field: macOS 27's bordered field with a rounded
+    /// border, and the older rounded border style before it.
+    @ViewBuilder
+    func roundedTextFieldStyle() -> some View {
+        if #available(macOS 27, *) {
+            textFieldStyle(.bordered)
+                .textInputBorderShape(.roundedRectangle)
+        } else {
+            textFieldStyle(.roundedBorder)
         }
     }
 

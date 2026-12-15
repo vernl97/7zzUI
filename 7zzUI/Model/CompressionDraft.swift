@@ -98,6 +98,17 @@ final class CompressionDraft: Identifiable {
     /// Methods this format can use; empty when it has only one.
     var availableMethods: [CompressionMethod] { CompressionMethod.offered(for: formatName) }
 
+    /// The method the advanced picker edits, falling back to the first
+    /// offered one. Changing it resets the dictionary: sizes do not carry
+    /// over between LZMA and PPMd.
+    var selectedMethod: CompressionMethod {
+        get { profile.effectiveMethod ?? availableMethods[0] }
+        set {
+            if newValue != profile.effectiveMethod { profile.dictionary = nil }
+            profile.method = newValue
+        }
+    }
+
     /// The writable formats that make sense for this selection.
     ///
     /// `gzip`, `bzip2` and `xz` hold exactly one file — the engine answers

@@ -81,15 +81,8 @@ struct ChecksumActions {
     let save: () -> Void
 }
 
-private struct ChecksumActionsKey: FocusedValueKey {
-    typealias Value = ChecksumActions
-}
-
 extension FocusedValues {
-    var checksumActions: ChecksumActions? {
-        get { self[ChecksumActionsKey.self] }
-        set { self[ChecksumActionsKey.self] = newValue }
-    }
+    @Entry var checksumActions: ChecksumActions?
 }
 
 struct ChecksumView: View {
@@ -135,10 +128,7 @@ struct ChecksumView: View {
     }
 
     private var methodsMenu: some View {
-        ChecksumMethodsMenu(
-            availableMethods: ChecksumModel.availableMethods,
-            selectedMethods: model.methods,
-            onToggle: { model.toggle($0) })
+        ChecksumMethodsMenu(model: model)
     }
 
     private var expectedField: some View {

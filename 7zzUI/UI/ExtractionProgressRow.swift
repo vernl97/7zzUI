@@ -84,7 +84,7 @@ struct ExtractionProgressRow: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                .frame(height: 14.5)
+                .frame(minHeight: 14.5)
                 .padding(.top, 0.5)
                 .padding(.bottom, 1.5)
 

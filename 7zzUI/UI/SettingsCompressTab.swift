@@ -63,19 +63,10 @@ struct SettingsCompressTab: View {
                 Section {
                     // Label hidden: as a leading label it squeezed the names
                     // into a right-aligned column beside it.
-                    TextField(
-                        "Names",
-                        text: Binding(
-                            get: {
-                                preferences.excludedNames.joined(separator: ", ").replacingOccurrences(
-                                    of: "\r", with: "\\r")
-                            },
-                            set: { preferences.excludedNames = SettingsView.names(from: $0) }),
-                        axis: .vertical
-                    )
-                    .labelsHidden()
-                    .disabled(isApplying)
-                    .lineLimit(2...4)
+                    TextField("Names", text: $preferences.excludedNamesText, axis: .vertical)
+                        .labelsHidden()
+                        .disabled(isApplying)
+                        .lineLimit(2...4)
                     HStack {
                         Spacer()
                         Button("Restore Defaults") {

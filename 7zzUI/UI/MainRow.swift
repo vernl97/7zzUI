@@ -30,6 +30,14 @@ enum MainRow: Identifiable {
         }
     }
 
+    /// The file on disk for a gathered row; a job has none until it finishes.
+    var fileURL: URL? {
+        switch self {
+        case .archive(let url, _), .item(let url, _): url
+        case .job: nil
+        }
+    }
+
     // Keys for the column comparators.
     var sortName: String {
         switch self {

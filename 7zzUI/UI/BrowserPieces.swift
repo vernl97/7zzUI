@@ -22,11 +22,22 @@ struct NameCell: View {
     var onFinishRename: (() -> Void)?
 
     var body: some View {
+        if isRenaming, browser != nil {
+            row
+        } else {
+            row
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(accessibilityLabel)
+        }
+    }
+
+    private var row: some View {
         HStack(spacing: iconSize > 16 ? 8 : 6) {
             Image(nsImage: FileIcons.icon(for: node))
                 .resizable()
                 .interpolation(.none)
                 .frame(width: iconSize, height: iconSize)
+                .accessibilityHidden(true)
             if isRenaming, let browser {
                 InlineRenameField(
                     browser: browser, node: node, onFinish: onFinishRename ?? {})
@@ -38,22 +49,24 @@ struct NameCell: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .help("Encrypted entry")
+                    .accessibilityHidden(true)
             }
             if node.isSymbolicLink {
                 Image(systemName: "arrowshape.turn.up.right")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .help("Symbolic link")
+                    .accessibilityHidden(true)
             }
         }
         .padding(.vertical, iconSize > 16 ? 2 : 0)
-        .background(DragTag(nodeID: node.id))
-        .background(
+        .background {
+            DragTag(nodeID: node.id)
+        }
+        .background {
             RoundedRectangle(cornerRadius: 4, style: .continuous)
                 .fill(isDropHighlighted ? Color.accentColor.opacity(0.15) : Color.clear)
-        )
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(accessibilityLabel)
+        }
     }
 
     private var nameText: some View {
@@ -155,6 +168,7 @@ struct PathBar: View {
         Image(systemName: "chevron.right")
             .font(.caption2)
             .foregroundStyle(.tertiary)
+            .accessibilityHidden(true)
     }
 }
 
@@ -237,11 +251,17 @@ struct RenameSheet: View {
     let browser: ArchiveBrowser
     let node: ArchiveNode
     @Environment(\.dismiss) private var dismiss
-    @State private var name = ""
+    @State private var name: String
+    @State private var problem: String?
     @FocusState private var focused: Bool
 
+    init(browser: ArchiveBrowser, node: ArchiveNode) {
+        self.browser = browser
+        self.node = node
+        _name = State(initialValue: node.name)
+    }
+
     var body: some View {
-        let problem = browser.validateNewName(name, for: node)
         VStack(alignment: .leading, spacing: 12) {
             (node.isDirectory ? Text("Rename Folder") : Text("Rename"))
                 .font(.headline)
@@ -251,9 +271,12 @@ struct RenameSheet: View {
                     .foregroundStyle(.secondary)
             }
             TextField("Name", text: $name)
-                .textFieldStyle(.roundedBorder)
+                .roundedTextFieldStyle()
                 .focused($focused)
                 .onSubmit(commit)
+                .onChange(of: name, initial: true) {
+                    problem = browser.validateNewName(name, for: node)
+                }
             Text(problem ?? " ")
                 .font(.caption)
                 .foregroundStyle(.red)
@@ -269,7 +292,6 @@ struct RenameSheet: View {
         .padding(20)
         .frame(minWidth: 380)
         .onAppear {
-            name = node.name
             focused = true
         }
     }

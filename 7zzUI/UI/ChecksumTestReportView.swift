@@ -13,9 +13,16 @@ import UniformTypeIdentifiers
 struct TestReportView: View {
     let report: TestReport
     let onClose: () -> Void
+    private let problemRows: [TestReport.Row]
     @State private var showsOnlyProblems = false
     // periphery:ignore - only written through the Table binding; it is what keeps rows selectable
     @State private var selection: Set<TestReport.Row.ID> = []
+
+    init(report: TestReport, onClose: @escaping () -> Void) {
+        self.report = report
+        self.onClose = onClose
+        problemRows = report.rows.filter { $0.problem != nil }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -42,13 +49,13 @@ struct TestReportView: View {
                 }
             }
 
-            ForEach(report.generalProblems, id: \.self) { problem in
-                Label(problem, systemImage: "exclamationmark.triangle.fill")
+            ForEach(report.generalProblems.indices, id: \.self) { index in
+                Label(report.generalProblems[index], systemImage: "exclamationmark.triangle.fill")
                     .symbolRenderingMode(.multicolor)
             }
 
             Table(
-                showsOnlyProblems ? report.rows.filter { $0.problem != nil } : report.rows,
+                showsOnlyProblems ? problemRows : report.rows,
                 selection: $selection
             ) {
                 TableColumn("Status") { row in

@@ -67,12 +67,13 @@ struct WelcomeView: View {
                 if showsSkip {
                     Button("Skip Setup") { finish() }
                         .keyboardShortcut(.cancelAction)
+                        .disabled(isWorking)
                 }
                 buttons
             }
             .padding(16)
         }
-        .frame(width: 500)
+        .frame(minWidth: 500)
         .fixedSize(horizontal: false, vertical: true)
         .interactiveDismissDisabled()
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -239,16 +240,26 @@ struct WelcomeView: View {
         // welcome window instead, as CompressPanel does.
         guard let window = NSApp.keyWindow else {
             if panel.runModal() == .OK, let chosen = panel.url {
-                FolderAccess.shared.grant(chosen)
-                finish()
+                grant(chosen)
             }
             return
         }
         panel.beginSheetModal(for: window) { [self] response in
             guard response == .OK, let chosen = panel.url else { return }
-            FolderAccess.shared.grant(chosen)
-            finish()
+            grant(chosen)
         }
+    }
+
+    private func grant(_ chosen: URL) {
+        guard FolderAccess.shared.grant(chosen) else {
+            let alert = NSAlert()
+            alert.messageText = String(localized: "“\(chosen.lastPathComponent)” cannot be written to.")
+            alert.informativeText =
+                String(localized: "Choose a folder inside your home folder or on a writable drive.")
+            alert.runModal()
+            return
+        }
+        finish()
     }
 
     /// The next question this build has, or the end of the list.

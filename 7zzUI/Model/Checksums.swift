@@ -25,7 +25,8 @@ nonisolated struct ChecksumTarget: Codable, Hashable, Sendable {
 }
 
 @MainActor @Observable
-final class ChecksumModel {
+final class ChecksumModel: Identifiable {
+    let id = UUID()
     private(set) var source: ChecksumSource
     private(set) var title: String
 

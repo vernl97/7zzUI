@@ -40,19 +40,7 @@ nonisolated enum ArchiveNaming {
     /// Two passes at most, and only over extensions the engine recognises, so
     /// a version number in the middle of a name survives.
     static func stem(of url: URL) -> String {
-        var name =
-            ArchiveExtensions.joinedName(ofFirstSplitPiece: url.lastPathComponent)
-            ?? url.lastPathComponent
-        for _ in 0..<2 {
-            let ext = (name as NSString).pathExtension.lowercased()
-            guard !ext.isEmpty,
-                droppedArchiveExtensions.contains(ext) || engineExtensions.contains(ext)
-            else { break }
-            let stripped = (name as NSString).deletingPathExtension
-            guard !stripped.isEmpty else { break }
-            name = stripped
-        }
-        return name
+        ArchiveExtensions.stem(of: url.lastPathComponent, dropping: engineExtensions)
     }
 
     /// `url`, or `url 2`, `url 3`… — the first name nothing occupies.

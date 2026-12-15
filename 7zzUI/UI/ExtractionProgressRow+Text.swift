@@ -105,16 +105,16 @@ extension ExtractionProgressRow {
             amount = String(localized: "\(Display.bytes(job.archiveBytesRead)) of \(Display.bytes(job.archiveSize))")
         } else if job.completedBytes > 0 {
             let bytes = Display.bytes(job.completedBytes)
-            return job.state == .paused ? "\(bytes) - \(String(localized: "Paused"))" : bytes
+            return job.state == .paused ? String(localized: "\(bytes) - Paused") : bytes
         } else {
             return job.statusLine
         }
         if job.state == .paused {
-            return "\(amount) - \(String(localized: "Paused"))"
+            return String(localized: "\(amount) - Paused")
         }
         guard let secondsRemaining = job.secondsRemaining else { return amount }
         // The Finder's own words, "- Ungefähr 8 Minuten": the main window's
         // "noch etwa 8 Minuten", capitalised, read as a different app.
-        return "\(amount) - \(Display.approximately(secondsRemaining))"
+        return String(localized: "\(amount) - \(Display.approximately(secondsRemaining))")
     }
 }

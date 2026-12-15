@@ -11,19 +11,24 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+extension Bindable where Value == ChecksumModel {
+    subscript(selected method: String) -> Binding<Bool> {
+        Binding<Bool>(
+            get: { wrappedValue.methods.contains(method) },
+            set: { isOn in
+                guard isOn != wrappedValue.methods.contains(method) else { return }
+                wrappedValue.toggle(method)
+            })
+    }
+}
+
 struct ChecksumMethodsMenu: View {
-    let availableMethods: [String]
-    let selectedMethods: [String]
-    let onToggle: (String) -> Void
+    @Bindable var model: ChecksumModel
 
     var body: some View {
         Menu {
-            ForEach(availableMethods, id: \.self) { method in
-                Toggle(
-                    method,
-                    isOn: Binding(
-                        get: { selectedMethods.contains(method) },
-                        set: { _ in onToggle(method) }))
+            ForEach(ChecksumModel.availableMethods, id: \.self) { method in
+                Toggle(method, isOn: $model[selected: method])
             }
         } label: {
             // A fixed label: one that listed the methods chosen would grow
@@ -32,7 +37,7 @@ struct ChecksumMethodsMenu: View {
                 .labelStyle(.titleAndIcon)
         }
         .fixedSize()
-        .help(selectedMethods.joined(separator: ", "))
+        .help(model.methods.joined(separator: ", "))
     }
 }
 
@@ -53,7 +58,7 @@ private struct BorderedUnlessInToolbar: ViewModifier {
     let isToolbar: Bool
 
     func body(content: Content) -> some View {
-        if isToolbar { content } else { content.textFieldStyle(.roundedBorder) }
+        if isToolbar { content } else { content.roundedTextFieldStyle() }
     }
 }
 

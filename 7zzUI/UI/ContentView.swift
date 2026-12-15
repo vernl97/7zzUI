@@ -87,7 +87,9 @@ struct ContentView: View {
         }
         .sheet(item: $model.mainPasswordPrompt) { PasswordSheet(prompt: $0) }
         // The system save panel, not a SwiftUI sheet: see CompressPanel.
-        .background(CompressPanelPresenter(draft: model.compressionDraft, model: model))
+        .background {
+            CompressPanelPresenter(draft: model.compressionDraft, model: model)
+        }
         .sheet(item: $model.shownTestReport) { report in
             TestReportView(report: report) { model.shownTestReport = nil }
         }

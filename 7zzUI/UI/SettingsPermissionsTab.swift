@@ -31,17 +31,12 @@ struct SettingsPermissionsTab: View {
                         .foregroundStyle(.secondary)
                 }
                 ForEach(folderChecks) { permissionRow($0) }
-                HStack {
-                    if !homeGranted {
-                        Button("Allow Home Folder…") { allowHome() }
-                    }
-                    Button("Allow a Folder…") { allowFolder() }
-                    Spacer()
-                    Button("Forget All Folders", role: .destructive) {
-                        confirmsForgetAll = true
-                    }
-                    .disabled(FolderAccess.shared.grantedFolders.isEmpty)
-                }
+                FolderAccessButtons(
+                    homeGranted: homeGranted,
+                    canForgetAll: !FolderAccess.shared.grantedFolders.isEmpty,
+                    allowHome: allowHome,
+                    allowFolder: allowFolder,
+                    forgetAll: { confirmsForgetAll = true })
             } header: {
                 Text("Folders")
             } footer: {

@@ -62,7 +62,7 @@ struct CompressPanelPresenter: NSViewRepresentable {
                 view.window != nil
             else { return }
             scheduledDraft = draft
-            DispatchQueue.main.async { [weak self, weak view] in
+            Task { @MainActor [weak self, weak view] in
                 guard let self else { return }
                 if self.scheduledDraft === draft { self.scheduledDraft = nil }
                 guard let view, let window = view.window,

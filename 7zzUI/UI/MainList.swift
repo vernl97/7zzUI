@@ -258,8 +258,10 @@ struct MainList: View {
 
     /// The files and folders among `ids`, in list order.
     private func files(in ids: Set<MainRow.ID>) -> [URL] {
-        model.stagedArchives.filter { ids.contains(.archive($0)) }
-            + model.stagedItems.filter { ids.contains(.item($0)) }
+        (stagedArchiveRows + stagedItemRows).compactMap { row in
+            guard ids.contains(row.id) else { return nil }
+            return row.fileURL
+        }
     }
 
     /// The preview can only page through the selection, so a right-clicked

@@ -38,10 +38,10 @@ struct PasswordSheet: View {
                         }
                     }
                     .labelsHidden()
-                    .textFieldStyle(.roundedBorder)
+                    .roundedTextFieldStyle()
                     .frame(maxWidth: .infinity)
                     .focused($focused)
-                    .onSubmit(prompt.submit)
+                    .onSubmit(submit)
                     // Swapping the field view drops first responder; take it back.
                     .onChange(of: showPassword) { focused = true }
                 }
@@ -73,7 +73,7 @@ struct PasswordSheet: View {
                     Text("Cancel").frame(minWidth: 70)
                 }
                 .keyboardShortcut(.cancelAction)
-                Button(action: prompt.submit) {
+                Button(action: submit) {
                     Text("OK").frame(minWidth: 70)
                 }
                 .keyboardShortcut(.defaultAction)
@@ -84,6 +84,12 @@ struct PasswordSheet: View {
         .frame(minWidth: 380)
         .onAppear { focused = true }
         .interactiveDismissDisabled()
+    }
+
+    /// Return must not cancel the waiting job while OK is disabled.
+    private func submit() {
+        guard !prompt.password.isEmpty else { return }
+        prompt.submit()
     }
 
     private var message: Text {

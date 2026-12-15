@@ -74,6 +74,13 @@ final class FinderHandoffMenuItemsTests: XCTestCase {
         XCTAssertEqual(FinderAction.allCases.compactMap(\.quickFormat).sorted(), ["7z", "zip"])
     }
 
+    func testQuickCompressionStemsMatchTheNameTheAppWrites() {
+        XCTAssertEqual(ArchiveExtensions.stem(of: "photos.tar.gz"), "photos")
+        XCTAssertEqual(ArchiveExtensions.stem(of: "site.tgz.aa"), "site")
+        XCTAssertEqual(ArchiveExtensions.stem(of: "notes.2026.zip"), "notes.2026")
+        XCTAssertEqual(ArchiveExtensions.stem(of: "backup.zip"), "backup")
+    }
+
     private var suiteName: String!
     private var model: AppModel!
 

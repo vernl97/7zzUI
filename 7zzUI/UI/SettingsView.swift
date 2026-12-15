@@ -58,20 +58,12 @@ struct SettingsView: View {
             if untouched { picked = Set(handlers.filter { $0.value.isOurs }.keys) }
             refreshPermissions()
         }
+        .dockConfigurationWindow()
     }
 
     private func refreshPermissions() {
         finderChecks = PermissionReport.finderChecks()
         folderChecks = PermissionReport.folderChecks()
-    }
-
-    /// `a, b ,, c` → `["a", "b", "c"]`. `Icon\r`, the Finder's custom icon
-    /// file, is written as `Icon\r` here and stored with its real carriage
-    /// return.
-    static func names(from text: String) -> [String] {
-        text.split(separator: ",")
-            .map { $0.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "\\r", with: "\r") }
-            .filter { !$0.isEmpty }
     }
 }
 

@@ -17,15 +17,18 @@ struct BrowserContent: View {
     @SceneStorage("BrowserColumns.v3") private var columns = TableColumnCustomization<ArchiveNode>()
     private static let iconSizes: [Double] = [16, 24, 32]
 
-    @AppStorage("BrowserShowInspector") private var showInspector = false
-    @AppStorage("BrowserShowPathBar") private var showPathBar = false
-    @AppStorage("BrowserShowStatusBar") private var showStatusBar = true
-    @AppStorage("BrowserIconSize") private var iconSize: Double = 16
+    @SceneStorage("BrowserShowInspector") private var showInspector = false
+    @SceneStorage("BrowserShowPathBar") private var showPathBar = false
+    @SceneStorage("BrowserShowStatusBar") private var showStatusBar = true
+    @SceneStorage("BrowserIconSize") private var iconSize: Double = 16
     @State private var expandedRoots: Set<ArchiveNode.ID> = []
     @State private var autoExpandedLevelID: ArchiveBrowser.Level.ID?
     @State private var renaming: ArchiveNode?
     /// The row renamed in place; a folder with contents renames in the sheet.
     @State private var inlineRenamingID: ArchiveNode.ID?
+    /// The level the inline rename was started on, so a just-created folder's
+    /// rename survives the reload's new level id.
+    @State private var inlineRenamingLevelID: ArchiveBrowser.Level.ID?
     /// The folder a drag is over, so its row can show where the drop lands.
     // periphery:ignore - reached only through the $binding BrowserTable reads and writes
     @State private var hoveredDropTarget: ArchiveNode?
@@ -45,6 +48,7 @@ struct BrowserContent: View {
             onExtract: { chooseDestinationAndExtract() },
             onAddFiles: { chooseFilesToAdd(to: addTarget, named: addTargetName) },
             inlineRenamingID: $inlineRenamingID,
+            inlineRenamingLevelID: $inlineRenamingLevelID,
             hoveredDropTarget: $hoveredDropTarget
         )
         .edgeBar(.bottom, isPresent: showPathBar || showStatusBar) {
@@ -70,15 +74,9 @@ struct BrowserContent: View {
         .sheet(item: $browser.shownTestReport) { report in
             TestReportView(report: report) { browser.shownTestReport = nil }
         }
-        .sheet(
-            isPresented: Binding(
-                get: { browser.checksums != nil },
-                set: { if !$0 { browser.checksums = nil } })
-        ) {
-            if let checksums = browser.checksums {
-                ChecksumView(model: checksums) { browser.checksums = nil }
-                    .frame(width: 820, height: 440)
-            }
+        .sheet(item: $browser.checksums) { checksums in
+            ChecksumView(model: checksums) { browser.checksums = nil }
+                .frame(width: 820, height: 440)
         }
         .modifier(
             BrowserActionsModifier(
@@ -94,6 +92,7 @@ struct BrowserContent: View {
                 onNewFolder: {
                     Task {
                         if let node = await browser.createFolder(in: addTarget) {
+                            inlineRenamingLevelID = browser.current?.id
                             inlineRenamingID = node.id
                         }
                     }
@@ -104,6 +103,7 @@ struct BrowserContent: View {
                     if node.isDirectory, node.fileCount > 0 {
                         renaming = node
                     } else {
+                        inlineRenamingLevelID = browser.current?.id
                         inlineRenamingID = node.id
                     }
                 },
@@ -116,11 +116,19 @@ struct BrowserContent: View {
             autoExpandSingleRootIfNeeded()
         }
         .onChange(of: undoManager) { browser.undoManager = undoManager }
-        .onChange(of: browser.current?.id) { _, _ in
+        .onChange(of: browser.current?.id) { _, newID in
             // Node ids are sequential per tree, so a new level (nested
             // archive, reload after an edit) reuses them for other folders.
             expandedRoots = []
+            renaming = nil
+            hoveredDropTarget = nil
+            if inlineRenamingID == nil || inlineRenamingLevelID != newID {
+                clearInlineRenaming()
+            }
             autoExpandSingleRootIfNeeded()
+        }
+        .onChange(of: browser.current?.folderPath) { _, _ in
+            clearTransientEditing()
         }
         .onChange(of: browser.previewURL) { _, url in
             // Closing Quick Look forgets the files it was paging through, so
@@ -168,6 +176,19 @@ struct BrowserContent: View {
     }
 
     // MARK: - Actions
+
+    /// A level or folder change can reuse node ids for other entries, so an
+    /// in-flight rename or drop target must not carry over.
+    private func clearTransientEditing() {
+        clearInlineRenaming()
+        renaming = nil
+        hoveredDropTarget = nil
+    }
+
+    private func clearInlineRenaming() {
+        inlineRenamingID = nil
+        inlineRenamingLevelID = nil
+    }
 
     private func autoExpandSingleRootIfNeeded() {
         guard let level = browser.current,

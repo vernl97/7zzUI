@@ -23,7 +23,7 @@ struct AdvancedSettings: View {
 
         if !draft.availableMethods.isEmpty {
             FormRow("Method:") {
-                Picker("Method:", selection: methodBinding) {
+                Picker("Method:", selection: $draft.selectedMethod) {
                     ForEach(draft.availableMethods) { method in
                         Text(method.title).tag(method)
                     }
@@ -67,17 +67,6 @@ struct AdvancedSettings: View {
             }
             .labelsHidden()
         }
-    }
-
-    /// Choosing a method resets the dictionary: sizes do not carry over
-    /// between LZMA and PPMd.
-    private var methodBinding: Binding<CompressionMethod> {
-        Binding(
-            get: { draft.profile.effectiveMethod ?? draft.availableMethods[0] },
-            set: { method in
-                if method != draft.profile.effectiveMethod { draft.profile.dictionary = nil }
-                draft.profile.method = method
-            })
     }
 
     private var defaultDictionary: UInt64? {

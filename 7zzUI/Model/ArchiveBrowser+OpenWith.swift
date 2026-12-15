@@ -42,6 +42,9 @@ extension ArchiveBrowser {
         guard !node.isDirectory else { return [] }
         let ext = (node.name as NSString).pathExtension
         guard !ext.isEmpty, let type = UTType(filenameExtension: ext) else { return [] }
+        let cacheKey = ext.lowercased()
+        if let cached = openWithApplications[cacheKey] { return cached }
+
         // A file, not just a name: Launch Services ignores a URL that is not
         // there. It is gone before the menu closes.
         try? FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
@@ -58,7 +61,9 @@ extension ArchiveBrowser {
         if applications.isEmpty, let fallback = NSWorkspace.shared.urlForApplication(toOpen: type) {
             applications = [fallback]
         }
-        return Array(applications.prefix(Self.applicationLimit))
+        let result = Array(applications.prefix(Self.applicationLimit))
+        openWithApplications[cacheKey] = result
+        return result
     }
 
     /// Long enough for every app someone might want, short enough to stay a

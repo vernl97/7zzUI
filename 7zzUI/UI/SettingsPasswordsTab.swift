@@ -57,8 +57,8 @@ struct SettingsPasswordsTab: View {
         } message: {
             Text("The archives will ask for their passwords again.")
         }
-        .onAppear {
-            Task { await refresh() }
+        .task {
+            await refresh()
         }
         // Passwords can also be saved from a prompt while Settings is open;
         // coming back to the window is when the list can have changed.

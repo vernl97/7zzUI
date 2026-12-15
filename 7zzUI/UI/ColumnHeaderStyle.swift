@@ -19,7 +19,9 @@ extension View {
     func finderTableStyle(iconSize: CGFloat? = nil) -> some View {
         self
             .tableStyle(.inset(alternatesRowBackgrounds: true))
-            .background(ColumnHeaderStyler(iconSize: iconSize))
+            .background {
+                ColumnHeaderStyler(iconSize: iconSize)
+            }
     }
 }
 
@@ -112,7 +114,7 @@ final class StylerView: NSView {
 
     func scheduleRestyle() {
         // After SwiftUI has finished updating the table's columns.
-        DispatchQueue.main.async { [weak self] in self?.restyle() }
+        Task { @MainActor [weak self] in self?.restyle() }
     }
 
     // The last visible column has no neighbour to its right, so Finder gives

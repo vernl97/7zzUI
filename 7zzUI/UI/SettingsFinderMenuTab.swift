@@ -14,12 +14,16 @@ struct SettingsFinderMenuTab: View {
         let menu = $preferences.finderMenu
         return Form {
             Section {
-                ForEach(FinderAction.allCases.filter(\.needsArchives)) { toggle($0, menu: menu) }
+                ForEach(FinderAction.allCases.filter(\.needsArchives)) { action in
+                    Toggle(action.title, isOn: menu.enabled[member: action])
+                }
             } header: {
                 Text("For archives")
             }
             Section {
-                ForEach(FinderAction.allCases.filter { !$0.needsArchives }) { toggle($0, menu: menu) }
+                ForEach(FinderAction.allCases.filter { !$0.needsArchives }) { action in
+                    Toggle(action.title, isOn: menu.enabled[member: action])
+                }
             } header: {
                 Text("For any file or folder")
             } footer: {
@@ -42,19 +46,5 @@ struct SettingsFinderMenuTab: View {
             }
         }
         .formStyle(.grouped)
-    }
-
-    private func toggle(_ action: FinderAction, menu: Binding<FinderMenuSettings>) -> some View {
-        Toggle(
-            action.title,
-            isOn: Binding(
-                get: { menu.wrappedValue.enabled.contains(action) },
-                set: { isOn in
-                    if isOn {
-                        menu.wrappedValue.enabled.insert(action)
-                    } else {
-                        menu.wrappedValue.enabled.remove(action)
-                    }
-                }))
     }
 }

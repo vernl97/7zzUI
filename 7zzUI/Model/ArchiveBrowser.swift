@@ -45,6 +45,9 @@ final class ArchiveBrowser {
 
     /// The archive the window was opened on.
     let url: URL
+    /// Cached Open With answers per extension: the probe and Launch Services
+    /// call belong in the model, not in a menu body.
+    @ObservationIgnored var openWithApplications: [String: [URL]] = [:]
     var levels: [Level] = [] {
         didSet {
             recordVisit(leaving: oldValue)

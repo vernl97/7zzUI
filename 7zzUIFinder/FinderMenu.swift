@@ -94,9 +94,7 @@ final class FinderMenu: FIFinderSync {
         // drops one that is itself an archive's, so the title says the same.
         let stem =
             items.count == 1
-            ? (Self.looksLikeArchive(items[0])
-                ? items[0].deletingPathExtension().lastPathComponent
-                : items[0].lastPathComponent)
+            ? ArchiveExtensions.stem(of: items[0].lastPathComponent)
             : String(localized: "Archive")
         return String(localized: "Add to “\(stem).\(format)”")
     }

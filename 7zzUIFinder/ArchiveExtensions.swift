@@ -35,4 +35,21 @@ nonisolated enum ArchiveExtensions {
         let joined = (name as NSString).deletingPathExtension
         return dropped.contains((joined as NSString).pathExtension.lowercased()) ? joined : nil
     }
+
+    /// `archive.tar.gz` → `archive`, `notes.2026.zip` → `notes.2026`.
+    ///
+    /// Two passes at most, so a version number in the middle of a name
+    /// survives. `extra` carries the engine's broader list for the app; the
+    /// Finder extension has only the shared drop extensions.
+    static func stem(of name: String, dropping extra: Set<String> = []) -> String {
+        var name = joinedName(ofFirstSplitPiece: name) ?? name
+        for _ in 0..<2 {
+            let ext = (name as NSString).pathExtension.lowercased()
+            guard !ext.isEmpty, dropped.contains(ext) || extra.contains(ext) else { break }
+            let stripped = (name as NSString).deletingPathExtension
+            guard !stripped.isEmpty else { break }
+            name = stripped
+        }
+        return name
+    }
 }

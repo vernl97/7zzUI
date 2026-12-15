@@ -9,10 +9,8 @@
 import SwiftUI
 
 struct BrowserEmptySearch: View {
-    let searchText: String
-
     var body: some View {
-        ContentUnavailableView.search(text: searchText)
+        ContentUnavailableView.search
     }
 }
 

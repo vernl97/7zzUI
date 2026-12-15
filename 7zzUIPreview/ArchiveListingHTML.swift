@@ -178,9 +178,9 @@ struct ArchiveListingHTML {
         return "<img class=\"icon\" src=\"\(uri)\" width=\"16\" height=\"16\" alt=\"\" draggable=\"false\">"
     }
 
-    /// Finder icons as base64 PNGs, keyed by lowercased extension (and
-    /// `.folder`), so a page of hundreds of files converts one icon per
-    /// kind instead of one per row.
+    /// Finder icons as base64 PNGs, keyed by kind and lowercased extension,
+    /// so a page of hundreds of files converts one icon per kind instead of
+    /// one per row.
     private enum IconCache {
         /// `NSCache` is thread-safe and self-evicting; `nonisolated(unsafe)`
         /// only tells Swift 6 that, as with the thumbnail cache.
@@ -190,13 +190,13 @@ struct ArchiveListingHTML {
             let key: String
             let type: UTType
             if isDirectory {
-                key = ".folder"
+                key = "dir:"
                 type = .folder
             } else if ext.isEmpty {
-                key = ".file"
+                key = "file:"
                 type = .data
             } else {
-                key = "." + ext.lowercased()
+                key = "ext:" + ext.lowercased()
                 type = UTType(filenameExtension: ext) ?? .data
             }
             if let cached = cache.object(forKey: key as NSString) {
@@ -233,12 +233,15 @@ struct ArchiveListingHTML {
 
     /// Inline so the page still has no external assets; `currentColor`
     /// follows the light and dark secondary label colour.
-    private static let lockIcon = """
-        <svg class="lock" width="12" height="12" viewBox="0 0 16 16" role="img" aria-label="Encrypted">\
-        <path d="M4.5 7V5.25a3.5 3.5 0 0 1 7 0V7" fill="none" stroke="currentColor" \
-        stroke-width="1.5" stroke-linecap="round"/><rect x="2.75" y="7" width="10.5" height="7" \
-        rx="2" fill="currentColor"/></svg>
-        """
+    private static var lockIcon: String {
+        let label = ArchiveListingFormat.escape(String(localized: "Encrypted"))
+        return """
+            <svg class="lock" width="12" height="12" viewBox="0 0 16 16" role="img" aria-label="\(label)">\
+            <path d="M4.5 7V5.25a3.5 3.5 0 0 1 7 0V7" fill="none" stroke="currentColor" \
+            stroke-width="1.5" stroke-linecap="round"/><rect x="2.75" y="7" width="10.5" height="7" \
+            rx="2" fill="currentColor"/></svg>
+            """
+    }
 
     private static func truncationNote(_ totalCount: Int) -> String {
         String(

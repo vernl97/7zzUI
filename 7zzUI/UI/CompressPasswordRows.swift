@@ -28,7 +28,7 @@ struct CompressPasswordRows: View {
                             SecureField("Password:", text: $draft.password, prompt: Text(verbatim: ""))
                         }
                     }
-                    .textFieldStyle(.roundedBorder)
+                    .roundedTextFieldStyle()
                     .labelsHidden()
                     .focused($passwordFocused)
                     // Swapping the field view drops first responder; only the

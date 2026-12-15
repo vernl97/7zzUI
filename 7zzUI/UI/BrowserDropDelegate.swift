@@ -75,7 +75,7 @@ struct BrowserDropDelegate: DropDelegate {
             let id = Self.tag(in: rowView),
             let node = browser.current?.tree.node(id)
         else { return browser.currentFolder }
-        return node.isDirectory ? node : browser.currentFolder
+        return node.isDirectory ? node : node.parent
     }
 
     // MARK: - The table under the pointer

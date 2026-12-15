@@ -125,20 +125,21 @@ struct BrowserInspectorView: View {
         }
         .frame(maxWidth: .infinity)
 
-        HStack(spacing: 8) {
-            if !node.isDirectory {
-                Button("Open", systemImage: "arrow.up.forward.app") {
-                    Task { await browser.openInDefaultApp(node) }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                if !node.isDirectory {
+                    openButton(node)
+                    quickLookButton(node)
                 }
-                .frame(maxWidth: .infinity)
-                Button("Quick Look", systemImage: "eye") {
-                    Task { await browser.preview(node) }
-                }
-                .disabled(browser.activity != nil)
-                .frame(maxWidth: .infinity)
+                extractButton
             }
-            Button("Extract…", systemImage: "arrow.down.document", action: onExtract)
-                .frame(maxWidth: .infinity)
+            VStack(alignment: .leading, spacing: 8) {
+                if !node.isDirectory {
+                    openButton(node)
+                    quickLookButton(node)
+                }
+                extractButton
+            }
         }
         .controlSize(.small)
 
@@ -170,6 +171,26 @@ struct BrowserInspectorView: View {
         }
     }
 
+    private func openButton(_ node: ArchiveNode) -> some View {
+        Button("Open", systemImage: "arrow.up.forward.app") {
+            Task { await browser.openInDefaultApp(node) }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func quickLookButton(_ node: ArchiveNode) -> some View {
+        Button("Quick Look", systemImage: "eye") {
+            Task { await browser.preview(node) }
+        }
+        .disabled(browser.activity != nil)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var extractButton: some View {
+        Button("Extract…", systemImage: "arrow.down.document", action: onExtract)
+            .frame(maxWidth: .infinity)
+    }
+
     @ViewBuilder
     private func multiSelectionView(in level: ArchiveBrowser.Level) -> some View {
         let summary = memoizedSummary(for: level)
@@ -178,7 +199,8 @@ struct BrowserInspectorView: View {
                 .font(.system(size: 44, weight: .light))
                 .foregroundStyle(.secondary)
                 .frame(width: 64, height: 64)
-            Text(String(localized: "\(Display.count(UInt64(browser.selection.count), .item)) selected"))
+                .accessibilityHidden(true)
+            Text("\(browser.selection.count) selected")
                 .font(.headline)
                 .multilineTextAlignment(.center)
             Text("\(Display.count(UInt64(summary.files), .file)) · \(Display.bytes(summary.bytes))")

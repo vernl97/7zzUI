@@ -51,13 +51,11 @@ struct BrowserWindow: View {
         .sheet(item: $browser.passwordPrompt) { PasswordSheet(prompt: $0) }
         .alert(
             String(localized: "Could not complete the action in “\(browser.url.lastPathComponent)”"),
-            isPresented: Binding(
-                get: { browser.problem != nil },
-                set: { if !$0 { browser.problem = nil } })
-        ) {
-            Button("OK", role: .cancel) { browser.problem = nil }
-        } message: {
-            Text(browser.problem ?? "")
+            item: $browser.problem
+        ) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { problem in
+            Text(problem)
         }
         .task { await browser.open() }
         .onDisappear { browser.close() }

@@ -61,10 +61,10 @@ struct CompressOptions: View {
                 // chevron already means "show the browser".
                 DisclosureGroup(isExpanded: advancedBinding) {
                 } label: {
-                    // The title toggles too, not only the arrow.
-                    Text("Advanced")
-                        .contentShape(.rect)
-                        .onTapGesture { advancedBinding.wrappedValue.toggle() }
+                    // The title toggles too, not only the arrow, and is a
+                    // real button for keyboard and VoiceOver users.
+                    Button("Advanced") { advancedBinding.wrappedValue.toggle() }
+                        .buttonStyle(.plain)
                 }
             }
 
@@ -84,7 +84,7 @@ struct CompressOptions: View {
                     FormRow {
                         HStack(spacing: 6) {
                             TextField("Size", text: $customVolumeText, prompt: Text("50"))
-                                .textFieldStyle(.roundedBorder)
+                                .roundedTextFieldStyle()
                                 .labelsHidden()
                                 .onChange(of: customVolumeText) { applyCustomVolume() }
                             Picker("Unit", selection: $customVolumeUnit) {
@@ -110,7 +110,7 @@ struct CompressOptions: View {
                         "Parameters:", text: parametersBinding,
                         prompt: Text(verbatim: "f=BCJ2 hc=off")
                     )
-                    .textFieldStyle(.roundedBorder)
+                    .roundedTextFieldStyle()
                     .font(.body.monospaced())
                     .labelsHidden()
                     .help("Extra 7-Zip -m switches separated by spaces, e.g. f=BCJ2 hc=off or tc=on")
@@ -238,7 +238,8 @@ struct CompressOptions: View {
             } label: {
                 Image(systemName: "ellipsis.circle")
             }
-            .menuStyle(.borderlessButton)
+            .menuStyle(.button)
+            .buttonStyle(.borderless)
             .menuIndicator(.hidden)
             .fixedSize()
             .accessibilityLabel("Preset actions")
