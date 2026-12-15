@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: write
   contents: write
   pull-requests: write
 
@@ -15,9 +16,13 @@ concurrency:
 
 jobs:
   update-engine:
-    runs-on: macos-latest
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v6
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '27'
 
       - name: Check for upstream 7-Zip release
         id: bump
@@ -28,11 +33,13 @@ jobs:
       - name: Build SevenZipKit (universal Release)
         if: steps.bump.outputs.updated == 'true'
         run: |
+          # -target cannot be combined with -derivedDataPath; SYMROOT places
+          # the products where the verification step expects them.
           xcodebuild -project 7zzUI.xcodeproj \
             -target SevenZipKit \
             -configuration Release \
             -destination 'generic/platform=macOS' \
-            -derivedDataPath "$RUNNER_TEMP/dd" \
+            SYMROOT="$RUNNER_TEMP/dd/Build/Products" \
             CODE_SIGNING_ALLOWED=NO \
             build
 
@@ -136,3 +143,14 @@ jobs:
           - Linked and executed Objective-C probe verifying \`upstreamVersion == $NEW_VERSION\`, \`formats.count >= 60\`, and the 7 writable formats
           EOF
           )"
+
+      # A branch pushed with GITHUB_TOKEN does not trigger the pull_request
+      # event in ci.yml, so dispatch the full CI explicitly.
+      - name: Run CI on bump branch
+        if: steps.bump.outputs.updated == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEW_VERSION: ${{ steps.bump.outputs.new_version }}
+        run: |
+          gh workflow run ci.yml -R "${{ github.repository }}" \
+            --ref "chore/bump-7zip-$NEW_VERSION"

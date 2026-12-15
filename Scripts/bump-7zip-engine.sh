@@ -228,15 +228,6 @@ def update_engine_tests(text):
     return text
 
 
-def update_smoke_test(text):
-    return sub_once(
-        rf'check "engine reports its version"  "{re.escape(old_ver)}"',
-        f'check "engine reports its version"  "{new_ver}"',
-        text,
-        "smoke-test.sh engine version",
-    )
-
-
 def update_readme(text):
     text = sub_once(
         rf'!\[7-Zip {re.escape(old_ver)}\]\(https://img\.shields\.io/badge/7--Zip-{re.escape(old_ver)}-blue\)',
@@ -251,8 +242,16 @@ update_file("Scripts/upstream-pin.sh", update_upstream_pin)
 update_file("Vendor/7zip/UPSTREAM.txt", update_upstream_txt)
 update_file("7zzUI.xcodeproj/project.pbxproj", update_pbxproj)
 update_file("7zzUITests/SevenZip/SevenZipTests.swift", update_engine_tests)
-update_file("Scripts/smoke-test.sh", update_smoke_test)
 update_file("README.md", update_readme)
+update_file(
+    "AGENTS.md",
+    lambda text: sub_once(
+        rf'Vendor/7zip/{re.escape(old_tarball)}',
+        f'Vendor/7zip/{new_tarball}',
+        text,
+        "AGENTS.md engine tarball",
+    ),
+)
 PY
 
 write_output "updated" "true"
