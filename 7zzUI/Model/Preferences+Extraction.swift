@@ -12,6 +12,8 @@ nonisolated enum PostExtractionAction: String, CaseIterable, Identifiable, Senda
     case nothing
     case reveal
     case open
+    /// Open the destination folder only when it is not the archive's folder.
+    case openWhenDifferent
 
     var id: String { rawValue }
 
@@ -20,6 +22,8 @@ nonisolated enum PostExtractionAction: String, CaseIterable, Identifiable, Senda
         case .nothing: String(localized: "Do nothing")
         case .reveal: String(localized: "Show in Finder")
         case .open: String(localized: "Open folder")
+        case .openWhenDifferent:
+            String(localized: "Open destination folder unless next to the archive")
         }
     }
 }

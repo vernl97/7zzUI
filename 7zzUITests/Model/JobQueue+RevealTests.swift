@@ -2,8 +2,8 @@
 //  JobQueue+RevealTests.swift
 //  7zzUITests
 //
-//  Whether a finished job reveals its result in Finder: beside placements
-//  from Finder do not, a different destination does.
+//  Whether a finished job reveals its result in Finder, including extractions
+//  that land beside the archive.
 //
 
 import SevenZipKit
@@ -52,26 +52,49 @@ final class JobQueueRevealTests: XCTestCase {
 
     // MARK: - Reveal when done
 
-    func testBesidePlacementsDoNotAutoReveal() async throws {
+    func testBesidePlacementsAlsoAutoReveal() async throws {
         let archive = try await makeArchive()
 
         let besideInFolder = try XCTUnwrap(
             queue.enqueue([.extract(archive: archive, placement: .besideInFolder, fromFinder: true)]).first)
         try await finish(besideInFolder)
         XCTAssertEqual(besideInFolder.state, .finished, besideInFolder.statusLine)
-        XCTAssertFalse(besideInFolder.shouldRevealWhenDone)
+        XCTAssertTrue(besideInFolder.shouldRevealWhenDone)
 
         let beside = try XCTUnwrap(
             queue.enqueue([.extract(archive: archive, placement: .beside, fromFinder: true)]).first)
         try await finish(beside)
         XCTAssertEqual(beside.state, .finished, beside.statusLine)
-        XCTAssertFalse(beside.shouldRevealWhenDone)
+        XCTAssertTrue(beside.shouldRevealWhenDone)
 
         let inApp = try XCTUnwrap(
             queue.enqueue([.extract(archive: archive, placement: .beside, fromFinder: false)]).first)
         try await finish(inApp)
         XCTAssertEqual(inApp.state, .finished, inApp.statusLine)
         XCTAssertTrue(inApp.shouldRevealWhenDone)
+    }
+
+    func testConditionalOpensDestinationOnlyWhenDifferentFromArchive() async throws {
+        let archive = try await makeArchive()
+        var opened: [URL] = []
+        queue.openDestination = { opened.append($0) }
+        preferences.postExtractionAction = .openWhenDifferent
+
+        let beside = try XCTUnwrap(
+            queue.enqueue([.extract(archive: archive, placement: .beside, fromFinder: true)]).first)
+        try await finish(beside)
+        XCTAssertEqual(beside.state, .finished, beside.statusLine)
+        XCTAssertTrue(opened.isEmpty, "beside the archive the destination is already the archive's folder")
+
+        let otherFolder = fixtures.path("conditional-dest-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: otherFolder, withIntermediateDirectories: true)
+        preferences.destinationPolicy = .fixedFolder
+        preferences.fixedDestination = otherFolder
+
+        let elsewhere = try XCTUnwrap(queue.enqueue([.extract(archive: archive)]).first)
+        try await finish(elsewhere)
+        XCTAssertEqual(elsewhere.state, .finished, elsewhere.statusLine)
+        XCTAssertEqual(opened.map(\.standardizedFileURL), [otherFolder.standardizedFileURL])
     }
 
     func testDifferentDestinationAutoRevealsExtractedRoot() async throws {
@@ -112,6 +135,9 @@ final class JobQueueRevealTests: XCTestCase {
         defaults.set(false, forKey: "RevealWhenDone")
         defaults.set(PostExtractionAction.open.rawValue, forKey: "PostExtractionAction")
         XCTAssertEqual(Preferences(defaults: defaults).postExtractionAction, .open)
+
+        defaults.set(PostExtractionAction.openWhenDifferent.rawValue, forKey: "PostExtractionAction")
+        XCTAssertEqual(Preferences(defaults: defaults).postExtractionAction, .openWhenDifferent)
     }
 
     func testRevealWhenDoneBridgesBothWays() {

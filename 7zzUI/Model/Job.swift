@@ -157,26 +157,30 @@ final class Job: Identifiable {
         }
     }
 
-    /// Whether finishing this job should open Finder when "Show in Finder" is
-    /// enabled. Tests produce no file; extractions started from the Finder that
-    /// land beside the archive are already in the folder the person is looking
-    /// at, so only a different destination warrants opening another window.
-    /// Extractions started inside 7zzUI always reveal when enabled.
-    var shouldRevealWhenDone: Bool {
-        switch request {
-        case .test:
-            return false
-        case .compress, .extractEntries:
-            return true
-        case .extract(let archive, _, let fromFinder):
-            guard fromFinder, let destinationFolder else { return true }
-            return !Self.sameFolder(destinationFolder, archive.deletingLastPathComponent())
-        }
+    /// Whether finishing this job should apply the "After extracting" choice.
+    /// Tests produce no result; every other job does, including Finder
+    /// extractions that land beside the archive.
+    var shouldRevealWhenDone: Bool { !isTest }
+
+    /// Whether the destination is a different folder from the source archive's.
+    /// Compression has no source archive to share a folder with, so its output
+    /// destination counts as different.
+    var destinationIsDifferentFromArchive: Bool {
+        guard let destinationFolder, let archiveFolder else { return true }
+        return destinationFolder.resolvingSymlinksInPath().standardizedFileURL.pathComponents
+            != archiveFolder.resolvingSymlinksInPath().standardizedFileURL.pathComponents
     }
 
-    private static func sameFolder(_ a: URL, _ b: URL) -> Bool {
-        a.resolvingSymlinksInPath().standardizedFileURL.pathComponents
-            == b.resolvingSymlinksInPath().standardizedFileURL.pathComponents
+    /// The folder holding the source archive, for jobs that read one.
+    private var archiveFolder: URL? {
+        switch request {
+        case .extract(let archive, _, _):
+            archive.deletingLastPathComponent()
+        case .extractEntries(let selection):
+            selection.keychainURL?.deletingLastPathComponent()
+        case .compress, .test:
+            nil
+        }
     }
 
     /// Shows the result in Finder. Entries picked in a browser land straight

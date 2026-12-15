@@ -37,6 +37,9 @@ final class JobQueue {
     weak var interaction: (any JobInteraction)?
     @ObservationIgnored var onEnqueue: (([Job]) -> Void)?
     @ObservationIgnored var onIdle: (() -> Void)?
+    /// Opens the destination folder for the conditional action; tests replace
+    /// this so they do not launch Finder windows.
+    @ObservationIgnored var openDestination: (URL) -> Void = { NSWorkspace.shared.open($0) }
 
     let preferences: Preferences
     private var pumping = false
@@ -108,6 +111,12 @@ final class JobQueue {
                             NSWorkspace.shared.open(result)
                         } else {
                             job.revealResult()
+                        }
+                    case .openWhenDifferent:
+                        if job.destinationIsDifferentFromArchive,
+                            let destinationFolder = job.destinationFolder
+                        {
+                            openDestination(destinationFolder)
                         }
                     }
                 }
