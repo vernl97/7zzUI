@@ -98,7 +98,6 @@ struct AboutView: View {
             .accessibilityLabel(Text("Licence text"))
         }
         .frame(minWidth: 600, minHeight: 620)
-        .dockConfigurationWindow()
     }
 
     private var header: some View {

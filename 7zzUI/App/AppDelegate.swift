@@ -15,16 +15,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Kept for the app's lifetime: the queue observation it holds is weak.
     // periphery:ignore - never read; the retention above is the point
     private var dockProgress: DockProgress?
-    /// Owned for the app's lifetime; configuration windows register with it.
-    private var dockIconController: DockIconController?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
-        // Early enough that a hidden Dock icon never flashes at launch.
-        let preferences = AppModel.shared.preferences
-        let controller = DockIconController(preferences: preferences)
-        dockIconController = controller
-        preferences.onDockIconPolicyChange = { [weak controller] in controller?.reevaluate() }
-        controller.activate()
         // Before any window opens, even one for a file the launch came with.
         makeWindowsUnrestorable()
     }

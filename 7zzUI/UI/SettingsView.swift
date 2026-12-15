@@ -58,7 +58,6 @@ struct SettingsView: View {
             if untouched { picked = Set(handlers.filter { $0.value.isOurs }.keys) }
             refreshPermissions()
         }
-        .dockConfigurationWindow()
     }
 
     private func refreshPermissions() {

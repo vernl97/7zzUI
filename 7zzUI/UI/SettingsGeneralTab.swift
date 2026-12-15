@@ -49,18 +49,6 @@ struct SettingsGeneralTab: View {
             }
 
             Section {
-                Picker("Dock icon", selection: $preferences.dockIconPolicy) {
-                    ForEach(DockIconPolicy.allCases) { policy in
-                        Text(policy.title).tag(policy)
-                    }
-                }
-            } footer: {
-                Text(
-                    "“Always” keeps the icon in the Dock. “Only if configuration windows are open” shows it only while Settings, 7-Zip Engine, or About is open. “Never” hides it at all times."
-                )
-            }
-
-            Section {
                 formatsTable
             } header: {
                 Text("Open archives with")

@@ -86,7 +86,6 @@ struct EngineInfoView: View {
                 .help("Writable only")
             }
         }
-        .dockConfigurationWindow()
     }
 
     /// The engine's version and what it reads and writes, under the title.
