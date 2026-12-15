@@ -14608,6 +14608,52 @@
         }
       }
     },
+    "Mounted disk images count as external volumes. If Finder shows 7zzUI's icon for a volume in the sidebar, turn this off." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingebundene Disk-Images zählen als externe Volumes. Wenn der Finder in der Seitenleiste das Symbol von 7zzUI für ein Volume zeigt, schalte diese Option aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las imágenes de disco montadas cuentan como volúmenes externos. Si el Finder muestra el icono de 7zzUI para un volumen en la barra lateral, desactiva esta opción."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les images disque montées comptent comme des volumes externes. Si le Finder affiche l’icône de 7zzUI pour un volume dans la barre latérale, désactivez cette option."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le immagini disco montate contano come volumi esterni. Se il Finder mostra l’icona di 7zzUI per un volume nella barra laterale, disattiva questa opzione."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aangekoppelde schijfkopieën gelden als externe volumes. Als Finder in de zijbalk het pictogram van 7zzUI voor een volume toont, zet je deze optie uit."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zamontowane obrazy dysków liczą się jako woluminy zewnętrzne. Jeśli Finder na pasku bocznym pokazuje ikonę 7zzUI dla woluminu, wyłącz tę opcję."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As imagens de disco montadas contam como volumes externos. Se o Finder mostrar o ícone do 7zzUI para um volume na barra lateral, desative esta opção."
+          }
+        }
+      }
+    },
     "Movies" : {
       "localizations" : {
         "de" : {
@@ -19697,6 +19743,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mostrar no Finder"
+          }
+        }
+      }
+    },
+    "Show in external volumes" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In externen Volumes anzeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar en volúmenes externos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher dans les volumes externes"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra nei volumi esterni"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toon op externe volumes"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokaż na woluminach zewnętrznych"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar em volumes externos"
           }
         }
       }

@@ -86,9 +86,37 @@ nonisolated struct FinderMenuSettings: Codable, Equatable, Sendable {
     /// Everything under one "7zzUI" item, or each item in the Finder's menu
     /// itself, as 7-Zip does on Windows.
     var usesSubmenu: Bool
+    /// Watch every mounted volume, not just the boot volume. Mounted disk
+    /// images count as external volumes. Off keeps the menu on the boot volume
+    /// only, which avoids a Finder bug that replaces those volumes' sidebar
+    /// icons with 7zzUI's icon.
+    var showsInExternalVolumes: Bool
 
     static let standard = FinderMenuSettings(
-        enabled: Set(FinderAction.allCases.filter(\.isOnByDefault)), usesSubmenu: true)
+        enabled: Set(FinderAction.allCases.filter(\.isOnByDefault)), usesSubmenu: true,
+        showsInExternalVolumes: true)
+
+    static let changedNotification = "com.lahloh.7zzUI.FinderMenuSettingsChanged"
+
+    init(enabled: Set<FinderAction>, usesSubmenu: Bool, showsInExternalVolumes: Bool = true) {
+        self.enabled = enabled
+        self.usesSubmenu = usesSubmenu
+        self.showsInExternalVolumes = showsInExternalVolumes
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case enabled, usesSubmenu, showsInExternalVolumes
+    }
+
+    /// Settings saved before the external-volumes choice existed keep the menu
+    /// where it always was.
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        enabled = try container.decode(Set<FinderAction>.self, forKey: .enabled)
+        usesSubmenu = try container.decode(Bool.self, forKey: .usesSubmenu)
+        showsInExternalVolumes =
+            try container.decodeIfPresent(Bool.self, forKey: .showsInExternalVolumes) ?? true
+    }
 
     private static var file: URL? {
         FinderHandoff.directory?.deletingLastPathComponent().appending(component: "Finder Menu Items.json")
@@ -107,12 +135,28 @@ nonisolated struct FinderMenuSettings: Codable, Equatable, Sendable {
         try? FileManager.default.createDirectory(
             at: file.deletingLastPathComponent(),
             withIntermediateDirectories: true)
-        try? JSONEncoder().encode(self).write(to: file, options: .atomic)
+        do {
+            try JSONEncoder().encode(self).write(to: file, options: .atomic)
+        } catch {
+            return
+        }
+        // The extension may already be running; ask it to re-read its scope.
+        CFNotificationCenterPostNotification(
+            CFNotificationCenterGetDarwinNotifyCenter(),
+            CFNotificationName(Self.changedNotification as CFString),
+            nil, nil, true)
     }
 
     /// The actions to show for a selection, in menu order.
     func actions(forArchives allArchives: Bool) -> [FinderAction] {
         FinderAction.allCases.filter { enabled.contains($0) && (allArchives || !$0.needsArchives) }
+    }
+
+    /// The folders Finder asks this extension about. `/` covers the boot volume.
+    func directoryURLs(mountedVolumes: [URL]) -> Set<URL> {
+        let bootVolume = URL(filePath: "/")
+        guard showsInExternalVolumes else { return [bootVolume] }
+        return Set(mountedVolumes).union([bootVolume])
     }
 }
 

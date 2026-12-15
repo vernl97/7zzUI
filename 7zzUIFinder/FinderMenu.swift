@@ -13,6 +13,10 @@ import AppKit
 import FinderSync
 import OSLog
 
+private let finderMenuSettingsChanged: CFNotificationCallback = { _, _, _, _, _ in
+    Task { @MainActor in FinderMenu.updateDirectories() }
+}
+
 final class FinderMenu: FIFinderSync {
     /// The bundle that carries this extension: `7zzUI.app/Contents/PlugIns/…`.
     private let appURL = Bundle.main.bundleURL
@@ -22,9 +26,6 @@ final class FinderMenu: FIFinderSync {
 
     override init() {
         super.init()
-        // The whole file system, so the menu is there wherever the Finder is.
-        // "/" alone stops at the boot volume; other disks are added as they
-        // come and go.
         Self.updateDirectories()
         FinderMenuHeartbeat.beat(always: true)
         let center = NSWorkspace.shared.notificationCenter
@@ -33,15 +34,25 @@ final class FinderMenu: FIFinderSync {
                 Self.updateDirectories()
             }
         }
+        CFNotificationCenterAddObserver(
+            CFNotificationCenterGetDarwinNotifyCenter(),
+            nil,
+            finderMenuSettingsChanged,
+            FinderMenuSettings.changedNotification as CFString,
+            nil,
+            .deliverImmediately)
     }
 
-    // Static so the @Sendable observer above needs no non-Sendable `self`.
-    private static func updateDirectories() {
+    // Static so the @Sendable observers above need no non-Sendable `self`.
+    fileprivate static func updateDirectories() {
+        let settings = FinderMenuSettings.load()
         let volumes =
-            FileManager.default.mountedVolumeURLs(
+            settings.showsInExternalVolumes
+            ? FileManager.default.mountedVolumeURLs(
                 includingResourceValuesForKeys: nil,
                 options: [.skipHiddenVolumes]) ?? []
-        FIFinderSyncController.default().directoryURLs = Set(volumes + [URL(filePath: "/")])
+            : []
+        FIFinderSyncController.default().directoryURLs = settings.directoryURLs(mountedVolumes: volumes)
     }
 
     // MARK: - Menu

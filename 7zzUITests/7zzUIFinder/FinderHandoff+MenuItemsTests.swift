@@ -17,6 +17,7 @@ final class FinderHandoffMenuItemsTests: XCTestCase {
 
         XCTAssertEqual(settings.enabled, [.extract, .browse, .test, .compress, .checksums])
         XCTAssertTrue(settings.usesSubmenu)
+        XCTAssertTrue(settings.showsInExternalVolumes)
     }
 
     func testArchiveCommandsAreLeftOutOfASelectionThatIsNotAllArchives() {
@@ -36,13 +37,37 @@ final class FinderHandoffMenuItemsTests: XCTestCase {
     }
 
     func testSettingsSurviveEncoding() throws {
-        let settings = FinderMenuSettings(enabled: [.extractToFolder, .compress7z], usesSubmenu: false)
+        let settings = FinderMenuSettings(
+            enabled: [.extractToFolder, .compress7z], usesSubmenu: false,
+            showsInExternalVolumes: false)
 
         let decoded = try JSONDecoder().decode(
             FinderMenuSettings.self,
             from: JSONEncoder().encode(settings))
 
         XCTAssertEqual(decoded, settings)
+    }
+
+    func testSettingsWithoutTheExternalVolumesChoiceKeepTheMenuThere() throws {
+        let legacy = Data(#"{"enabled":["extract"],"usesSubmenu":false}"#.utf8)
+
+        let decoded = try JSONDecoder().decode(FinderMenuSettings.self, from: legacy)
+
+        XCTAssertEqual(decoded.enabled, [.extract])
+        XCTAssertFalse(decoded.usesSubmenu)
+        XCTAssertTrue(decoded.showsInExternalVolumes)
+    }
+
+    func testOtherVolumesAreWatchedOnlyWhenAllowed() {
+        let root = URL(filePath: "/")
+        let volume = URL(filePath: "/Volumes/Archive")
+        let settings = FinderMenuSettings(
+            enabled: [.extract], usesSubmenu: true, showsInExternalVolumes: true)
+        var restricted = settings
+        restricted.showsInExternalVolumes = false
+
+        XCTAssertEqual(settings.directoryURLs(mountedVolumes: [volume]), [root, volume])
+        XCTAssertEqual(restricted.directoryURLs(mountedVolumes: [volume]), [root])
     }
 
     func testOnlyTheOneClickCompressionsNameAFormat() {

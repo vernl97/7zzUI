@@ -29,10 +29,16 @@ struct SettingsFinderMenuTab: View {
             }
             Section {
                 Toggle("Group the items under 7zzUI", isOn: menu.usesSubmenu)
+                Toggle("Show in external volumes", isOn: menu.showsInExternalVolumes)
             } footer: {
-                Text(
-                    "Changes show the next time you right-click in the Finder. Turn on 7zzUI's Finder extension in Permissions if the menu is missing."
-                )
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(
+                        "Mounted disk images count as external volumes. If Finder shows 7zzUI's icon for a volume in the sidebar, turn this off."
+                    )
+                    Text(
+                        "Changes show the next time you right-click in the Finder. Turn on 7zzUI's Finder extension in Permissions if the menu is missing."
+                    )
+                }
             }
         }
         .formStyle(.grouped)
