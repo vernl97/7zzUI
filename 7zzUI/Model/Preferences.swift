@@ -60,6 +60,21 @@ nonisolated enum AppearanceChoice: String, CaseIterable, Identifiable, Sendable 
     }
 }
 
+/// When the app shows its Dock icon.
+nonisolated enum DockIconPolicy: String, CaseIterable, Identifiable, Sendable {
+    case always, onlyIfConfigurationWindowsOpen, never
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .always: String(localized: "Always")
+        case .onlyIfConfigurationWindowsOpen: String(localized: "Only if configuration windows are open")
+        case .never: String(localized: "Never")
+        }
+    }
+}
+
 @MainActor @Observable
 final class Preferences {
     /// Injectable so tests get their own suite instead of editing the
@@ -69,12 +84,10 @@ final class Preferences {
     var destinationPolicy: DestinationPolicy {
         didSet { defaults.set(destinationPolicy.rawValue, forKey: "DestinationPolicy") }
     }
-
     /// Only meaningful for `.fixedFolder`.
     var fixedDestination: URL? {
         didSet { defaults.set(fixedDestination?.path(percentEncoded: false), forKey: "FixedDestination") }
     }
-
     /// What to do when an extracted file's name is already taken.
     ///
     /// `.ask` is deliberately not offered: a per-file modal in the middle of a
@@ -83,52 +96,42 @@ final class Preferences {
     var overwritePolicy: SZKOverwritePolicy {
         didSet { defaults.set(overwritePolicy.rawValue, forKey: "OverwritePolicy") }
     }
-
     /// The profile the compress sheet starts from: the one used last.
     var profileID: UUID {
         didSet { defaults.set(profileID.uuidString, forKey: "CompressionProfile") }
     }
-
     /// Profiles the person saved. The three built-in ones are not stored.
     private(set) var savedProfiles: [CompressionProfile] {
         didSet { defaults.set(try? JSONEncoder().encode(savedProfiles), forKey: "SavedProfiles") }
     }
-
     /// Leave out the files macOS scatters everywhere — `.DS_Store`, `._*`
     /// resource forks and the like — when compressing.
     var excludesSystemFiles: Bool {
         didSet { defaults.set(excludesSystemFiles, forKey: "ExcludesSystemFiles") }
     }
-
     /// The names that means, editable.
     var excludedNames: [String] {
         didSet { defaults.set(excludedNames, forKey: "ExcludedNames") }
     }
-
     /// Store symbolic links as links; off follows them and stores the target.
     var storesSymbolicLinks: Bool {
         didSet { defaults.set(storesSymbolicLinks, forKey: "StoresSymbolicLinks") }
     }
-
     /// Store further hard links to a file as links rather than copies.
     var storesHardLinks: Bool {
         didSet { defaults.set(storesHardLinks, forKey: "StoresHardLinks") }
     }
-
     static let defaultExcludedNames = [
         ".DS_Store", "._*", ".Spotlight-V100", ".Trashes", ".fseventsd", ".TemporaryItems",
         ".DocumentRevisions-V100", "Icon\r",
     ]
-
     var defaultFormat: String {
         didSet { defaults.set(defaultFormat, forKey: "DefaultFormat") }
     }
-
     /// Whether the password prompt offers to remember the password at all.
     var offersKeychain: Bool {
         didSet { defaults.set(offersKeychain, forKey: "OffersKeychain") }
     }
-
     /// Double-click in the Finder: open a browser (the default), or unpack
     /// at once. A drop
     /// on the window always extracts — that gesture already says what it
@@ -136,26 +139,31 @@ final class Preferences {
     var openAction: OpenAction {
         didSet { defaults.set(openAction.rawValue, forKey: "OpenAction") }
     }
-
     /// Adding a file whose name an archive already has: replace the entry
     /// only when the file on disk is newer. Off means the file always wins.
     var onlyReplaceOlder: Bool {
         didSet { defaults.set(onlyReplaceOlder, forKey: "OnlyReplaceOlder") }
     }
-
     var appearance: AppearanceChoice {
         didSet {
             defaults.set(appearance.rawValue, forKey: "Appearance")
             applyAppearance()
         }
     }
-
+    /// When the app shows a Dock icon.
+    var dockIconPolicy: DockIconPolicy {
+        didSet {
+            defaults.set(dockIconPolicy.rawValue, forKey: "DockIconPolicy")
+            onDockIconPolicyChange?()
+        }
+    }
+    /// Called by the app delegate to reassess the Dock icon at once.
+    @ObservationIgnored var onDockIconPolicyChange: (() -> Void)?
     /// What to do with a finished job's result: nothing, show it in the
     /// Finder, or open it when it is a folder.
     var postExtractionAction: PostExtractionAction {
         didSet { defaults.set(postExtractionAction.rawValue, forKey: "PostExtractionAction") }
     }
-
     /// The old two-way switch, kept so every existing caller and test that
     /// only knows "show it or not" compiles unchanged. "Open folder" shows
     /// the result too; only "Do nothing" does not.
@@ -163,7 +171,6 @@ final class Preferences {
         get { postExtractionAction != .nothing }
         set { postExtractionAction = newValue ? .reveal : .nothing }
     }
-
     /// Move the source archive to the Trash once it was unpacked cleanly.
     var trashesArchiveAfterExtracting: Bool {
         didSet { defaults.set(trashesArchiveAfterExtracting, forKey: "TrashesArchiveAfterExtracting") }
@@ -204,13 +211,13 @@ final class Preferences {
             "RevealWhenDone": true,
             "OpenAction": OpenAction.browse.rawValue,
             "OnlyReplaceOlder": false,
+            "DockIconPolicy": DockIconPolicy.always.rawValue,
         ])
         destinationPolicy =
             DestinationPolicy(
                 rawValue: defaults.string(forKey: "DestinationPolicy") ?? "") ?? .besideArchive
-        fixedDestination = defaults.string(forKey: "FixedDestination").map {
-            URL(filePath: $0, directoryHint: .isDirectory)
-        }
+        fixedDestination = defaults.string(forKey: "FixedDestination")
+            .map { URL(filePath: $0, directoryHint: .isDirectory) }
         overwritePolicy =
             SZKOverwritePolicy(
                 rawValue: defaults.integer(forKey: "OverwritePolicy")) ?? .autoRename
@@ -229,17 +236,15 @@ final class Preferences {
         // Older builds only knew a yes/no "Show in Finder", so the first
         // launch after the upgrade starts from that answer. Not written back:
         // until the person chooses, the old switch is the only truth there is.
-        if let stored = defaults.string(forKey: "PostExtractionAction"),
-            let action = PostExtractionAction(rawValue: stored)
-        {
-            postExtractionAction = action
-        } else {
-            postExtractionAction = defaults.bool(forKey: "RevealWhenDone") ? .reveal : .nothing
-        }
+        let storedAction = defaults.string(forKey: "PostExtractionAction")
+            .flatMap(PostExtractionAction.init(rawValue:))
+        postExtractionAction =
+            storedAction ?? (defaults.bool(forKey: "RevealWhenDone") ? .reveal : .nothing)
         trashesArchiveAfterExtracting = defaults.bool(forKey: "TrashesArchiveAfterExtracting")
         openAction = OpenAction(rawValue: defaults.string(forKey: "OpenAction") ?? "") ?? .browse
         onlyReplaceOlder = defaults.bool(forKey: "OnlyReplaceOlder")
         appearance = AppearanceChoice(rawValue: defaults.string(forKey: "Appearance") ?? "") ?? .system
+        dockIconPolicy = DockIconPolicy(rawValue: defaults.string(forKey: "DockIconPolicy") ?? "") ?? .always
         hasShownWelcome = defaults.bool(forKey: "HasShownWelcome")
         finderMenu =
             defaults.data(forKey: "FinderMenu")
