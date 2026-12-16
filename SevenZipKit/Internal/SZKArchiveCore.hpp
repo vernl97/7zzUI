@@ -185,6 +185,12 @@ struct ExtractOptions {
     /// a crafted file can ask for more than the machine has and get the app
     /// killed. 0 means half of physical memory.
     std::uint64_t memoryLimit = 0;
+    /// Maximum decoder threads for this extraction. 0 means automatic/no
+    /// extra limit; a positive value is passed as the global `mt` property
+    /// through ISetProperties, the same hook upstream 7-Zip's extractor uses.
+    /// Only handlers that honour `mt` for decoding (7z, zip, bzip2, xz) are
+    /// affected; formats without that property stay at their own defaults.
+    std::uint32_t threadLimit = 0;
     /// Hash every entry as it decodes, with these engine method names. Used
     /// with `testOnly` by HashEntries; empty for no hashing.
     std::vector<std::string> hashMethods;
@@ -273,7 +279,8 @@ public:
     Result Test(const std::vector<std::uint32_t> &indices,
                 const ProgressHandler &progress,
                 const PasswordProvider &password,
-                ExtractOutcome &outcome);
+                ExtractOutcome &outcome,
+                std::uint32_t threadLimit = 0);
 
 private:
     friend struct Rewriter;

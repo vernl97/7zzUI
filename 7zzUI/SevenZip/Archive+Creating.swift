@@ -26,6 +26,8 @@ nonisolated extension Archive {
         encryptsHeader: Bool = false,
         volumeSize: UInt64 = 0,
         methodProperties: [String: String]? = nil,
+        threadLimit: Int? = nil,
+        qos: OperationQoS? = nil,
         excluding excludedNames: [String] = [],
         storesSymbolicLinks: Bool = true,
         storesHardLinks: Bool = true,
@@ -41,18 +43,22 @@ nonisolated extension Archive {
         options.password = password
         options.encryptsHeader = encryptsHeader
         options.volumeSize = volumeSize
-        options.methodProperties = methodProperties
+        options.methodProperties = ThreadLimit.cappedMethodProperties(
+            methodProperties, limit: threadLimit)
+        options.threadLimit = ThreadLimit.optionValue(threadLimit)
 
         return try await withTaskCancellationState(pauseGate: pauseGate) { isCancelled in
             try await withCheckedThrowingContinuation { continuation in
                 openQueue.async {
+                    qos?.applyToCurrentThread()
                     do {
                         var outcome: SZKOutcome?
                         try SZKArchive.createArchive(
                             at: url,
                             from: sources,
                             options: options,
-                            progress: progressBridge(isCancelled, onProgress, pauseGate: pauseGate),
+                            progress: progressBridge(
+                                isCancelled, onProgress, pauseGate: pauseGate, qos: qos),
                             outcome: &outcome)
                         continuation.resume(returning: ArchiveOutcome(outcome ?? SZKOutcome()))
                     } catch {

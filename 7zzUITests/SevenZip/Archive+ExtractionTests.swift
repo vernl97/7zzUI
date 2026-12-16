@@ -48,6 +48,50 @@ final class ArchiveExtractionTests: XCTestCase {
         XCTAssertEqual(written.sorted(), ["tree", "tree/hello.txt"])
     }
 
+    func testExtractionWithThreadLimitStillRoundTrips() async throws {
+        let url = fixtures.path("thread-limit.7z")
+        try await Archive.create(at: url, from: [fixtures.tree], format: "7z")
+        let archive = try await Archive.open(url)
+
+        for limit in [nil, 0, 1, 2] as [Int?] {
+            let label = limit.map(String.init) ?? "auto"
+            let destination = fixtures.path("out-thread-\(label)")
+            let outcome = try await archive.extract(to: destination, threadLimit: limit)
+            XCTAssertTrue(outcome.entryErrors.isEmpty, "\(outcome.entryErrors)")
+            XCTAssertEqual(
+                Fixtures.differences(
+                    between: fixtures.tree,
+                    and: destination.appendingPathComponent("tree")),
+                [], "threadLimit \(limit.map(String.init) ?? "nil")")
+        }
+    }
+
+    func testReusingAnArchiveResetsThreadLimitAcrossMixedOrders() async throws {
+        for format in ["7z", "zip"] {
+            let url = fixtures.path("thread-reuse.\(format)")
+            try await Archive.create(at: url, from: [fixtures.tree], format: format)
+            let archive = try await Archive.open(url)
+
+            // Limit -> automatic -> limit -> automatic: reusing one archive
+            // must reset the handler's sticky mt state every time.
+            let order: [(String, Int?)] = [
+                ("one", 1), ("nil", nil), ("two", 2), ("zero", 0), ("one-again", 1),
+            ]
+            for (label, limit) in order {
+                let destination = fixtures.path("out-reuse-\(format)-\(label)")
+                let outcome = try await archive.extract(to: destination, threadLimit: limit)
+                XCTAssertTrue(
+                    outcome.entryErrors.isEmpty,
+                    "\(format) \(label): \(outcome.entryErrors)")
+                XCTAssertEqual(
+                    Fixtures.differences(
+                        between: fixtures.tree,
+                        and: destination.appendingPathComponent("tree")),
+                    [], "\(format) \(label)")
+            }
+        }
+    }
+
     func testFlatteningDropsTheDirectoryStructure() async throws {
         let url = fixtures.path("flat.7z")
         try await Archive.create(at: url, from: [fixtures.tree], format: "7z")

@@ -49,12 +49,19 @@ extension JobQueue {
             && output == request.output
             && FileManager.default.fileExists(atPath: output.path(percentEncoded: false))
         let destination = output
+        var reserved: [String] = []
         if replacing {
             output = output.deletingLastPathComponent()
                 .appending(component: ".7zzUI-\(UUID().uuidString)-\(output.lastPathComponent)")
         } else {
-            output = ArchiveNaming.unique(output, splitIntoVolumes: request.volumeSize > 0)
+            output = ArchiveNaming.unique(
+                output, splitIntoVolumes: request.volumeSize > 0,
+                isReserved: { self.isDestinationReserved($0) })
+            var paths = [output]
+            if request.volumeSize > 0 { paths.append(output.appendingPathExtension("001")) }
+            reserved = reserveDestinations(paths)
         }
+        defer { releaseDestinations(reserved) }
         var built = false
         defer {
             if replacing && !built { try? FileManager.default.removeItem(at: output) }
@@ -77,6 +84,8 @@ extension JobQueue {
             encryptsHeader: request.encryptsHeader,
             volumeSize: request.volumeSize,
             methodProperties: request.profile.methodProperties,
+            threadLimit: threadLimitForOperation(),
+            qos: job.operationQoS,
             excluding: request.excludedNames,
             storesSymbolicLinks: request.storesSymbolicLinks,
             storesHardLinks: request.storesHardLinks,

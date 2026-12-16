@@ -56,7 +56,14 @@ struct CreateOptions {
 
     /// Raw `-m` properties for anything the fields above do not cover, e.g.
     /// {"m", "PPMd"} or {"s", "off"}. Applied after the fields, so these win.
+    /// When `threadLimit` is positive, global `mt` entries here are folded
+    /// into a single capped one, but other properties keep this precedence.
     std::vector<std::pair<std::string, std::string>> methodProperties;
+
+    /// Maximum compression threads. 0 means automatic/no extra limit; a
+    /// positive value sets the global `mt` method property to that cap, or to
+    /// a smaller positive `mt` already supplied in `methodProperties`.
+    std::uint32_t threadLimit = 0;
 
     /// Names left out wherever they occur, with `*` and `?` wildcards:
     /// ".DS_Store", "._*". Matched against each name, not the whole path.
@@ -111,6 +118,14 @@ struct ModifyOptions {
     /// 7z keeps an encrypted entry list encrypted on its own when a password
     /// is set, so there is no header switch here.
     std::string password;
+
+    /// Maximum threads for any entries the rewrite has to compress or decode.
+    /// 0 means automatic; a positive value sets the handler's global `mt`
+    /// property through ISetProperties before UpdateItems. Renames and
+    /// unchanged entries are copied without recompressing, so they do not use
+    /// worker threads; formats whose update handler ignores `mt` (or exposes
+    /// no ISetProperties) are unaffected and cannot be capped.
+    std::uint32_t threadLimit = 0;
 };
 
 /// What adding does with a file whose path is already in the archive.

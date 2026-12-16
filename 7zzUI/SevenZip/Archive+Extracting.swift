@@ -25,6 +25,8 @@ nonisolated extension Archive {
         paths: SZKPathPolicy = .fullPaths,
         relativeToCommonParent: Bool = false,
         overwrite: SZKOverwritePolicy = .autoRename,
+        threadLimit: Int? = nil,
+        qos: OperationQoS? = nil,
         password: PasswordProvider? = nil,
         pauseGate: PauseGate? = nil,
         onOverwrite: (@Sendable (SZKOverwriteRequest) -> SZKOverwriteDecision)? = nil,
@@ -34,8 +36,9 @@ nonisolated extension Archive {
         options.paths = paths
         options.relativeToCommonParent = relativeToCommonParent
         options.overwrite = overwrite
+        options.threadLimit = ThreadLimit.optionValue(threadLimit)
 
-        return try await run(pauseGate: pauseGate) { archive, progress in
+        return try await run(pauseGate: pauseGate, qos: qos) { archive, progress in
             var outcome: SZKOutcome?
             try archive.extractIndexes(
                 selection,

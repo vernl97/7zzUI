@@ -136,11 +136,13 @@ extension ArchiveBrowser {
         while true {
             let activity = BrowserActivity(title: String(localized: "Unpacking “\(node.name)”"))
             let attempt = password
+            let threadLimit = preferences.maxThreadsPerOperation
             let result: Result<ArchiveOutcome, any Error> = await perform(activity) {
                 try await level.archive.extract(
                     indexes, to: folder,
                     paths: node.isDirectory ? .fullPaths : .flatten,
                     overwrite: .overwrite,
+                    threadLimit: threadLimit,
                     password: self.provider(attempt),
                     onProgress: self.progressSink(activity))
             }

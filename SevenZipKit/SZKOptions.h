@@ -66,6 +66,12 @@ typedef NS_ENUM(NSInteger, SZKOverwriteDecision) {
 /// memory.
 @property (nonatomic) uint64_t memoryLimit;
 
+/// Maximum decoder threads for this extraction. 0 (the default) is automatic,
+/// with no extra limit; a positive value caps the handlers that support
+/// 7-Zip's global `mt` extraction property (7z, zip, bzip2, xz). Handlers
+/// that are single-threaded or ignore `mt` are unaffected.
+@property (nonatomic) NSInteger threadLimit;
+
 - (instancetype)initWithDestinationDirectory:(NSURL *)destinationDirectory;
 - (instancetype)init NS_UNAVAILABLE;
 @end
@@ -120,6 +126,12 @@ typedef NS_ENUM(NSInteger, SZKCompressionLevel) {
 /// Store further hard links to a file as links (the default) rather than as
 /// copies of it.
 @property (nonatomic) BOOL storesHardLinks;
+
+/// Maximum compression threads for this operation. 0 (the default) is
+/// automatic, with no extra limit; a positive value caps the engine's `mt`
+/// property for the whole archive and for methods that do not set their own.
+/// A smaller positive `mt` in `methodProperties` wins.
+@property (nonatomic) NSInteger threadLimit;
 
 @end
 

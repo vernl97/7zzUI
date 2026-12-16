@@ -85,6 +85,8 @@ struct ContentView: View {
                 }
             }
         }
+        // Until this sheet closes, later prompts for this window wait in
+        // AppModel's queue, so a concurrent job's continuation is not lost.
         .sheet(item: $model.mainPasswordPrompt) { PasswordSheet(prompt: $0) }
         // The system save panel, not a SwiftUI sheet: see CompressPanel.
         .background {

@@ -15,6 +15,7 @@
         _paths = SZKPathPolicyFullPaths;
         // Renaming the incoming file is the one default that cannot lose data.
         _overwrite = SZKOverwritePolicyAutoRename;
+        _threadLimit = 0;
     }
     return self;
 }
@@ -27,6 +28,7 @@
     copy.overwrite = _overwrite;
     copy.relativeToCommonParent = _relativeToCommonParent;
     copy.memoryLimit = _memoryLimit;
+    copy.threadLimit = _threadLimit;
     return copy;
 }
 
@@ -41,6 +43,7 @@
         _level = SZKCompressionLevelNormal;
         _storesSymbolicLinks = YES;
         _storesHardLinks = YES;
+        _threadLimit = 0;
     }
     return self;
 }
@@ -57,6 +60,7 @@
     copy.excludedNamePatterns = _excludedNamePatterns;
     copy.storesSymbolicLinks = _storesSymbolicLinks;
     copy.storesHardLinks = _storesHardLinks;
+    copy.threadLimit = _threadLimit;
     return copy;
 }
 
