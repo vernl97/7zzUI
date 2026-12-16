@@ -26476,6 +26476,52 @@
         }
       }
     },
+    "Extract Anyway" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trotzdem entpacken"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraer de todos modos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraire quand même"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estrai comunque"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pak toch uit"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rozpakuj mimo to"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extrair mesmo assim"
+          }
+        }
+      }
+    },
     "Extract Archive" : {
       "localizations" : {
         "de" : {
@@ -26564,6 +26610,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ficheiros"
+          }
+        }
+      }
+    },
+    "Files without a known archive extension are checked for an archive signature before they are sorted." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dateien ohne bekannte Archivdateiendung werden auf eine Archivsignatur geprüft, bevor sie einsortiert werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los archivos sin una extensión de archivo conocida se comprueban en busca de una firma de archivo comprimido antes de clasificarlos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les fichiers dont l’extension d’archive n’est pas connue sont examinés à la recherche d’une signature d’archive avant d’être triés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I file senza un’estensione di archivio nota vengono controllati alla ricerca di una firma di archivio prima di essere ordinati."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestanden zonder bekende archievextensie worden gecontroleerd op een archiefhandtekening voordat ze worden gesorteerd."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pliki bez znanego rozszerzenia archiwum są sprawdzane pod kątem sygnatury archiwum, zanim zostaną posortowane."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os ficheiros sem uma extensão de arquivo conhecida são verificados quanto a uma assinatura de arquivo antes de serem ordenados."
           }
         }
       }
@@ -26978,6 +27070,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir pasta de destino exceto se estiver junto ao arquivo"
+          }
+        }
+      }
+    },
+    "Recognize archives by their contents" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archive an ihrem Inhalt erkennen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconocer archivos comprimidos por su contenido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconnaître les archives à leur contenu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riconosci gli archivi dal loro contenuto"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herken archieven aan hun inhoud"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rozpoznawaj archiwa po ich zawartości"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconhecer arquivos pelo seu conteúdo"
           }
         }
       }

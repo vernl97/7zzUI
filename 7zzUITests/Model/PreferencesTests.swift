@@ -56,4 +56,27 @@ final class PreferencesTests: XCTestCase {
             true)
         XCTAssertTrue(Preferences(defaults: defaults).bringToFrontOnTaskStart)
     }
+
+    func testDetectArchiveContentDefaultsToTrueWhenKeyIsMissing() {
+        XCTAssertNil(defaults.persistentDomain(forName: suiteName)?["DetectArchiveContent"])
+        let preferences = Preferences(defaults: defaults)
+        XCTAssertTrue(preferences.detectsArchiveContent)
+    }
+
+    func testDetectArchiveContentPersistsToExactKeyAndReloads() {
+        let preferences = Preferences(defaults: defaults)
+        preferences.detectsArchiveContent = false
+
+        XCTAssertEqual(
+            defaults.persistentDomain(forName: suiteName)?["DetectArchiveContent"] as? Bool,
+            false)
+        XCTAssertFalse(Preferences(defaults: defaults).detectsArchiveContent)
+
+        preferences.detectsArchiveContent = true
+
+        XCTAssertEqual(
+            defaults.persistentDomain(forName: suiteName)?["DetectArchiveContent"] as? Bool,
+            true)
+        XCTAssertTrue(Preferences(defaults: defaults).detectsArchiveContent)
+    }
 }

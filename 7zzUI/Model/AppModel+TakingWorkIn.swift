@@ -15,15 +15,45 @@ import UniformTypeIdentifiers
 extension AppModel {
     // MARK: - Taking work in
 
+    /// What a set of URLs means: archives (by extension or, when enabled, by
+    /// content) and everything else, each in their original relative order.
+    private struct ArchiveClassification: Sendable {
+        var archives: [URL]
+        var others: [URL]
+    }
+
+    /// Extension first; then, for non-directory files and only when the
+    /// preference allows it, the archive's signature checked off the main
+    /// actor. Directories are never sniffed.
+    private func classifyArchives(_ urls: [URL]) async -> ArchiveClassification {
+        let detectsContent = preferences.detectsArchiveContent
+        return await Task.detached(priority: .userInitiated) {
+            var classification = ArchiveClassification(archives: [], others: [])
+            for url in urls {
+                if ArchiveNaming.looksLikeArchive(url) {
+                    classification.archives.append(url)
+                } else if detectsContent, !ArchiveNaming.isDirectory(url),
+                    ArchiveContent.hasArchiveSignature(at: url)
+                {
+                    classification.archives.append(url)
+                } else {
+                    classification.others.append(url)
+                }
+            }
+            return classification
+        }.value
+    }
+
     /// Decides what a set of dropped or opened items means.
     ///
     /// Everything recognisable as an archive extracts; anything else — a
     /// folder, a document, a mixed selection — goes to the compress sheet.
-    func accept(_ urls: [URL]) {
+    func accept(_ urls: [URL]) async {
         let urls = urls.filter { $0.isFileURL }
         guard !urls.isEmpty else { return }
 
-        if urls.allSatisfy(ArchiveNaming.looksLikeArchive) {
+        let classification = await classifyArchives(urls)
+        if classification.others.isEmpty {
             extract(urls, inProgressWindow: true, terminateWhenDone: true, fromFinder: true)
         } else {
             beginCompression(of: urls)
@@ -33,23 +63,37 @@ extension AppModel {
     /// A drop on the main window outside the "create archive" area. Nothing
     /// starts on a drop: archives join the "extract" list and anything else
     /// joins the "create archive" one, each waiting for its button.
-    func acceptDrop(_ urls: [URL]) {
+    func acceptDrop(_ urls: [URL]) async {
         let urls = urls.filter { $0.isFileURL }
-        stageArchives(urls.filter(ArchiveNaming.looksLikeArchive))
-        stage(urls.filter { !ArchiveNaming.looksLikeArchive($0) })
+        let classification = await classifyArchives(urls)
+        stageArchives(classification.archives)
+        stage(classification.others)
     }
 
     /// Files opened from the Finder: the Dock icon, a double-click, "Open
     /// With". Unlike a drop, what this means is a preference.
-    func open(_ urls: [URL]) {
+    func open(_ urls: [URL]) async {
         let urls = urls.filter { $0.isFileURL }
         if preferences.openAction == .browse,
             !urls.isEmpty, urls.allSatisfy({ !ArchiveNaming.isDirectory($0) })
         {
             browse(urls)
-        } else {
-            accept(urls)
+            return
         }
+        if preferences.openAction == .extract {
+            let directories = urls.filter(ArchiveNaming.isDirectory)
+            let files = urls.filter { !ArchiveNaming.isDirectory($0) }
+            if !files.isEmpty {
+                extract(
+                    files, placement: .preference, inProgressWindow: true,
+                    terminateWhenDone: true, fromFinder: true)
+            }
+            if !directories.isEmpty {
+                beginCompression(of: directories)
+            }
+            return
+        }
+        await accept(urls)
     }
 
     /// An item chosen from the Finder's 7zzUI menu. Unlike `open`, the
@@ -60,6 +104,10 @@ extension AppModel {
         switch request.action {
         case .extract:
             extract(urls, inProgressWindow: true, terminateWhenDone: true, fromFinder: true)
+        case .forceExtract:
+            extract(
+                urls, placement: .preference, inProgressWindow: true,
+                terminateWhenDone: true, fromFinder: true)
         case .extractTo:
             extract(urls, placement: .ask, inProgressWindow: true, terminateWhenDone: true, fromFinder: true)
         case .extractHere:

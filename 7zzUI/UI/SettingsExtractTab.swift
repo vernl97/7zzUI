@@ -49,6 +49,15 @@ struct SettingsExtractTab: View {
                     "Move archive to Trash after extracting",
                     isOn: $preferences.trashesArchiveAfterExtracting)
             }
+            Section {
+                Toggle(
+                    "Recognize archives by their contents",
+                    isOn: $preferences.detectsArchiveContent)
+            } footer: {
+                Text(
+                    "Files without a known archive extension are checked for an archive signature before they are sorted."
+                )
+            }
         }
         .formStyle(.grouped)
     }

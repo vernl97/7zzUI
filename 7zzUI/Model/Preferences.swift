@@ -5,7 +5,6 @@
 //  The app's preferences, backed by UserDefaults.
 //
 
-import AppKit
 import Foundation
 import Observation
 import SevenZipKit
@@ -166,6 +165,10 @@ final class Preferences {
     var trashesArchiveAfterExtracting: Bool {
         didSet { defaults.set(trashesArchiveAfterExtracting, forKey: "TrashesArchiveAfterExtracting") }
     }
+    /// Sniff the header of files without a known archive extension.
+    var detectsArchiveContent: Bool {
+        didSet { defaults.set(detectsArchiveContent, forKey: "DetectArchiveContent") }
+    }
     /// Bring 7zzUI to the front whenever a compression or extraction starts.
     /// On by default: starting a job is deliberate, and its progress should
     /// be visible.
@@ -208,6 +211,7 @@ final class Preferences {
             "OpenAction": OpenAction.browse.rawValue,
             "OnlyReplaceOlder": false,
             "BringToFrontOnTaskStart": true,
+            "DetectArchiveContent": true,
         ])
         destinationPolicy =
             DestinationPolicy(
@@ -241,6 +245,7 @@ final class Preferences {
             postExtractionAction = defaults.bool(forKey: "RevealWhenDone") ? .reveal : .nothing
         }
         trashesArchiveAfterExtracting = defaults.bool(forKey: "TrashesArchiveAfterExtracting")
+        detectsArchiveContent = defaults.bool(forKey: "DetectArchiveContent")
         bringToFrontOnTaskStart = defaults.bool(forKey: "BringToFrontOnTaskStart")
         openAction = OpenAction(rawValue: defaults.string(forKey: "OpenAction") ?? "") ?? .browse
         onlyReplaceOlder = defaults.bool(forKey: "OnlyReplaceOlder")
@@ -252,20 +257,6 @@ final class Preferences {
         // Written at every launch: the file may be missing (a new install, a
         // reset container) and the extension would then show the defaults.
         mirrorFinderMenu()
-    }
-}
-
-// MARK: - Appearance
-
-extension Preferences {
-    /// Sets every window's appearance. `nil` follows the system.
-    func applyAppearance() {
-        guard let app = NSApp else { return }
-        switch appearance {
-        case .system: app.appearance = nil
-        case .light: app.appearance = NSAppearance(named: .aqua)
-        case .dark: app.appearance = NSAppearance(named: .darkAqua)
-        }
     }
 }
 

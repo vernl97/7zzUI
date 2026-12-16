@@ -23,6 +23,8 @@ nonisolated enum FinderAction: String, Codable, CaseIterable, Identifiable, Send
     case extractHere
     /// Next to the archive, always in a folder named after it.
     case extractToFolder
+    /// Extracts a selection that does not look like archives.
+    case forceExtract
     case browse
     case test
     case compress
@@ -37,7 +39,7 @@ nonisolated enum FinderAction: String, Codable, CaseIterable, Identifiable, Send
     var needsArchives: Bool {
         switch self {
         case .extract, .extractTo, .extractHere, .extractToFolder, .browse, .test: true
-        case .compress, .compress7z, .compressZip, .checksums: false
+        case .forceExtract, .compress, .compress7z, .compressZip, .checksums: false
         }
     }
 
@@ -46,7 +48,7 @@ nonisolated enum FinderAction: String, Codable, CaseIterable, Identifiable, Send
     var isOnByDefault: Bool {
         switch self {
         case .extract, .browse, .test, .compress, .checksums: true
-        case .extractTo, .extractHere, .extractToFolder, .compress7z, .compressZip: false
+        case .extractTo, .extractHere, .extractToFolder, .forceExtract, .compress7z, .compressZip: false
         }
     }
 
@@ -65,6 +67,7 @@ nonisolated enum FinderAction: String, Codable, CaseIterable, Identifiable, Send
         case .extractTo: String(localized: "Extract To…")
         case .extractHere: String(localized: "Extract Here")
         case .extractToFolder: String(localized: "Extract to Folder")
+        case .forceExtract: String(localized: "Extract Anyway")
         case .browse: String(localized: "Open Without Extracting")
         case .test: String(localized: "Test Archive")
         case .compress: String(localized: "Compress…")
@@ -149,7 +152,13 @@ nonisolated struct FinderMenuSettings: Codable, Equatable, Sendable {
 
     /// The actions to show for a selection, in menu order.
     func actions(forArchives allArchives: Bool) -> [FinderAction] {
-        FinderAction.allCases.filter { enabled.contains($0) && (allArchives || !$0.needsArchives) }
+        // `forceExtract` stands in for `extract` when the selection does not
+        // look like archives, and never duplicates it when it does.
+        FinderAction.allCases.filter { action in
+            guard enabled.contains(action) else { return false }
+            if action == .forceExtract { return !allArchives }
+            return allArchives || !action.needsArchives
+        }
     }
 
     /// The folders Finder asks this extension about. `/` covers the boot volume.

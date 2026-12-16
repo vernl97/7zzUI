@@ -16,18 +16,36 @@ final class FinderHandoffMenuItemsTests: XCTestCase {
         let settings = FinderMenuSettings.standard
 
         XCTAssertEqual(settings.enabled, [.extract, .browse, .test, .compress, .checksums])
+        XCTAssertFalse(settings.enabled.contains(.forceExtract))
         XCTAssertTrue(settings.usesSubmenu)
         XCTAssertTrue(settings.showsInExternalVolumes)
     }
 
     func testArchiveCommandsAreLeftOutOfASelectionThatIsNotAllArchives() {
         var settings = FinderMenuSettings.standard
-        settings.enabled.formUnion([.extractHere, .compressZip])
+        settings.enabled.formUnion([.extractHere, .compressZip, .forceExtract])
 
-        XCTAssertEqual(settings.actions(forArchives: false), [.compress, .compressZip, .checksums])
+        XCTAssertEqual(
+            settings.actions(forArchives: false),
+            [.forceExtract, .compress, .compressZip, .checksums])
         XCTAssertEqual(
             settings.actions(forArchives: true),
             [.extract, .extractHere, .browse, .test, .compress, .compressZip, .checksums])
+    }
+
+    func testForceExtractIsOfferedOnlyWhenTheSelectionIsNotAllArchives() {
+        let settings = FinderMenuSettings(
+            enabled: [.extract, .forceExtract], usesSubmenu: true)
+
+        XCTAssertTrue(settings.actions(forArchives: false).contains(.forceExtract))
+        XCTAssertFalse(settings.actions(forArchives: true).contains(.forceExtract))
+    }
+
+    func testForceExtractIsOffByDefaultAndNeedsNoArchiveSelection() {
+        XCTAssertFalse(FinderAction.forceExtract.needsArchives)
+        XCTAssertFalse(FinderAction.forceExtract.isOnByDefault)
+        XCTAssertNil(FinderAction.forceExtract.quickFormat)
+        XCTAssertEqual(FinderAction.forceExtract.title, String(localized: "Extract Anyway"))
     }
 
     func testNothingEnabledLeavesNothingToShow() {
@@ -54,6 +72,7 @@ final class FinderHandoffMenuItemsTests: XCTestCase {
         let decoded = try JSONDecoder().decode(FinderMenuSettings.self, from: legacy)
 
         XCTAssertEqual(decoded.enabled, [.extract])
+        XCTAssertFalse(decoded.enabled.contains(.forceExtract))
         XCTAssertFalse(decoded.usesSubmenu)
         XCTAssertTrue(decoded.showsInExternalVolumes)
     }

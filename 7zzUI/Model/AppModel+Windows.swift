@@ -30,6 +30,15 @@ extension AppModel {
         hasRequestedWindow = true
     }
 
+    /// AppKit hands files over synchronously while routing is async: reserve
+    /// the launch window decision now, so `didFinishLaunching` does not add
+    /// the ordinary main window before the routing task asks for its own.
+    func openFromFinder(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        expectWindow()
+        Task { @MainActor in await open(urls) }
+    }
+
     /// Called from the menu bar, which exists from launch on.
     func install(_ action: OpenWindowAction) {
         guard openWindow == nil else { return }

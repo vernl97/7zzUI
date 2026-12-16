@@ -65,7 +65,7 @@ final class RecentArchives {
         // Held for the app's lifetime, as a granted folder's scope is: the
         // browse or extraction this starts outlives this call.
         _ = url.startAccessingSecurityScopedResource()
-        model.open([url])
+        Task { @MainActor in await model.open([url]) }
     }
 
     func clear() {

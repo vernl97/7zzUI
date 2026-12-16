@@ -16,12 +16,12 @@ import XCTest
 /// each waits for its button.
 @MainActor
 final class DropStagingTests: XCTestCase {
-    func testDroppedArchivesWaitForTheExtractButton() {
+    func testDroppedArchivesWaitForTheExtractButton() async {
         let model = AppModel()
         let archive = URL(filePath: "/nowhere/site.tgz.aa")
         let document = URL(filePath: "/nowhere/notes.txt")
 
-        model.acceptDrop([archive, document, archive])
+        await model.acceptDrop([archive, document, archive])
 
         XCTAssertEqual(model.stagedArchives, [archive], "once each, and only archives")
         XCTAssertEqual(model.stagedItems, [document])
@@ -64,26 +64,28 @@ final class ExtractionWindowRoutingTests: XCTestCase {
         try await super.tearDown()
     }
 
-    func testOpeningArchiveWithExtractPreferenceRequestsProgressWindowOnly() {
+    func testOpeningArchiveWithExtractPreferenceRequestsProgressWindowOnly() async {
         model.preferences.openAction = .extract
         let archive = URL(filePath: "/nowhere/sample.7z")
 
-        model.open([archive])
+        await model.open([archive])
 
         XCTAssertTrue(model.hasRequestedWindow)
         XCTAssertEqual(model.pendingWindows, [.progress])
         XCTAssertEqual(model.progressJobIDs, model.queue.jobs.map(\.id))
     }
 
-    func testOpeningNonArchiveRequestsMainWindowAndCompressionDraft() {
+    func testOpeningTextFileWithExtractPreferenceQueuesExtractionDirectly() async {
         model.preferences.openAction = .extract
         let document = URL(filePath: "/nowhere/notes.txt")
 
-        model.open([document])
+        await model.open([document])
 
-        XCTAssertEqual(model.pendingWindows, [.main])
-        XCTAssertNotNil(model.compressionDraft)
-        XCTAssertTrue(model.progressJobIDs.isEmpty)
+        XCTAssertTrue(model.hasRequestedWindow)
+        XCTAssertEqual(model.pendingWindows, [.progress])
+        XCTAssertNil(model.compressionDraft)
+        XCTAssertEqual(model.progressJobIDs.count, 1)
+        XCTAssertEqual(model.queue.jobs.count, 1)
     }
 
     func testExtractWhenMainWindowClosedRequestsProgressWindow() {
@@ -125,7 +127,7 @@ final class ExtractionWindowRoutingTests: XCTestCase {
         var terminateCount = 0
         model.onRequestTerminate = { terminateCount += 1 }
 
-        model.open([archive])
+        await model.open([archive])
         while model.queue.isBusy {
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -142,7 +144,7 @@ final class ExtractionWindowRoutingTests: XCTestCase {
         var terminateCount = 0
         model.onRequestTerminate = { terminateCount += 1 }
 
-        model.open([archive])
+        await model.open([archive])
         while model.queue.isBusy {
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -156,7 +158,7 @@ final class ExtractionWindowRoutingTests: XCTestCase {
         var terminateCount = 0
         model.onRequestTerminate = { terminateCount += 1 }
 
-        model.open([fixtures.path("missing.7z")])
+        await model.open([fixtures.path("missing.7z")])
         while model.queue.isBusy {
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -170,7 +172,7 @@ final class ExtractionWindowRoutingTests: XCTestCase {
         var terminateCount = 0
         model.onRequestTerminate = { terminateCount += 1 }
 
-        model.open([fixtures.path("missing.7z")])
+        await model.open([fixtures.path("missing.7z")])
         while model.queue.isBusy {
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -182,9 +184,9 @@ final class ExtractionWindowRoutingTests: XCTestCase {
         XCTAssertEqual(terminateCount, 1)
     }
 
-    func testOpeningMainWindowCancelsAutoTermination() {
+    func testOpeningMainWindowCancelsAutoTermination() async {
         model.preferences.openAction = .extract
-        model.open([URL(filePath: "/nowhere/sample.7z")])
+        await model.open([URL(filePath: "/nowhere/sample.7z")])
         XCTAssertTrue(model.shouldTerminateAfterProgress)
 
         model.show(.main)
