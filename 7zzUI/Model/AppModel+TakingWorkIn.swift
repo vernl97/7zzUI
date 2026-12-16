@@ -125,7 +125,7 @@ extension AppModel {
             shouldTerminateAfterProgress = true
         }
         let jobs = queue.enqueue(urls.map { .extract(archive: $0, placement: placement, fromFinder: fromFinder) })
-        if inProgressWindow ?? !isMainWindowOpen {
+        if shouldPresentProgressWindow(explicit: inProgressWindow) {
             presentInProgressWindow(jobs)
         }
     }
@@ -149,12 +149,13 @@ extension AppModel {
         let draft = CompressionDraft(sources: urls, preferences: preferences)
         draft.formatName = format
         draft.formatChanged()
-        if isMainWindowOpen {
-            show(.main)
-            queue.enqueue([.compress(draft.request)])
-        } else {
-            if !hasOtherVisibleWindows { shouldTerminateAfterProgress = true }
-            let jobs = queue.enqueue([.compress(draft.request)])
+        if isMainWindowOpen { show(.main) }
+        let presentProgress = shouldPresentProgressWindow()
+        if presentProgress && !hasOtherVisibleWindows {
+            shouldTerminateAfterProgress = true
+        }
+        let jobs = queue.enqueue([.compress(draft.request)])
+        if presentProgress {
             presentInProgressWindow(jobs)
         }
     }
@@ -162,11 +163,14 @@ extension AppModel {
     func startCompression(_ draft: CompressionDraft) {
         preferences.profileID = draft.profileID
         preferences.defaultFormat = draft.formatName
-        queue.enqueue([.compress(draft.request)])
+        let jobs = queue.enqueue([.compress(draft.request)])
         compressionDraft = nil
         // Only once the archive is on its way: cancelling the sheet keeps
         // the gathered items for another try.
         if draft.sources == stagedItems { stagedItems = [] }
+        if shouldPresentProgressWindow() {
+            presentInProgressWindow(jobs)
+        }
     }
 
     func test(_ urls: [URL]) {

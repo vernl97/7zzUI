@@ -18,6 +18,7 @@ import Observation
 @MainActor
 final class DockProgress {
     private let queue: JobQueue
+    private let preferences: Preferences
 
     /// The job seen running last, kept after it leaves the queue so that a
     /// finish can still be told from a cancellation.
@@ -29,7 +30,9 @@ final class DockProgress {
     private var bar: NSProgressIndicator?
 
     init(queue: JobQueue? = nil) {
-        self.queue = queue ?? AppModel.shared.queue
+        let queue = queue ?? AppModel.shared.queue
+        self.queue = queue
+        self.preferences = queue.preferences
     }
 
     func start() {
@@ -76,7 +79,16 @@ final class DockProgress {
         guard let job = watchedJob, watchedState == .running || watchedState == .paused else { return }
         guard job.state == .finished || job.state == .failed else { return }
         guard !app.isActive else { return }
+        // A hidden Dock icon cannot show an attention request; progress is
+        // surfaced in the progress window instead.
+        guard !isDockIconHidden else { return }
         app.requestUserAttention(.informationalRequest)
+    }
+
+    private var isDockIconHidden: Bool {
+        DockProgressFallback.hidesDockIcon(
+            for: preferences.dockVisibility,
+            configurationWindowCount: ConfigurationWindowTracker.shared.visibleCount)
     }
 
     private func show(_ job: Job, in app: NSApplication) {

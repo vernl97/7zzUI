@@ -132,6 +132,29 @@ extension AppModel {
             progressJobIDs.append(contentsOf: jobs.map(\.id))
         }
         show(.progress)
+        activateProgressWindowIfNeeded()
+    }
+
+    /// Whether a new job should surface through the progress window.
+    func shouldPresentProgressWindow(explicit: Bool? = nil) -> Bool {
+        DockProgressFallback.shouldPresentProgressWindow(
+            explicit: explicit,
+            isMainWindowOpen: isMainWindowOpen,
+            visibility: preferences.dockVisibility,
+            configurationWindowCount: configurationWindowCount()
+        )
+    }
+
+    /// In hidden-Dock modes the progress window is the only job surface, so
+    /// bring it forward without changing the accessory activation policy.
+    func activateProgressWindowIfNeeded() {
+        guard
+            DockProgressFallback.hidesDockIcon(
+                for: preferences.dockVisibility,
+                configurationWindowCount: configurationWindowCount()
+            )
+        else { return }
+        NSApp?.activate()
     }
 
     private func drainPendingWindows() {
@@ -141,7 +164,9 @@ extension AppModel {
         for request in requests {
             switch request {
             case .main: openWindow(id: WindowID.main)
-            case .progress: openWindow(id: WindowID.progress)
+            case .progress:
+                openWindow(id: WindowID.progress)
+                activateProgressWindowIfNeeded()
             case .browser(let target):
                 RecentArchives.shared.record(target.url)
                 openWindow(id: WindowID.browser, value: target)

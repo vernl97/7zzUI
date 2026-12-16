@@ -49,6 +49,16 @@ struct SettingsGeneralTab: View {
             }
 
             Section {
+                Picker("Dock icon", selection: $preferences.dockVisibility) {
+                    ForEach(DockVisibility.allCases) { choice in
+                        Text(choice.title).tag(choice)
+                    }
+                }
+            } footer: {
+                Text(preferences.dockVisibility.detail)
+            }
+
+            Section {
                 formatsTable
             } header: {
                 Text("Open archives with")

@@ -71,6 +71,7 @@ struct ExtractionProgressView: View {
         .sheet(item: $model.progressPasswordPrompt) { PasswordSheet(prompt: $0) }
         .onAppear {
             model.setProgressWindowOpen(true)
+            model.activateProgressWindowIfNeeded()
         }
         .onDisappear {
             model.setProgressWindowOpen(false)

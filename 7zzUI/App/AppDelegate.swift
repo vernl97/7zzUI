@@ -15,10 +15,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Kept for the app's lifetime: the queue observation it holds is weak.
     // periphery:ignore - never read; the retention above is the point
     private var dockProgress: DockProgress?
+    /// Kept for the app's lifetime: it observes the Dock visibility preference.
+    // periphery:ignore - never read; the retention above is the point
+    private var dockActivation: DockActivationController?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         // Before any window opens, even one for a file the launch came with.
         makeWindowsUnrestorable()
+        startDockActivation()
+    }
+
+    private func startDockActivation() {
+        guard let app = NSApp else { return }
+        let controller = DockActivationController(
+            application: app, preferences: AppModel.shared.preferences)
+        let tracker = ConfigurationWindowTracker.shared
+        tracker.onChange = { [weak controller] count in
+            controller?.configurationWindowCount = count
+        }
+        tracker.onConfigurationWindowShown = { [weak self] window in
+            self?.revealConfigurationWindowIfNeeded(window)
+        }
+        tracker.start()
+        controller.configurationWindowCount = tracker.visibleCount
+        controller.start()
+        dockActivation = controller
+    }
+
+    /// In `.whenConfigurationWindowsOpen`, opening a configuration window
+    /// must show the Dock icon and bring that window to the front.
+    private func revealConfigurationWindowIfNeeded(_ window: NSWindow) {
+        guard AppModel.shared.preferences.dockVisibility == .whenConfigurationWindowsOpen else {
+            return
+        }
+        guard let app = NSApp else { return }
+        if app.activationPolicy() != .regular {
+            app.setActivationPolicy(.regular)
+        }
+        app.activate()
+        window.makeKeyAndOrderFront(nil)
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {

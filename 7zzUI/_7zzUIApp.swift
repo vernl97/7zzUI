@@ -46,6 +46,7 @@ struct _7zzUIApp: App {
 
         Window("About 7zzUI", id: WindowID.about) {
             AboutView()
+                .configurationWindow(.about)
         }
         .windowResizability(.contentSize)
         .handlesExternalEvents(matching: [])
@@ -63,6 +64,7 @@ struct _7zzUIApp: App {
 
         Window("7-Zip Engine", id: WindowID.engine) {
             EngineInfoView()
+                .configurationWindow(.engine)
         }
         .defaultSize(width: 640, height: 480)
         .handlesExternalEvents(matching: [])
@@ -70,6 +72,7 @@ struct _7zzUIApp: App {
         Settings {
             SettingsView()
                 .environment(model)
+                .configurationWindow(.settings)
         }
     }
 }

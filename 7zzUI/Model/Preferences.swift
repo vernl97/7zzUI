@@ -150,6 +150,11 @@ final class Preferences {
         }
     }
 
+    /// When the app shows its Dock icon.
+    var dockVisibility: DockVisibility {
+        didSet { defaults.set(dockVisibility.rawValue, forKey: "DockVisibility") }
+    }
+
     /// What to do with a finished job's result: nothing, show it in the
     /// Finder, or open it when it is a folder.
     var postExtractionAction: PostExtractionAction {
@@ -204,6 +209,7 @@ final class Preferences {
             "RevealWhenDone": true,
             "OpenAction": OpenAction.browse.rawValue,
             "OnlyReplaceOlder": false,
+            "DockVisibility": DockVisibility.always.rawValue,
         ])
         destinationPolicy =
             DestinationPolicy(
@@ -240,6 +246,8 @@ final class Preferences {
         openAction = OpenAction(rawValue: defaults.string(forKey: "OpenAction") ?? "") ?? .browse
         onlyReplaceOlder = defaults.bool(forKey: "OnlyReplaceOlder")
         appearance = AppearanceChoice(rawValue: defaults.string(forKey: "Appearance") ?? "") ?? .system
+        dockVisibility =
+            DockVisibility(rawValue: defaults.string(forKey: "DockVisibility") ?? "") ?? .always
         hasShownWelcome = defaults.bool(forKey: "HasShownWelcome")
         finderMenu =
             defaults.data(forKey: "FinderMenu")
@@ -247,20 +255,6 @@ final class Preferences {
         // Written at every launch: the file may be missing (a new install, a
         // reset container) and the extension would then show the defaults.
         mirrorFinderMenu()
-    }
-}
-
-// MARK: - Appearance
-
-extension Preferences {
-    /// Sets every window's appearance. `nil` follows the system.
-    func applyAppearance() {
-        guard let app = NSApp else { return }
-        switch appearance {
-        case .system: app.appearance = nil
-        case .light: app.appearance = NSAppearance(named: .aqua)
-        case .dark: app.appearance = NSAppearance(named: .darkAqua)
-        }
     }
 }
 

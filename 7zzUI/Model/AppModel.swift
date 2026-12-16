@@ -58,6 +58,11 @@ final class AppModel: JobInteraction {
     @ObservationIgnored var isProgressWindowOpen = false
     @ObservationIgnored var shouldTerminateAfterProgress = false
     @ObservationIgnored var hasOtherOpenWindows: (() -> Bool)?
+    /// How many configuration windows are currently visible. Injectable for
+    /// tests; defaults to the live tracker.
+    @ObservationIgnored var configurationWindowCount: @MainActor () -> Int = {
+        ConfigurationWindowTracker.shared.visibleCount
+    }
     @ObservationIgnored var onRequestTerminate: () -> Void = {
         Task { @MainActor in
             if let app = NSApp { app.terminate(nil) }
