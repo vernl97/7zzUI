@@ -180,7 +180,7 @@
 		A1B2C3D400000000CCCC0001 /* 7zzUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = 7zzUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1B2C3D400000000EEEE0001 /* 7zzUIPreview.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = 7zzUIPreview.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1B2C3D400000000FFFF0001 /* 7zzUIThumbnail.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = 7zzUIThumbnail.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		F502B1B930612D0F008EBD0E /* 7zzUI.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = 7zzUI.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F502B1B930612D0F008EBD0E /* 7zzUIDebug.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = 7zzUIDebug.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -405,7 +405,7 @@
 		F502B1BA30612D0F008EBD0E /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				F502B1B930612D0F008EBD0E /* 7zzUI.app */,
+				F502B1B930612D0F008EBD0E /* 7zzUIDebug.app */,
 				A1B2C3D400000000AAAA0011 /* SevenZipKit.framework */,
 				A1B2C3D400000000CCCC0001 /* 7zzUITests.xctest */,
 				A1B2C3D400000000FFFF0001 /* 7zzUIThumbnail.appex */,
@@ -576,7 +576,7 @@
 				A1B2C3D4000000005BA40002 /* Sparkle */,
 			);
 			productName = 7zzUI;
-			productReference = F502B1B930612D0F008EBD0E /* 7zzUI.app */;
+			productReference = F502B1B930612D0F008EBD0E /* 7zzUIDebug.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -863,7 +863,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lahloh.7zzUI.debug.Finder;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -893,7 +893,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lahloh.7zzUI.Finder;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -1072,7 +1072,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lahloh.7zzUI.debug.Preview;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -1100,7 +1100,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lahloh.7zzUI.Preview;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -1128,7 +1128,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lahloh.7zzUI.debug.Thumbnail;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -1156,7 +1156,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lahloh.7zzUI.Thumbnail;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -1309,7 +1309,10 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readwrite;
-				EXCLUDED_SOURCE_FILE_NAMES = "$(inherited) $(SEVENZZUI_EXCLUDED_EMBEDDED_EXTENSIONS)";
+				EXCLUDED_SOURCE_FILE_NAMES = (
+					"$(inherited)",
+					"$(SEVENZZUI_EXCLUDED_EMBEDDED_EXTENSIONS)",
+				);
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = 7zzUI/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = 7zzUIDebug;
@@ -1319,7 +1322,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lahloh.7zzUI.debug;
 				PRODUCT_MODULE_NAME = _7zzUI;
 				PRODUCT_NAME = 7zzUIDebug;
@@ -1350,7 +1353,10 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readwrite;
-				EXCLUDED_SOURCE_FILE_NAMES = "$(inherited) $(SEVENZZUI_EXCLUDED_EMBEDDED_EXTENSIONS)";
+				EXCLUDED_SOURCE_FILE_NAMES = (
+					"$(inherited)",
+					"$(SEVENZZUI_EXCLUDED_EMBEDDED_EXTENSIONS)",
+				);
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = 7zzUI/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = 7zzUI;
@@ -1360,7 +1366,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lahloh.7zzUI;
 				PRODUCT_MODULE_NAME = _7zzUI;
 				PRODUCT_NAME = 7zzUI;
