@@ -139,53 +139,8 @@
         }
       }
     },
-    "The list of files is encrypted. Open the archive in 7zzUI to enter the password." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Dateiliste ist verschlüsselt. Öffne das Archiv in 7zzUI, um das Passwort einzugeben."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La lista de archivos está cifrada. Abre el archivo comprimido en 7zzUI para introducir la contraseña."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La liste des fichiers est chiffrée. Ouvrez l’archive dans 7zzUI pour saisir le mot de passe."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’elenco dei file è cifrato. Apri l’archivio in 7zzUI per inserire la password."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De lijst met bestanden is versleuteld. Open het archief in 7zzUI om het wachtwoord in te voeren."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lista plików jest zaszyfrowana. Otwórz archiwum w 7zzUI, aby wprowadzić hasło."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A lista de ficheiros está encriptada. Abra o arquivo no 7zzUI para introduzir a palavra-passe."
-          }
-        }
-      }
-    },
     "and %lld more" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -365,6 +320,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A mostrar %lld de %lld entradas — abra no 7zzUI para explorar tudo"
+          }
+        }
+      }
+    },
+    "The list of files is encrypted. Open the archive in 7zzUI to enter the password." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Dateiliste ist verschlüsselt. Öffne das Archiv in 7zzUI, um das Passwort einzugeben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lista de archivos está cifrada. Abre el archivo comprimido en 7zzUI para introducir la contraseña."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La liste des fichiers est chiffrée. Ouvrez l’archive dans 7zzUI pour saisir le mot de passe."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’elenco dei file è cifrato. Apri l’archivio in 7zzUI per inserire la password."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De lijst met bestanden is versleuteld. Open het archief in 7zzUI om het wachtwoord in te voeren."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lista plików jest zaszyfrowana. Otwórz archiwum w 7zzUI, aby wprowadzić hasło."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A lista de ficheiros está encriptada. Abra o arquivo no 7zzUI para introduzir a palavra-passe."
           }
         }
       }
