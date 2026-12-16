@@ -93,17 +93,20 @@ nonisolated enum ArchiveNaming {
     static func extractionTarget(
         entries: [SZKArchiveEntry],
         archive: URL,
-        in base: URL
+        in base: URL,
+        alwaysIntoSubfolder: Bool = false
     ) -> ExtractionTarget {
-        let roots = Set(
-            entries.compactMap {
-                $0.path.split(separator: "/").first.map(String.init)
-            })
-        if roots.count == 1, let root = roots.first {
-            let item = base.appending(component: root)
-            let occupied = FileManager.default.fileExists(
-                atPath: item.path(percentEncoded: false))
-            if !occupied { return ExtractionTarget(destination: base, result: item) }
+        if !alwaysIntoSubfolder {
+            let roots = Set(
+                entries.compactMap {
+                    $0.path.split(separator: "/").first.map(String.init)
+                })
+            if roots.count == 1, let root = roots.first {
+                let item = base.appending(component: root)
+                let occupied = FileManager.default.fileExists(
+                    atPath: item.path(percentEncoded: false))
+                if !occupied { return ExtractionTarget(destination: base, result: item) }
+            }
         }
         let folder = unique(base.appending(component: stem(of: archive)))
         return ExtractionTarget(destination: folder, result: folder)
@@ -112,9 +115,13 @@ nonisolated enum ArchiveNaming {
     static func extractionDestination(
         entries: [SZKArchiveEntry],
         archive: URL,
-        in base: URL
+        in base: URL,
+        alwaysIntoSubfolder: Bool = false
     ) -> URL {
-        extractionTarget(entries: entries, archive: archive, in: base).destination
+        extractionTarget(
+            entries: entries, archive: archive, in: base,
+            alwaysIntoSubfolder: alwaysIntoSubfolder
+        ).destination
     }
 
     /// A suggested archive name for `sources`: the item's own name for one

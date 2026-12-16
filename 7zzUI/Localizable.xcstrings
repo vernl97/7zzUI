@@ -27993,6 +27993,98 @@
           }
         }
       }
+    },
+    "Always extract in a subfolder" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immer in einen Unterordner entpacken"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraer siempre en una subcarpeta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toujours extraire dans un sous-dossier"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estrai sempre in una sottocartella"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altijd in een submap uitpakken"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zawsze rozpakowuj do podfolderu"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extrair sempre para uma subpasta"
+          }
+        }
+      }
+    },
+    "When off, an archive with just one top-level item extracts straight into the destination folder. When on, every archive gets its own folder named after it, even if the archive already contains a single folder." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn ausgeschaltet, wird ein Archiv mit nur einem Objekt auf der obersten Ebene direkt in den Zielordner entpackt. Wenn eingeschaltet, erhält jedes Archiv einen eigenen Ordner mit dem Namen des Archivs, selbst wenn das Archiv bereits einen einzelnen Ordner enthält."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando está desactivado, un archivo comprimido con un solo elemento de nivel superior se extrae directamente en la carpeta de destino. Cuando está activado, cada archivo comprimido recibe su propia carpeta con el nombre del archivo, incluso si el archivo ya contiene una sola carpeta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lorsque cette option est désactivée, une archive comportant un seul élément de premier niveau est extraite directement dans le dossier de destination. Lorsqu’elle est activée, chaque archive obtient son propre dossier portant son nom, même si l’archive contient déjà un seul dossier."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando è disattivato, un archivio con un solo elemento di primo livello viene estratto direttamente nella cartella di destinazione. Quando è attivato, ogni archivio ottiene una propria cartella con il nome dell’archivio, anche se l’archivio contiene già una sola cartella."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als dit uit staat, wordt een archief met slechts één onderdeel op het hoogste niveau rechtstreeks in de bestemmingsmap uitgepakt. Als dit aan staat, krijgt elk archief een eigen map met zijn naam, zelfs als het archief al één map bevat."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Po wyłączeniu archiwum z pojedynczym elementem najwyższego poziomu jest rozpakowywane bezpośrednio do folderu docelowego. Po włączeniu każde archiwum otrzymuje własny folder o nazwie archiwum, nawet jeśli archiwum zawiera już jeden folder."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando desativado, um arquivo com apenas um elemento de nível superior é extraído diretamente para a pasta de destino. Quando ativado, cada arquivo ganha a sua própria pasta com o respetivo nome, mesmo que o arquivo já contenha uma única pasta."
+          }
+        }
+      }
     }
   },
   "version" : "1.3"

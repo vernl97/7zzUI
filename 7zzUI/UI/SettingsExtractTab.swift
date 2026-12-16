@@ -51,6 +51,15 @@ struct SettingsExtractTab: View {
             }
             Section {
                 Toggle(
+                    "Always extract in a subfolder",
+                    isOn: $preferences.alwaysExtractsIntoSubfolder)
+            } footer: {
+                Text(
+                    "When off, an archive with just one top-level item extracts straight into the destination folder. When on, every archive gets its own folder named after it, even if the archive already contains a single folder."
+                )
+            }
+            Section {
+                Toggle(
                     "Recognize archives by their contents",
                     isOn: $preferences.detectsArchiveContent)
             } footer: {

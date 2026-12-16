@@ -161,6 +161,10 @@ final class Preferences {
         set { postExtractionAction = newValue ? .reveal : .nothing }
     }
 
+    /// Always unpack into a folder named after the archive.
+    var alwaysExtractsIntoSubfolder: Bool {
+        didSet { defaults.set(alwaysExtractsIntoSubfolder, forKey: "AlwaysExtractIntoSubfolder") }
+    }
     /// Move the source archive to the Trash once it was unpacked cleanly.
     var trashesArchiveAfterExtracting: Bool {
         didSet { defaults.set(trashesArchiveAfterExtracting, forKey: "TrashesArchiveAfterExtracting") }
@@ -212,6 +216,7 @@ final class Preferences {
             "OnlyReplaceOlder": false,
             "BringToFrontOnTaskStart": true,
             "DetectArchiveContent": true,
+            "AlwaysExtractIntoSubfolder": false,
         ])
         destinationPolicy =
             DestinationPolicy(
@@ -244,6 +249,7 @@ final class Preferences {
         } else {
             postExtractionAction = defaults.bool(forKey: "RevealWhenDone") ? .reveal : .nothing
         }
+        alwaysExtractsIntoSubfolder = defaults.bool(forKey: "AlwaysExtractIntoSubfolder")
         trashesArchiveAfterExtracting = defaults.bool(forKey: "TrashesArchiveAfterExtracting")
         detectsArchiveContent = defaults.bool(forKey: "DetectArchiveContent")
         bringToFrontOnTaskStart = defaults.bool(forKey: "BringToFrontOnTaskStart")

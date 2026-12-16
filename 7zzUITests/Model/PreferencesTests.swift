@@ -57,6 +57,28 @@ final class PreferencesTests: XCTestCase {
         XCTAssertTrue(Preferences(defaults: defaults).bringToFrontOnTaskStart)
     }
 
+    func testAlwaysExtractIntoSubfolderDefaultsToFalseWhenKeyIsMissing() {
+        XCTAssertNil(defaults.persistentDomain(forName: suiteName)?["AlwaysExtractIntoSubfolder"])
+        XCTAssertFalse(Preferences(defaults: defaults).alwaysExtractsIntoSubfolder)
+    }
+
+    func testAlwaysExtractIntoSubfolderPersistsToExactKeyAndReloads() {
+        let preferences = Preferences(defaults: defaults)
+        preferences.alwaysExtractsIntoSubfolder = true
+
+        XCTAssertEqual(
+            defaults.persistentDomain(forName: suiteName)?["AlwaysExtractIntoSubfolder"] as? Bool,
+            true)
+        XCTAssertTrue(Preferences(defaults: defaults).alwaysExtractsIntoSubfolder)
+
+        preferences.alwaysExtractsIntoSubfolder = false
+
+        XCTAssertEqual(
+            defaults.persistentDomain(forName: suiteName)?["AlwaysExtractIntoSubfolder"] as? Bool,
+            false)
+        XCTAssertFalse(Preferences(defaults: defaults).alwaysExtractsIntoSubfolder)
+    }
+
     func testDetectArchiveContentDefaultsToTrueWhenKeyIsMissing() {
         XCTAssertNil(defaults.persistentDomain(forName: suiteName)?["DetectArchiveContent"])
         let preferences = Preferences(defaults: defaults)

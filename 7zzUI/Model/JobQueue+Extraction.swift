@@ -47,16 +47,12 @@ extension JobQueue {
         job.destinationFolder = base
         // "Extract to Folder" is the one placement that never shares the
         // folder: even a lone top-level entry goes inside its own.
-        let target: ArchiveNaming.ExtractionTarget
-        if placement == .besideInFolder {
-            let folder = ArchiveNaming.unique(base.appending(component: ArchiveNaming.stem(of: archiveURL)))
-            target = .init(destination: folder, result: folder)
-        } else {
-            target = ArchiveNaming.extractionTarget(
-                entries: archive.entries,
-                archive: archiveURL,
-                in: base)
-        }
+        let target = ArchiveNaming.extractionTarget(
+            entries: archive.entries,
+            archive: archiveURL,
+            in: base,
+            alwaysIntoSubfolder: placement == .besideInFolder
+                || preferences.alwaysExtractsIntoSubfolder)
 
         // Ask before starting rather than partway through. Encrypted entries
         // usually sit behind unencrypted ones, and discovering the password
@@ -143,7 +139,8 @@ extension JobQueue {
             ? ArchiveNaming.extractionTarget(
                 entries: selection.archive.entries,
                 archive: URL(filePath: selection.archiveName),
-                in: folder)
+                in: folder,
+                alwaysIntoSubfolder: preferences.alwaysExtractsIntoSubfolder)
             : .init(destination: folder, result: folder)
 
         var password = selection.password

@@ -206,6 +206,117 @@ final class ArchiveNamingTests: XCTestCase {
         XCTAssertEqual(multiTarget.result, base.appendingPathComponent("loose"))
     }
 
+    func testFlagOffSingleRootedArchiveUnpacksInPlace() async throws {
+        let archive = fixtures.path("tree.7z")
+        try await Archive.create(at: archive, from: [fixtures.tree])
+        let opened = try await Archive.open(archive)
+        let base = fixtures.path("landing")
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+
+        let target = ArchiveNaming.extractionTarget(
+            entries: opened.entries,
+            archive: archive,
+            in: base,
+            alwaysIntoSubfolder: false)
+        XCTAssertEqual(target.destination, base)
+        XCTAssertEqual(target.result, base.appendingPathComponent("tree"))
+    }
+
+    func testFlagOffMultiRootedArchiveGetsWrapper() async throws {
+        let archive = fixtures.path("loose.7z")
+        try await Archive.create(
+            at: archive,
+            from: [
+                fixtures.tree.appendingPathComponent("hello.txt"),
+                fixtures.tree.appendingPathComponent("blob.bin"),
+            ])
+        let opened = try await Archive.open(archive)
+        let base = fixtures.path("landing")
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+
+        let target = ArchiveNaming.extractionTarget(
+            entries: opened.entries,
+            archive: archive,
+            in: base,
+            alwaysIntoSubfolder: false)
+        XCTAssertEqual(target.destination, base.appendingPathComponent("loose"))
+        XCTAssertEqual(target.result, base.appendingPathComponent("loose"))
+    }
+
+    func testFlagOnSingleTopLevelFileWrapsInArchiveNamedFolder() async throws {
+        let archive = fixtures.path("single.7z")
+        try await Archive.create(
+            at: archive,
+            from: [fixtures.tree.appendingPathComponent("hello.txt")])
+        let opened = try await Archive.open(archive)
+        let base = fixtures.path("landing")
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+
+        let target = ArchiveNaming.extractionTarget(
+            entries: opened.entries,
+            archive: archive,
+            in: base,
+            alwaysIntoSubfolder: true)
+        XCTAssertEqual(target.destination, base.appendingPathComponent("single"))
+        XCTAssertEqual(target.result, base.appendingPathComponent("single"))
+    }
+
+    func testFlagOnSingleTopLevelDirectoryWrapsEvenWhenFolderNameIsFree() async throws {
+        let archive = fixtures.path("tree.7z")
+        try await Archive.create(at: archive, from: [fixtures.tree])
+        let opened = try await Archive.open(archive)
+        let base = fixtures.path("landing")
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+
+        let target = ArchiveNaming.extractionTarget(
+            entries: opened.entries,
+            archive: archive,
+            in: base,
+            alwaysIntoSubfolder: true)
+        XCTAssertEqual(target.destination, base.appendingPathComponent("tree"))
+        XCTAssertEqual(target.result, base.appendingPathComponent("tree"))
+    }
+
+    func testFlagOnSingleTopLevelDirectoryStepsAsideForExistingFolder() async throws {
+        let archive = fixtures.path("tree.7z")
+        try await Archive.create(at: archive, from: [fixtures.tree])
+        let opened = try await Archive.open(archive)
+        let base = fixtures.path("landing")
+        try FileManager.default.createDirectory(
+            at: base.appendingPathComponent("tree"),
+            withIntermediateDirectories: true)
+
+        let target = ArchiveNaming.extractionTarget(
+            entries: opened.entries,
+            archive: archive,
+            in: base,
+            alwaysIntoSubfolder: true)
+        XCTAssertEqual(target.destination.lastPathComponent, "tree 2")
+        XCTAssertEqual(target.result.lastPathComponent, "tree 2")
+        XCTAssertEqual(target.destination, target.result)
+    }
+
+    func testFlagOnMultiRootedArchiveGetsExactlyOneWrapper() async throws {
+        let archive = fixtures.path("loose.7z")
+        try await Archive.create(
+            at: archive,
+            from: [
+                fixtures.tree.appendingPathComponent("hello.txt"),
+                fixtures.tree.appendingPathComponent("blob.bin"),
+            ])
+        let opened = try await Archive.open(archive)
+        let base = fixtures.path("landing")
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+
+        let target = ArchiveNaming.extractionTarget(
+            entries: opened.entries,
+            archive: archive,
+            in: base,
+            alwaysIntoSubfolder: true)
+        XCTAssertEqual(target.destination, base.appendingPathComponent("loose"))
+        XCTAssertEqual(target.result, base.appendingPathComponent("loose"))
+    }
+
     // MARK: - Common parent
 
     func testCommonParentOfASelectionInOneFolder() {
