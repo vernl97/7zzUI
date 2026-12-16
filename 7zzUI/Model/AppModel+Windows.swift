@@ -154,7 +154,11 @@ extension AppModel {
                 configurationWindowCount: configurationWindowCount()
             )
         else { return }
-        NSApp?.activate()
+        // Cooperative activate() is not granted to a background accessory app,
+        // so the progress window (and any error it reports) stays behind the
+        // active app. The legacy call still brings it to the front without
+        // borrowing a Dock icon.
+        NSApp?.activate(ignoringOtherApps: true)
     }
 
     private func drainPendingWindows() {
