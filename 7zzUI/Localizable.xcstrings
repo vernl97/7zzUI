@@ -7775,6 +7775,52 @@
         }
       }
     },
+    "Bring 7zzUI to the front when a task starts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7zzUI in den Vordergrund bringen, wenn eine Aufgabe startet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traer 7zzUI al frente cuando comienza una tarea"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre 7zzUI au premier plan quand une tâche démarre"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Portare 7zzUI in primo piano quando inizia un’attività"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7zzUI naar voren halen als een taak begint"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przenieś 7zzUI na pierwszy plan, gdy zadanie się rozpoczyna"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colocar o 7zzUI em primeiro plano quando uma tarefa começa"
+          }
+        }
+      }
+    },
     "busy" : {
       "localizations" : {
         "de" : {
@@ -10306,6 +10352,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Compressão concluída com avisos"
+          }
+        }
+      }
+    },
+    "Compression and extraction bring 7zzUI and its window forward, even when they start from the Finder." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Komprimieren und Entpacken bringen 7zzUI und sein Fenster nach vorne, auch wenn sie aus dem Finder gestartet werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprimir y extraer ponen 7zzUI y su ventana delante, incluso cuando empiezan desde el Finder."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La compression et l’extraction font passer 7zzUI et sa fenêtre au premier plan, même lorsqu’elles démarrent depuis le Finder."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compressione ed estrazione portano 7zzUI e la sua finestra in primo piano, anche quando iniziano dal Finder."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprimeren en uitpakken halen 7zzUI en het venster naar voren, ook als ze vanuit de Finder starten."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kompresja i rozpakowywanie przenoszą 7zzUI i jego okno na pierwszy plan, nawet gdy rozpoczynają się z poziomu Findera."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A compressão e a extração colocam o 7zzUI e a sua janela em primeiro plano, mesmo quando começam a partir do Finder."
           }
         }
       }
@@ -12900,6 +12992,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Extrair %@ para:"
+          }
+        }
+      }
+    },
+    "Extract Anyway" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trotzdem entpacken"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraer de todos modos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraire quand même"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estrai comunque"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pak toch uit"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rozpakuj mimo to"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extrair mesmo assim"
           }
         }
       }
@@ -17256,6 +17394,52 @@
         }
       }
     },
+    "Files without a known archive extension are checked for an archive signature before they are sorted." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dateien ohne bekannte Archivdateiendung werden auf eine Archivsignatur geprüft, bevor sie einsortiert werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los archivos sin una extensión de archivo conocida se comprueban en busca de una firma de archivo comprimido antes de clasificarlos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les fichiers dont l’extension d’archive n’est pas connue sont examinés à la recherche d’une signature d’archive avant d’être triés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I file senza un’estensione di archivio nota vengono controllati alla ricerca di una firma di archivio prima di essere ordinati."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestanden zonder bekende archievextensie worden gecontroleerd op een archiefhandtekening voordat ze worden gesorteerd."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pliki bez znanego rozszerzenia archiwum są sprawdzane pod kątem sygnatury archiwum, zanim zostaną posortowane."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os ficheiros sem uma extensão de arquivo conhecida são verificados quanto a uma assinatura de arquivo antes de serem ordenados."
+          }
+        }
+      }
+    },
     "Move archive to Trash after extracting" : {
       "localizations" : {
         "de" : {
@@ -21471,6 +21655,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remover"
+          }
+        }
+      }
+    },
+    "Recognize archives by their contents" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archive an ihrem Inhalt erkennen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconocer archivos comprimidos por su contenido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconnaître les archives à leur contenu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riconosci gli archivi dal loro contenuto"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herken archieven aan hun inhoud"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rozpoznawaj archiwa po ich zawartości"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconhecer arquivos pelo seu conteúdo"
           }
         }
       }
@@ -28086,6 +28316,98 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Arquivo Zip"
+          }
+        }
+      }
+    },
+    "Always extract in a subfolder" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immer in einen Unterordner entpacken"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extraer siempre en una subcarpeta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toujours extraire dans un sous-dossier"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estrai sempre in una sottocartella"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altijd in een submap uitpakken"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zawsze rozpakowuj do podfolderu"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extrair sempre para uma subpasta"
+          }
+        }
+      }
+    },
+    "When off, an archive with just one top-level item extracts straight into the destination folder. When on, every archive gets its own folder named after it, even if the archive already contains a single folder." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn ausgeschaltet, wird ein Archiv mit nur einem Objekt auf der obersten Ebene direkt in den Zielordner entpackt. Wenn eingeschaltet, erhält jedes Archiv einen eigenen Ordner mit dem Namen des Archivs, selbst wenn das Archiv bereits einen einzelnen Ordner enthält."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando está desactivado, un archivo comprimido con un solo elemento de nivel superior se extrae directamente en la carpeta de destino. Cuando está activado, cada archivo comprimido recibe su propia carpeta con el nombre del archivo, incluso si el archivo ya contiene una sola carpeta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lorsque cette option est désactivée, une archive comportant un seul élément de premier niveau est extraite directement dans le dossier de destination. Lorsqu’elle est activée, chaque archive obtient son propre dossier portant son nom, même si l’archive contient déjà un seul dossier."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando è disattivato, un archivio con un solo elemento di primo livello viene estratto direttamente nella cartella di destinazione. Quando è attivato, ogni archivio ottiene una propria cartella con il nome dell’archivio, anche se l’archivio contiene già una sola cartella."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als dit uit staat, wordt een archief met slechts één onderdeel op het hoogste niveau rechtstreeks in de bestemmingsmap uitgepakt. Als dit aan staat, krijgt elk archief een eigen map met zijn naam, zelfs als het archief al één map bevat."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Po wyłączeniu archiwum z pojedynczym elementem najwyższego poziomu jest rozpakowywane bezpośrednio do folderu docelowego. Po włączeniu każde archiwum otrzymuje własny folder o nazwie archiwum, nawet jeśli archiwum zawiera już jeden folder."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando desativado, um arquivo com apenas um elemento de nível superior é extraído diretamente para a pasta de destino. Quando ativado, cada arquivo ganha a sua própria pasta com o respetivo nome, mesmo que o arquivo já contenha uma única pasta."
           }
         }
       }

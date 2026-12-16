@@ -119,10 +119,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         let files = urls.filter(\.isFileURL)
+        guard !files.isEmpty else { return }
         for file in files where ArchiveNaming.looksLikeArchive(file) {
             RecentArchives.shared.record(file)
         }
-        if !files.isEmpty { AppModel.shared.open(files) }
+        AppModel.shared.openFromFinder(files)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

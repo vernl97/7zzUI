@@ -49,6 +49,24 @@ struct SettingsExtractTab: View {
                     "Move archive to Trash after extracting",
                     isOn: $preferences.trashesArchiveAfterExtracting)
             }
+            Section {
+                Toggle(
+                    "Always extract in a subfolder",
+                    isOn: $preferences.alwaysExtractsIntoSubfolder)
+            } footer: {
+                Text(
+                    "When off, an archive with just one top-level item extracts straight into the destination folder. When on, every archive gets its own folder named after it, even if the archive already contains a single folder."
+                )
+            }
+            Section {
+                Toggle(
+                    "Recognize archives by their contents",
+                    isOn: $preferences.detectsArchiveContent)
+            } footer: {
+                Text(
+                    "Files without a known archive extension are checked for an archive signature before they are sorted."
+                )
+            }
         }
         .formStyle(.grouped)
     }

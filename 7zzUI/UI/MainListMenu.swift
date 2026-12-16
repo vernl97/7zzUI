@@ -30,6 +30,10 @@ struct MainListMenu: View {
             Button("Add Files…") { model.chooseItemsToStage() }
         } else {
             let hasCancellable = jobs.contains { !$0.isFinished }
+            let itemURLs: [URL] = ids.compactMap { id in
+                guard case .item(let url) = id else { return nil }
+                return url
+            }
 
             if canOpen {
                 Button("Open") { onOpen() }
@@ -46,6 +50,9 @@ struct MainListMenu: View {
             }
             if canReveal {
                 Button("Show in Finder") { onReveal() }
+            }
+            if !itemURLs.isEmpty {
+                Button("Extract Anyway") { model.moveToExtract(itemURLs) }
             }
             if !files.isEmpty || hasCancellable {
                 Divider()

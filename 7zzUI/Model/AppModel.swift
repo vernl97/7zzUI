@@ -68,6 +68,11 @@ final class AppModel: JobInteraction {
             if let app = NSApp { app.terminate(nil) }
         }
     }
+    /// Activates the app and raises the window chosen for a starting job.
+    /// Tests replace this so they can observe activation without stealing focus.
+    @ObservationIgnored var activateApplication: () -> Void = {}
+    /// The window `bringToFrontForTaskStart(_:)` picked to raise.
+    @ObservationIgnored var foregroundWindow: NSWindow?
     /// IDs of jobs currently tracked by the small extraction progress window.
     var progressJobIDs: [UUID] = []
     /// Non-nil while a test report sheet is up in the main window.
@@ -89,6 +94,14 @@ final class AppModel: JobInteraction {
         }
         queue.onIdle = { [weak self] in
             self?.handleQueueIdle()
+        }
+        queue.activateForTaskStart = { [weak self] job in
+            self?.bringToFrontForTaskStart(job)
+        }
+        activateApplication = { [weak self] in
+            guard let app = NSApp else { return }
+            app.activate()
+            self?.foregroundWindow?.makeKeyAndOrderFront(nil)
         }
     }
 }

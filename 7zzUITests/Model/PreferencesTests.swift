@@ -1,0 +1,104 @@
+//
+//  PreferencesTests.swift
+//  7zzUITests
+//
+//  The bring-to-front preference and its persisted default.
+//
+
+import XCTest
+
+@testable import _7zzUI
+
+@MainActor
+final class PreferencesTests: XCTestCase {
+    private var suiteName: String!
+    private var defaults: UserDefaults!
+
+    override func setUp() async throws {
+        try await super.setUp()
+        suiteName = "PreferencesTests-\(UUID().uuidString)"
+        defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+    }
+
+    override func tearDown() async throws {
+        if let suiteName {
+            defaults?.removePersistentDomain(forName: suiteName)
+            UserDefaults.standard.removeSuite(named: suiteName)
+        }
+        defaults = nil
+        suiteName = nil
+        try await super.tearDown()
+    }
+
+    func testBringToFrontDefaultsToTrueWhenKeyIsMissing() {
+        XCTAssertNil(defaults.persistentDomain(forName: suiteName)?["BringToFrontOnTaskStart"])
+        let preferences = Preferences(defaults: defaults)
+        XCTAssertTrue(preferences.bringToFrontOnTaskStart)
+    }
+
+    func testSettingFalsePersistsToTheExactKeyAndReloadsAsFalse() {
+        let preferences = Preferences(defaults: defaults)
+        preferences.bringToFrontOnTaskStart = false
+
+        XCTAssertEqual(
+            defaults.persistentDomain(forName: suiteName)?["BringToFrontOnTaskStart"] as? Bool,
+            false)
+        XCTAssertFalse(Preferences(defaults: defaults).bringToFrontOnTaskStart)
+    }
+
+    func testSettingTruePersistsToTheExactKeyAndReloadsAsTrue() {
+        let preferences = Preferences(defaults: defaults)
+        preferences.bringToFrontOnTaskStart = false
+        preferences.bringToFrontOnTaskStart = true
+
+        XCTAssertEqual(
+            defaults.persistentDomain(forName: suiteName)?["BringToFrontOnTaskStart"] as? Bool,
+            true)
+        XCTAssertTrue(Preferences(defaults: defaults).bringToFrontOnTaskStart)
+    }
+
+    func testAlwaysExtractIntoSubfolderDefaultsToFalseWhenKeyIsMissing() {
+        XCTAssertNil(defaults.persistentDomain(forName: suiteName)?["AlwaysExtractIntoSubfolder"])
+        XCTAssertFalse(Preferences(defaults: defaults).alwaysExtractsIntoSubfolder)
+    }
+
+    func testAlwaysExtractIntoSubfolderPersistsToExactKeyAndReloads() {
+        let preferences = Preferences(defaults: defaults)
+        preferences.alwaysExtractsIntoSubfolder = true
+
+        XCTAssertEqual(
+            defaults.persistentDomain(forName: suiteName)?["AlwaysExtractIntoSubfolder"] as? Bool,
+            true)
+        XCTAssertTrue(Preferences(defaults: defaults).alwaysExtractsIntoSubfolder)
+
+        preferences.alwaysExtractsIntoSubfolder = false
+
+        XCTAssertEqual(
+            defaults.persistentDomain(forName: suiteName)?["AlwaysExtractIntoSubfolder"] as? Bool,
+            false)
+        XCTAssertFalse(Preferences(defaults: defaults).alwaysExtractsIntoSubfolder)
+    }
+
+    func testDetectArchiveContentDefaultsToTrueWhenKeyIsMissing() {
+        XCTAssertNil(defaults.persistentDomain(forName: suiteName)?["DetectArchiveContent"])
+        let preferences = Preferences(defaults: defaults)
+        XCTAssertTrue(preferences.detectsArchiveContent)
+    }
+
+    func testDetectArchiveContentPersistsToExactKeyAndReloads() {
+        let preferences = Preferences(defaults: defaults)
+        preferences.detectsArchiveContent = false
+
+        XCTAssertEqual(
+            defaults.persistentDomain(forName: suiteName)?["DetectArchiveContent"] as? Bool,
+            false)
+        XCTAssertFalse(Preferences(defaults: defaults).detectsArchiveContent)
+
+        preferences.detectsArchiveContent = true
+
+        XCTAssertEqual(
+            defaults.persistentDomain(forName: suiteName)?["DetectArchiveContent"] as? Bool,
+            true)
+        XCTAssertTrue(Preferences(defaults: defaults).detectsArchiveContent)
+    }
+}

@@ -5,7 +5,6 @@
 //  The app's preferences, backed by UserDefaults.
 //
 
-import AppKit
 import Foundation
 import Observation
 import SevenZipKit
@@ -114,7 +113,6 @@ final class Preferences {
     var storesHardLinks: Bool {
         didSet { defaults.set(storesHardLinks, forKey: "StoresHardLinks") }
     }
-
     static let defaultExcludedNames = [
         ".DS_Store", "._*", ".Spotlight-V100", ".Trashes", ".fseventsd", ".TemporaryItems",
         ".DocumentRevisions-V100", "Icon\r",
@@ -123,7 +121,6 @@ final class Preferences {
     var defaultFormat: String {
         didSet { defaults.set(defaultFormat, forKey: "DefaultFormat") }
     }
-
     /// Whether the password prompt offers to remember the password at all.
     var offersKeychain: Bool {
         didSet { defaults.set(offersKeychain, forKey: "OffersKeychain") }
@@ -169,11 +166,24 @@ final class Preferences {
         set { postExtractionAction = newValue ? .reveal : .nothing }
     }
 
+    /// Always unpack into a folder named after the archive.
+    var alwaysExtractsIntoSubfolder: Bool {
+        didSet { defaults.set(alwaysExtractsIntoSubfolder, forKey: "AlwaysExtractIntoSubfolder") }
+    }
     /// Move the source archive to the Trash once it was unpacked cleanly.
     var trashesArchiveAfterExtracting: Bool {
         didSet { defaults.set(trashesArchiveAfterExtracting, forKey: "TrashesArchiveAfterExtracting") }
     }
-
+    /// Sniff the header of files without a known archive extension.
+    var detectsArchiveContent: Bool {
+        didSet { defaults.set(detectsArchiveContent, forKey: "DetectArchiveContent") }
+    }
+    /// Bring 7zzUI to the front whenever a compression or extraction starts.
+    /// On by default: starting a job is deliberate, and its progress should
+    /// be visible.
+    var bringToFrontOnTaskStart: Bool {
+        didSet { defaults.set(bringToFrontOnTaskStart, forKey: "BringToFrontOnTaskStart") }
+    }
     /// The first-launch questions — default app, Finder menu — have been
     /// put. Set however they were answered, so they are asked only once.
     var hasShownWelcome: Bool {
@@ -210,6 +220,9 @@ final class Preferences {
             "OpenAction": OpenAction.browse.rawValue,
             "OnlyReplaceOlder": false,
             "DockVisibility": DockVisibility.always.rawValue,
+            "BringToFrontOnTaskStart": true,
+            "DetectArchiveContent": true,
+            "AlwaysExtractIntoSubfolder": false,
         ])
         destinationPolicy =
             DestinationPolicy(
@@ -242,7 +255,10 @@ final class Preferences {
         } else {
             postExtractionAction = defaults.bool(forKey: "RevealWhenDone") ? .reveal : .nothing
         }
+        alwaysExtractsIntoSubfolder = defaults.bool(forKey: "AlwaysExtractIntoSubfolder")
         trashesArchiveAfterExtracting = defaults.bool(forKey: "TrashesArchiveAfterExtracting")
+        detectsArchiveContent = defaults.bool(forKey: "DetectArchiveContent")
+        bringToFrontOnTaskStart = defaults.bool(forKey: "BringToFrontOnTaskStart")
         openAction = OpenAction(rawValue: defaults.string(forKey: "OpenAction") ?? "") ?? .browse
         onlyReplaceOlder = defaults.bool(forKey: "OnlyReplaceOlder")
         appearance = AppearanceChoice(rawValue: defaults.string(forKey: "Appearance") ?? "") ?? .system
@@ -290,20 +306,4 @@ extension Preferences {
 
     /// What a new archive leaves out.
     var creationExclusions: [String] { excludesSystemFiles ? excludedNames : [] }
-}
-
-nonisolated extension SZKOverwritePolicy {
-    var title: String {
-        switch self {
-        case .autoRename: String(localized: "Keep both")
-        case .overwrite: String(localized: "Replace")
-        case .skip: String(localized: "Skip")
-        case .renameExisting: String(localized: "Rename what is there")
-        case .ask: String(localized: "Ask")
-        @unknown default: String(localized: "Keep both")
-        }
-    }
-
-    /// The policies the UI offers. `.ask` needs a handler we do not install.
-    static var offered: [SZKOverwritePolicy] { [.autoRename, .skip, .overwrite] }
 }

@@ -161,7 +161,7 @@ private struct WindowDropDelegate: DropDelegate {
         Task {
             let urls = await fileURLs(from: providers)
             switch target {
-            case .extract: model.acceptDrop(urls)
+            case .extract: await model.acceptDrop(urls)
             case .compress: model.stage(urls)
             }
         }

@@ -82,6 +82,16 @@ struct SettingsGeneralTab: View {
                 )
             }
 
+            Section {
+                Toggle(
+                    "Bring 7zzUI to the front when a task starts",
+                    isOn: $preferences.bringToFrontOnTaskStart)
+            } footer: {
+                Text(
+                    "Compression and extraction bring 7zzUI and its window forward, even when they start from the Finder."
+                )
+            }
+
             if updater.isAvailable {
                 Section("Updates") {
                     Toggle(

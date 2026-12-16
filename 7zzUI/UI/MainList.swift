@@ -206,9 +206,8 @@ struct MainList: View {
     /// in the bar. Archives open in a browser and anything else is shown in
     /// the Finder; a finished job shows what it made.
     private func open(_ ids: Set<MainRow.ID>) {
-        let files = files(in: ids)
-        let archives = files.filter(ArchiveNaming.looksLikeArchive)
-        let others = files.filter { !ArchiveNaming.looksLikeArchive($0) }
+        let archives = stagedArchiveRows.compactMap { ids.contains($0.id) ? $0.fileURL : nil }
+        let others = stagedItemRows.compactMap { ids.contains($0.id) ? $0.fileURL : nil }
         if !archives.isEmpty { model.browse(archives) }
         if !others.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(others) }
 

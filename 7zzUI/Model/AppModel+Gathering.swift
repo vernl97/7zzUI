@@ -43,6 +43,14 @@ extension AppModel {
         stagedArchives.removeAll { $0 == url }
     }
 
+    /// Moves staged items from "create archive" to "extract", once each.
+    func moveToExtract(_ urls: [URL]) {
+        let urls = urls.filter { $0.isFileURL }
+        let moving = Set(urls.map(\.standardizedFileURL))
+        stagedItems.removeAll { moving.contains($0.standardizedFileURL) }
+        stageArchives(urls)
+    }
+
     func clearStagedArchives() {
         stagedArchives = []
     }
