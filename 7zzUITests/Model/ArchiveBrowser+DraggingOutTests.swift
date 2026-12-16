@@ -135,6 +135,41 @@ final class ArchiveBrowserDraggingOutTests: XCTestCase {
         browser.close()
     }
 
+    func testDraggedOutFileInheritsTheArchivesQuarantine() async throws {
+        let archive = try await make("tree.7z", from: [fixtures.tree])
+        var values = URLResourceValues()
+        values.quarantineProperties = [
+            "LSQuarantineAgentName": "Safari",
+            "LSQuarantineAgentBundleIdentifier": "com.apple.Safari",
+            "LSQuarantineType": "LSQuarantineTypeWebDownload",
+            "LSQuarantineTimeStamp": Date(timeIntervalSince1970: 1_700_000_000),
+            "LSQuarantineEventIdentifier": "11111111-2222-3333-4444-555555555555",
+        ]
+        var archiveCopy = archive
+        try archiveCopy.setResourceValues(values)
+        let quarantine = try XCTUnwrap(Quarantine.properties(of: archive))
+
+        let browser = ArchiveBrowser(url: archive, preferences: preferences, queue: queue)
+        await browser.open()
+        XCTAssertEqual(browser.archiveQuarantine, quarantine)
+        let level = try XCTUnwrap(browser.current)
+        let hello = try XCTUnwrap(level.tree.allNodes.first { $0.path == "tree/hello.txt" })
+
+        let sourceDrag = await browser.fileForDrag(hello, from: level.id)
+        let source = try XCTUnwrap(sourceDrag)
+        let dropped = fixtures.path("Desktop").appending(component: hello.name)
+        try FileManager.default.createDirectory(
+            at: dropped.deletingLastPathComponent(),
+            withIntermediateDirectories: true)
+        try DragOutController.deliver(
+            source, to: dropped, quarantine: browser.archiveQuarantine)
+
+        XCTAssertEqual(
+            Quarantine.properties(of: dropped)?.raw["LSQuarantineEventIdentifier"] as? String,
+            "11111111-2222-3333-4444-555555555555")
+        browser.close()
+    }
+
     // MARK: - Helpers
 
     private func make(_ name: String, from sources: [URL], format: String? = nil) async throws -> URL {

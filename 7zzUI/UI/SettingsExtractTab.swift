@@ -67,6 +67,15 @@ struct SettingsExtractTab: View {
                     "Files without a known archive extension are checked for an archive signature before they are sorted."
                 )
             }
+            Section {
+                Toggle(
+                    "Inherit quarantine from downloaded files",
+                    isOn: $preferences.inheritsQuarantineFromDownloads)
+            } footer: {
+                Text(
+                    "Files extracted from an archive downloaded from the internet keep its quarantine attribute, so macOS checks apps and other files the same way it checks archives unpacked with Finder."
+                )
+            }
         }
         .formStyle(.grouped)
     }

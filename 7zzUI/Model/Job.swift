@@ -47,6 +47,9 @@ nonisolated struct EntrySelection: Sendable {
     /// archive. `nil` for one inside another, which has no path of its own
     /// worth keying a password to.
     var keychainURL: URL? = nil
+    /// The root archive's quarantine properties, read while its security
+    /// scope was open, for the extracted files to inherit.
+    var archiveQuarantine: Quarantine.Properties? = nil
 }
 
 /// Where an extraction lands, when the person chose that rather than leaving

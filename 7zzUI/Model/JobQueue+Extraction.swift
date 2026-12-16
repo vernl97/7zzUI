@@ -19,6 +19,8 @@ extension JobQueue {
     ) async throws -> (ArchiveOutcome, URL) {
         let scoped = archiveURL.startAccessingSecurityScopedResource()
         defer { if scoped { archiveURL.stopAccessingSecurityScopedResource() } }
+        let quarantine =
+            preferences.inheritsQuarantineFromDownloads ? Quarantine.properties(of: archiveURL) : nil
 
         var password = preferences.offersKeychain ? await PasswordStore.load(for: archiveURL) : nil
         let loaded = password
@@ -79,6 +81,9 @@ extension JobQueue {
                     password: provider(password),
                     pauseGate: job.pauseGate,
                     onProgress: progressSink(job))
+                if let quarantine {
+                    await ExtractionQuarantine.whole(quarantine, at: target.result).apply()
+                }
                 if remember, let password { await PasswordStore.store(password, for: archiveURL) }
                 // While the security scope is still open: the archive is the
                 // resource, and moving it after `defer` ran may be denied.
@@ -143,6 +148,22 @@ extension JobQueue {
                 alwaysIntoSubfolder: preferences.alwaysExtractsIntoSubfolder)
             : .init(destination: folder, result: folder)
 
+        let quarantine: ExtractionQuarantine?
+        if preferences.inheritsQuarantineFromDownloads, let value = selection.archiveQuarantine {
+            if let indexes = selection.indexes {
+                quarantine = .selection(
+                    value,
+                    destination: target.destination,
+                    relativePaths: ArchiveNaming.selectionRelativePaths(
+                        entries: selection.archive.entries, indexes: indexes),
+                    policy: preferences.overwritePolicy)
+            } else {
+                quarantine = .whole(value, at: target.result)
+            }
+        } else {
+            quarantine = nil
+        }
+
         var password = selection.password
         var remember = false
         var retrying = false
@@ -162,6 +183,7 @@ extension JobQueue {
                     password: provider(password),
                     pauseGate: job.pauseGate,
                     onProgress: progressSink(job))
+                if let quarantine { await quarantine.apply() }
                 // Keyed to the archive's real path: the name alone resolved
                 // against nothing, so a saved password was never found again.
                 if remember, let password, let keychainURL = selection.keychainURL {

@@ -1,0 +1,146 @@
+//
+//  ExtractionQuarantine.swift
+//  7zzUI
+//
+//  Which files an extraction wrote, so they inherit the archive's quarantine.
+//
+
+import Darwin
+import Foundation
+import SevenZipKit
+
+/// Carries a downloaded archive's quarantine attribute onto what it extracts.
+///
+/// A whole extraction lands in a folder of its own (or as the lone root it
+/// unpacked), so its result can be stamped as a tree. A browser selection
+/// goes into a folder that may already hold the person's files, and the
+/// engine may skip, replace or rename around them: this records what was
+/// there first, and stamps only what the extraction actually wrote.
+nonisolated struct ExtractionQuarantine: Sendable {
+    private enum Scope: Sendable {
+        case whole(URL)
+        case selection(entries: [Entry], parents: [Parent], policy: SZKOverwritePolicy)
+    }
+
+    private struct Entry: Sendable {
+        let url: URL
+        let before: FileState?
+    }
+
+    private struct Parent: Sendable {
+        let url: URL
+        let namesBefore: Set<String>
+    }
+
+    private struct FileState: Equatable, Sendable {
+        let mode: mode_t
+        let device: dev_t
+        let inode: ino_t
+        let size: off_t
+        let seconds: Int
+        let nanoseconds: Int
+
+        static func read(_ url: URL) -> FileState? {
+            var info = stat()
+            guard lstat(url.path(percentEncoded: false), &info) == 0 else { return nil }
+            return FileState(
+                mode: info.st_mode, device: info.st_dev, inode: info.st_ino,
+                size: info.st_size, seconds: Int(info.st_mtimespec.tv_sec),
+                nanoseconds: Int(info.st_mtimespec.tv_nsec))
+        }
+    }
+
+    private let value: Quarantine.Properties
+    private let scope: Scope
+
+    /// Everything below `url` came from the extraction.
+    static func whole(_ value: Quarantine.Properties, at url: URL) -> ExtractionQuarantine {
+        ExtractionQuarantine(value: value, scope: .whole(url))
+    }
+
+    /// A selection written into an existing destination, with the paths the
+    /// engine will place there relative to it.
+    static func selection(
+        _ value: Quarantine.Properties, destination: URL, relativePaths: [String],
+        policy: SZKOverwritePolicy
+    ) -> ExtractionQuarantine {
+        var seen: Set<String> = []
+        var entries: [Entry] = []
+        var conflictParents: [URL] = []
+        var seenParents: Set<String> = []
+
+        for relative in relativePaths {
+            guard isValid(relative), seen.insert(relative).inserted else { continue }
+            let url = destination.appending(path: relative)
+            let before = FileState.read(url)
+            entries.append(Entry(url: url, before: before))
+            // Only a collision renames the incoming entry to a sibling name,
+            // and only "keep both" does it.
+            if before != nil, policy == .autoRename {
+                let parent = url.deletingLastPathComponent()
+                let key = parent.path(percentEncoded: false)
+                if seenParents.insert(key).inserted { conflictParents.append(parent) }
+            }
+        }
+
+        let parents = conflictParents.compactMap { parent -> Parent? in
+            guard
+                let names = try? FileManager.default.contentsOfDirectory(
+                    atPath: parent.path(percentEncoded: false))
+            else { return nil }
+            return Parent(url: parent, namesBefore: Set(names))
+        }
+        return ExtractionQuarantine(
+            value: value, scope: .selection(entries: entries, parents: parents, policy: policy))
+    }
+
+    /// Stamps what the extraction wrote, off the main actor so a large tree
+    /// does not hold up the window.
+    func apply() async {
+        await Task.detached(priority: .utility) {
+            self.applyNow()
+        }.value
+    }
+
+    private func applyNow() {
+        switch scope {
+        case .whole(let url):
+            Quarantine.apply(value, to: url)
+        case .selection(let entries, let parents, let policy):
+            var recursive: Set<URL> = []
+            var direct: Set<URL> = []
+            for entry in entries {
+                if policy == .overwrite {
+                    guard FileState.read(entry.url) != nil else { continue }
+                    if entry.before == nil {
+                        recursive.insert(entry.url)
+                    } else {
+                        direct.insert(entry.url)
+                    }
+                } else if entry.before == nil {
+                    if FileState.read(entry.url) != nil { recursive.insert(entry.url) }
+                } else if let after = FileState.read(entry.url), after != entry.before {
+                    direct.insert(entry.url)
+                }
+            }
+            if policy == .autoRename {
+                for parent in parents {
+                    let path = parent.url.path(percentEncoded: false)
+                    guard let namesAfter = try? FileManager.default.contentsOfDirectory(atPath: path)
+                    else { continue }
+                    for name in Set(namesAfter).subtracting(parent.namesBefore) {
+                        recursive.insert(parent.url.appendingPathComponent(name))
+                    }
+                }
+            }
+            for url in recursive { Quarantine.apply(value, to: url) }
+            for url in direct { Quarantine.applyDirect(value, to: url) }
+        }
+    }
+
+    private static func isValid(_ relative: String) -> Bool {
+        guard !relative.isEmpty, !relative.hasPrefix("/") else { return false }
+        return !relative.split(separator: "/", omittingEmptySubsequences: false)
+            .contains { $0 == ".." || $0 == "." || $0.isEmpty }
+    }
+}

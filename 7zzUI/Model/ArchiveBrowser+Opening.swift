@@ -21,6 +21,7 @@ extension ArchiveBrowser {
         phase = .opening
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        archiveQuarantine = Quarantine.properties(of: url)
 
         var password = preferences.offersKeychain ? await PasswordStore.load(for: url) : nil
         loadedKeychainPassword = password

@@ -157,8 +157,10 @@ final class DragOutController: NSObject, NSDraggingSource {
     // MARK: Pieces
 
     /// Kept for the drag-retry tests; the promise delegate does the copying.
-    nonisolated static func deliver(_ source: URL, to destination: URL) throws {
-        try ArchivePromiseDelegate.deliver(source, to: destination)
+    nonisolated static func deliver(
+        _ source: URL, to destination: URL, quarantine: Quarantine.Properties? = nil
+    ) throws {
+        try ArchivePromiseDelegate.deliver(source, to: destination, quarantine: quarantine)
     }
 
     /// The table view under the pointer, if the pointer is on one. SwiftUI's

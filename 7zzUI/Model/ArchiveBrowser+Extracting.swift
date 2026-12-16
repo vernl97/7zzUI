@@ -64,7 +64,8 @@ extension ArchiveBrowser {
                     destination: folder,
                     password: password,
                     title: title,
-                    keychainURL: levels.count == 1 ? url : nil))
+                    keychainURL: levels.count == 1 ? url : nil,
+                    archiveQuarantine: archiveQuarantine))
         ])
     }
 

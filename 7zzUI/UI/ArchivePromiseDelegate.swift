@@ -81,9 +81,11 @@ final class ArchivePromiseDelegate: NSObject, NSFilePromiseProviderDelegate {
                 completionHandler(CocoaError(.userCancelled))
                 return
             }
+            let quarantine =
+                browser.preferences.inheritsQuarantineFromDownloads ? browser.archiveQuarantine : nil
             let error = await Task.detached(priority: .userInitiated) { () -> (any Error)? in
                 do {
-                    try ArchivePromiseDelegate.deliver(source, to: url)
+                    try ArchivePromiseDelegate.deliver(source, to: url, quarantine: quarantine)
                     return nil
                 } catch {
                     return error
@@ -101,7 +103,10 @@ final class ArchivePromiseDelegate: NSObject, NSFilePromiseProviderDelegate {
     /// Copies what was unpacked to where the Finder asked for it. A clone on
     /// APFS when the two share a volume, so a large entry costs no space
     /// twice. The unpacked copy stays: a second drag or copy reuses it.
-    nonisolated static func deliver(_ source: URL, to destination: URL) throws {
+    nonisolated static func deliver(
+        _ source: URL, to destination: URL, quarantine: Quarantine.Properties? = nil
+    ) throws {
         try FileManager.default.copyItem(at: source, to: destination)
+        if let quarantine { Quarantine.apply(quarantine, to: destination) }
     }
 }

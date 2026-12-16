@@ -79,6 +79,28 @@ final class PreferencesTests: XCTestCase {
         XCTAssertFalse(Preferences(defaults: defaults).alwaysExtractsIntoSubfolder)
     }
 
+    func testInheritQuarantineDefaultsToTrueWhenKeyIsMissing() {
+        XCTAssertNil(defaults.persistentDomain(forName: suiteName)?["InheritsQuarantineFromDownloads"])
+        XCTAssertTrue(Preferences(defaults: defaults).inheritsQuarantineFromDownloads)
+    }
+
+    func testInheritQuarantinePersistsToExactKeyAndReloads() {
+        let preferences = Preferences(defaults: defaults)
+        preferences.inheritsQuarantineFromDownloads = false
+
+        XCTAssertEqual(
+            defaults.persistentDomain(forName: suiteName)?["InheritsQuarantineFromDownloads"] as? Bool,
+            false)
+        XCTAssertFalse(Preferences(defaults: defaults).inheritsQuarantineFromDownloads)
+
+        preferences.inheritsQuarantineFromDownloads = true
+
+        XCTAssertEqual(
+            defaults.persistentDomain(forName: suiteName)?["InheritsQuarantineFromDownloads"] as? Bool,
+            true)
+        XCTAssertTrue(Preferences(defaults: defaults).inheritsQuarantineFromDownloads)
+    }
+
     func testDetectArchiveContentDefaultsToTrueWhenKeyIsMissing() {
         XCTAssertNil(defaults.persistentDomain(forName: suiteName)?["DetectArchiveContent"])
         let preferences = Preferences(defaults: defaults)
