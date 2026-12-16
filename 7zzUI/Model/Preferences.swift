@@ -114,7 +114,6 @@ final class Preferences {
     var storesHardLinks: Bool {
         didSet { defaults.set(storesHardLinks, forKey: "StoresHardLinks") }
     }
-
     static let defaultExcludedNames = [
         ".DS_Store", "._*", ".Spotlight-V100", ".Trashes", ".fseventsd", ".TemporaryItems",
         ".DocumentRevisions-V100", "Icon\r",
@@ -123,7 +122,6 @@ final class Preferences {
     var defaultFormat: String {
         didSet { defaults.set(defaultFormat, forKey: "DefaultFormat") }
     }
-
     /// Whether the password prompt offers to remember the password at all.
     var offersKeychain: Bool {
         didSet { defaults.set(offersKeychain, forKey: "OffersKeychain") }
@@ -168,7 +166,12 @@ final class Preferences {
     var trashesArchiveAfterExtracting: Bool {
         didSet { defaults.set(trashesArchiveAfterExtracting, forKey: "TrashesArchiveAfterExtracting") }
     }
-
+    /// Bring 7zzUI to the front whenever a compression or extraction starts.
+    /// On by default: starting a job is deliberate, and its progress should
+    /// be visible.
+    var bringToFrontOnTaskStart: Bool {
+        didSet { defaults.set(bringToFrontOnTaskStart, forKey: "BringToFrontOnTaskStart") }
+    }
     /// The first-launch questions — default app, Finder menu — have been
     /// put. Set however they were answered, so they are asked only once.
     var hasShownWelcome: Bool {
@@ -204,6 +207,7 @@ final class Preferences {
             "RevealWhenDone": true,
             "OpenAction": OpenAction.browse.rawValue,
             "OnlyReplaceOlder": false,
+            "BringToFrontOnTaskStart": true,
         ])
         destinationPolicy =
             DestinationPolicy(
@@ -237,6 +241,7 @@ final class Preferences {
             postExtractionAction = defaults.bool(forKey: "RevealWhenDone") ? .reveal : .nothing
         }
         trashesArchiveAfterExtracting = defaults.bool(forKey: "TrashesArchiveAfterExtracting")
+        bringToFrontOnTaskStart = defaults.bool(forKey: "BringToFrontOnTaskStart")
         openAction = OpenAction(rawValue: defaults.string(forKey: "OpenAction") ?? "") ?? .browse
         onlyReplaceOlder = defaults.bool(forKey: "OnlyReplaceOlder")
         appearance = AppearanceChoice(rawValue: defaults.string(forKey: "Appearance") ?? "") ?? .system

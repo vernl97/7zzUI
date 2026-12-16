@@ -40,6 +40,9 @@ final class JobQueue {
     /// Opens the destination folder for the conditional action; tests replace
     /// this so they do not launch Finder windows.
     @ObservationIgnored var openDestination: (URL) -> Void = { NSWorkspace.shared.open($0) }
+    /// Called when a compression or extraction actually starts running, so
+    /// the app can come to the front. Tests replace it.
+    @ObservationIgnored var activateForTaskStart: ((Job) -> Void)?
 
     let preferences: Preferences
     private var pumping = false
@@ -91,6 +94,9 @@ final class JobQueue {
             runningJob == nil,
             "JobQueue runs one job at a time, but \(runningJob.map { "\($0.state)" } ?? "") job is still active")
         job.begin()
+        if preferences.bringToFrontOnTaskStart && (job.isCompression || job.isExtraction) {
+            activateForTaskStart?(job)
+        }
         // Unstructured on purpose: this is the handle `job.cancel()` pulls,
         // and it must not inherit cancellation from the pump.
         let task = Task { @MainActor in

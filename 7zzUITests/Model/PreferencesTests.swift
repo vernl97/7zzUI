@@ -1,0 +1,59 @@
+//
+//  PreferencesTests.swift
+//  7zzUITests
+//
+//  The bring-to-front preference and its persisted default.
+//
+
+import XCTest
+
+@testable import _7zzUI
+
+@MainActor
+final class PreferencesTests: XCTestCase {
+    private var suiteName: String!
+    private var defaults: UserDefaults!
+
+    override func setUp() async throws {
+        try await super.setUp()
+        suiteName = "PreferencesTests-\(UUID().uuidString)"
+        defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+    }
+
+    override func tearDown() async throws {
+        if let suiteName {
+            defaults?.removePersistentDomain(forName: suiteName)
+            UserDefaults.standard.removeSuite(named: suiteName)
+        }
+        defaults = nil
+        suiteName = nil
+        try await super.tearDown()
+    }
+
+    func testBringToFrontDefaultsToTrueWhenKeyIsMissing() {
+        XCTAssertNil(defaults.persistentDomain(forName: suiteName)?["BringToFrontOnTaskStart"])
+        let preferences = Preferences(defaults: defaults)
+        XCTAssertTrue(preferences.bringToFrontOnTaskStart)
+    }
+
+    func testSettingFalsePersistsToTheExactKeyAndReloadsAsFalse() {
+        let preferences = Preferences(defaults: defaults)
+        preferences.bringToFrontOnTaskStart = false
+
+        XCTAssertEqual(
+            defaults.persistentDomain(forName: suiteName)?["BringToFrontOnTaskStart"] as? Bool,
+            false)
+        XCTAssertFalse(Preferences(defaults: defaults).bringToFrontOnTaskStart)
+    }
+
+    func testSettingTruePersistsToTheExactKeyAndReloadsAsTrue() {
+        let preferences = Preferences(defaults: defaults)
+        preferences.bringToFrontOnTaskStart = false
+        preferences.bringToFrontOnTaskStart = true
+
+        XCTAssertEqual(
+            defaults.persistentDomain(forName: suiteName)?["BringToFrontOnTaskStart"] as? Bool,
+            true)
+        XCTAssertTrue(Preferences(defaults: defaults).bringToFrontOnTaskStart)
+    }
+}

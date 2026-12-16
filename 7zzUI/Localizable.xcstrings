@@ -6661,6 +6661,52 @@
         }
       }
     },
+    "Bring 7zzUI to the front when a task starts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7zzUI in den Vordergrund bringen, wenn eine Aufgabe startet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traer 7zzUI al frente cuando comienza una tarea"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre 7zzUI au premier plan quand une tâche démarre"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Portare 7zzUI in primo piano quando inizia un’attività"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7zzUI naar voren halen als een taak begint"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przenieś 7zzUI na pierwszy plan, gdy zadanie się rozpoczyna"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colocar o 7zzUI em primeiro plano quando uma tarefa começa"
+          }
+        }
+      }
+    },
     "busy" : {
       "localizations" : {
         "de" : {
@@ -8592,6 +8638,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Comprimido"
+          }
+        }
+      }
+    },
+    "Compression and extraction bring 7zzUI and its window forward, even when they start from the Finder." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Komprimieren und Entpacken bringen 7zzUI und sein Fenster nach vorne, auch wenn sie aus dem Finder gestartet werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprimir y extraer ponen 7zzUI y su ventana delante, incluso cuando empiezan desde el Finder."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La compression et l’extraction font passer 7zzUI et sa fenêtre au premier plan, même lorsqu’elles démarrent depuis le Finder."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compressione ed estrazione portano 7zzUI e la sua finestra in primo piano, anche quando iniziano dal Finder."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprimeren en uitpakken halen 7zzUI en het venster naar voren, ook als ze vanuit de Finder starten."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kompresja i rozpakowywanie przenoszą 7zzUI i jego okno na pierwszy plan, nawet gdy rozpoczynają się z poziomu Findera."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A compressão e a extração colocam o 7zzUI e a sua janela em primeiro plano, mesmo quando começam a partir do Finder."
           }
         }
       }
