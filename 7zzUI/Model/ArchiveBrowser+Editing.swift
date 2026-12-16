@@ -43,9 +43,11 @@ extension ArchiveBrowser {
             ids.count == 1
             ? String(localized: "Delete “\(tree.node(ids.first!)?.name ?? "")”")
             : String(localized: "Delete \(ids.count) Items")
+        let threadLimit = preferences.maxThreadsPerOperation
         await edit(title) { archive, destination, password, activity in
             try await archive.writeDeleting(
                 indexes, to: destination, password: password,
+                threadLimit: threadLimit,
                 onProgress: self.progressSink(activity))
         }
     }
@@ -78,9 +80,11 @@ extension ArchiveBrowser {
             renames[index] = newPath + member.path.dropFirst(node.path.count)
         }
         guard !renames.isEmpty else { return }
+        let threadLimit = preferences.maxThreadsPerOperation
         await edit(String(localized: "Rename “\(node.name)”")) { archive, destination, password, activity in
             try await archive.writeRenaming(
                 renames, to: destination, password: password,
+                threadLimit: threadLimit,
                 onProgress: self.progressSink(activity))
         }
     }
@@ -105,12 +109,14 @@ extension ArchiveBrowser {
             password = answer.password
         }
 
+        let threadLimit = preferences.maxThreadsPerOperation
         await edit(title, password: password) { archive, destination, password, activity in
             let scoped = sources.filter { $0.startAccessingSecurityScopedResource() }
             defer { scoped.forEach { $0.stopAccessingSecurityScopedResource() } }
             return try await archive.writeAdding(
                 sources, inFolder: folderPath, onlyIfNewer: onlyIfNewer,
                 to: destination, password: password,
+                threadLimit: threadLimit,
                 onProgress: self.progressSink(activity))
         }
     }

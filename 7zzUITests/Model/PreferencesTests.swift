@@ -101,4 +101,69 @@ final class PreferencesTests: XCTestCase {
             true)
         XCTAssertTrue(Preferences(defaults: defaults).detectsArchiveContent)
     }
+
+    func testSchedulingDefaultsPreserveSequentialBehavior() {
+        let preferences = Preferences(defaults: defaults)
+        XCTAssertEqual(preferences.maxConcurrentOperations, 1)
+        XCTAssertEqual(preferences.maxConcurrentExtractions, 1)
+        XCTAssertEqual(preferences.maxConcurrentCompressions, 1)
+        XCTAssertFalse(preferences.separateExtractionQueue)
+        XCTAssertNil(preferences.maxThreadsPerOperation)
+        XCTAssertEqual(preferences.jobPriority, .normal)
+        XCTAssertFalse(preferences.useLowestPriorityOnBattery)
+    }
+
+    func testSchedulingPreferencesPersistToExactKeysAndReload() {
+        let preferences = Preferences(defaults: defaults)
+        preferences.maxConcurrentOperations = 3
+        preferences.maxConcurrentExtractions = 2
+        preferences.maxConcurrentCompressions = 4
+        preferences.separateExtractionQueue = true
+        preferences.maxThreadsPerOperation = 2
+        preferences.jobPriority = .lowest
+        preferences.useLowestPriorityOnBattery = true
+
+        let domain = defaults.persistentDomain(forName: suiteName)
+        XCTAssertEqual(domain?["MaxConcurrentOperations"] as? Int, 3)
+        XCTAssertEqual(domain?["MaxConcurrentExtractions"] as? Int, 2)
+        XCTAssertEqual(domain?["MaxConcurrentCompressions"] as? Int, 4)
+        XCTAssertEqual(domain?["SeparateExtractionQueue"] as? Bool, true)
+        XCTAssertEqual(domain?["MaxThreadsPerOperation"] as? Int, 2)
+        XCTAssertEqual(domain?["JobPriority"] as? String, "lowest")
+        XCTAssertEqual(domain?["UseLowestPriorityOnBattery"] as? Bool, true)
+
+        let reloaded = Preferences(defaults: defaults)
+        XCTAssertEqual(reloaded.maxConcurrentOperations, 3)
+        XCTAssertEqual(reloaded.maxConcurrentExtractions, 2)
+        XCTAssertEqual(reloaded.maxConcurrentCompressions, 4)
+        XCTAssertTrue(reloaded.separateExtractionQueue)
+        XCTAssertEqual(reloaded.maxThreadsPerOperation, 2)
+        XCTAssertEqual(reloaded.jobPriority, .lowest)
+        XCTAssertTrue(reloaded.useLowestPriorityOnBattery)
+    }
+
+    func testInvalidSchedulingPreferencesClampOnLoadAndReload() {
+        defaults.set(0, forKey: "MaxConcurrentOperations")
+        defaults.set(42, forKey: "MaxConcurrentCompressions")
+        defaults.set(0, forKey: "MaxThreadsPerOperation")
+        defaults.set("unknown", forKey: "JobPriority")
+
+        let preferences = Preferences(defaults: defaults)
+        XCTAssertEqual(preferences.maxConcurrentOperations, 1)
+        XCTAssertEqual(preferences.maxConcurrentCompressions, 8)
+        XCTAssertNil(preferences.maxThreadsPerOperation)
+        XCTAssertEqual(preferences.jobPriority, .normal)
+
+        let domain = defaults.persistentDomain(forName: suiteName)
+        XCTAssertEqual(domain?["MaxConcurrentOperations"] as? Int, 1)
+        XCTAssertEqual(domain?["MaxConcurrentCompressions"] as? Int, 8)
+        XCTAssertNil(domain?["MaxThreadsPerOperation"])
+        XCTAssertEqual(domain?["JobPriority"] as? String, "normal")
+
+        let reloaded = Preferences(defaults: defaults)
+        XCTAssertEqual(reloaded.maxConcurrentOperations, 1)
+        XCTAssertEqual(reloaded.maxConcurrentCompressions, 8)
+        XCTAssertNil(reloaded.maxThreadsPerOperation)
+        XCTAssertEqual(reloaded.jobPriority, .normal)
+    }
 }

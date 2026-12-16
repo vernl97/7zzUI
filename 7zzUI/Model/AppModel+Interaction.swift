@@ -12,44 +12,78 @@ import Foundation
 extension AppModel {
     func askPassword(for archive: URL, incorrect: Bool, offersKeychain: Bool) async -> PasswordAnswer? {
         let useProgressWindow =
-            isProgressWindowOpen || (queue.runningJob.map { progressJobIDs.contains($0.id) } ?? false)
+            isProgressWindowOpen || queue.runningJobs.contains { progressJobIDs.contains($0.id) }
         if useProgressWindow {
             if !isProgressWindowOpen { show(.progress) }
         } else if !isMainWindowOpen {
             show(.main)
         }
         if let app = NSApp { app.activate() }
-        // Cancelling the job must close the sheet: jobs run one at a time, so
-        // a sheet nobody dismisses would hold the whole queue. `cancel()` is
-        // idempotent, which keeps the continuation to a single resume however
-        // the sheet and the cancellation race.
+        // Cancelling the job must close the sheet: a prompt nobody dismisses
+        // would otherwise hold its job open. `cancel()` is idempotent, which
+        // keeps the continuation to a single resume however the sheet and the
+        // cancellation race.
         let holder = PromptHolder()
+        let promptID = UUID()
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 let prompt = PasswordPrompt(
+                    id: promptID,
                     archiveName: archive.lastPathComponent,
                     incorrect: incorrect,
                     offersKeychain: offersKeychain && preferences.offersKeychain
                 ) { [weak self] answer in
-                    if useProgressWindow {
-                        self?.progressPasswordPrompt = nil
-                    } else {
-                        self?.mainPasswordPrompt = nil
-                    }
+                    self?.finishPasswordPrompt(id: promptID, useProgressWindow: useProgressWindow)
                     continuation.resume(returning: answer)
                 }
                 holder.prompt = prompt
-                if useProgressWindow {
-                    progressPasswordPrompt = prompt
-                } else {
-                    mainPasswordPrompt = prompt
-                }
+                presentPasswordPrompt(prompt, useProgressWindow: useProgressWindow)
                 // Cancelled before the sheet existed: the handler found no
                 // prompt to close, so close it here.
                 if Task.isCancelled { prompt.cancel() }
             }
         } onCancel: {
             Task { @MainActor in holder.prompt?.cancel() }
+        }
+    }
+
+    /// Shows a prompt if its window's slot is free, otherwise queues it so
+    /// concurrent jobs never overwrite a continuation that is still waiting.
+    func presentPasswordPrompt(_ prompt: PasswordPrompt, useProgressWindow: Bool) {
+        if useProgressWindow {
+            if progressPasswordPrompt == nil {
+                progressPasswordPrompt = prompt
+            } else {
+                queuedProgressPasswordPrompts.append(prompt)
+            }
+        } else {
+            if mainPasswordPrompt == nil {
+                mainPasswordPrompt = prompt
+            } else {
+                queuedMainPasswordPrompts.append(prompt)
+            }
+        }
+    }
+
+    /// Removes a finished or cancelled prompt and brings forward the next
+    /// waiting one for the same window.
+    func finishPasswordPrompt(id: UUID, useProgressWindow: Bool) {
+        if useProgressWindow {
+            if progressPasswordPrompt?.id == id {
+                progressPasswordPrompt =
+                    queuedProgressPasswordPrompts.isEmpty
+                    ? nil : queuedProgressPasswordPrompts.removeFirst()
+            } else {
+                queuedProgressPasswordPrompts.removeAll { $0.id == id }
+            }
+        } else {
+            if mainPasswordPrompt?.id == id {
+                mainPasswordPrompt =
+                    queuedMainPasswordPrompts.isEmpty
+                    ? nil : queuedMainPasswordPrompts.removeFirst()
+            } else {
+                queuedMainPasswordPrompts.removeAll { $0.id == id }
+            }
         }
     }
 

@@ -88,12 +88,14 @@ extension Job {
         rate.suspend()
         archiveRate.suspend()
         pauseGate.pause()
+        onStateChange?()
     }
 
     func resume() {
         guard state == .paused else { return }
         state = .running
         pauseGate.resume()
+        onStateChange?()
     }
 
     func togglePause() {
@@ -104,9 +106,11 @@ extension Job {
         switch state {
         case .waiting:
             state = .cancelled
+            onStateChange?()
         case .running, .paused:
             pauseGate.cancel()
             task?.cancel()
+            onStateChange?()
         default:
             break
         }

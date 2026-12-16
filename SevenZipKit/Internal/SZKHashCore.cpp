@@ -290,11 +290,13 @@ Result HashEntries(Archive &archive,
                    const std::vector<std::string> &methods,
                    const ProgressHandler &progress,
                    const PasswordProvider &password,
-                   HashOutcome &outcome)
+                   HashOutcome &outcome,
+                   std::uint32_t threadLimit)
 {
     ExtractOptions options;
     options.testOnly = true;
     options.hashMethods = methods;
+    options.threadLimit = threadLimit;
     ExtractOutcome extracted;
     const Result result = archive.Extract(indices, options, progress, password, nullptr, extracted);
     outcome.methods = extracted.hashMethods;

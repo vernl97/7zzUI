@@ -769,6 +769,38 @@ Result Archive::Extract(const std::vector<std::uint32_t> &indices,
         return result;
     }
 
+    // Upstream 7-Zip's extractor applies the global `mt` property through
+    // ISetProperties before Extract (OpenArchive.cpp / SetProperties()).
+    // The 7z, zip, bzip2 and xz handlers honour _numThreads for decoding;
+    // zstd, rar, tar and other handlers either ignore `mt` or decode on a
+    // single thread, and handlers without ISetProperties expose no
+    // per-extract thread control at all. In those cases the limit is
+    // accepted and cannot lower their thread count -- there is no public
+    // engine hook to force it.
+    //
+    // Always set the property, even when the limit is 0 (automatic): the
+    // handler keeps _numThreads across calls on a reused Archive, so skipping
+    // the call after a limited run would leave that cap sticky. Upstream's
+    // CCommonMethodProps::SetCommonProperty resets _numThreads to the
+    // processor count before calling ParseMtProp2; VT_BOOL TRUE leaves that
+    // automatic count in place and clears _numThreads_WasForced.
+    CMyComPtr<ISetProperties> setProperties;
+    if (inArchive->QueryInterface(IID_ISetProperties, (void **)&setProperties) == S_OK
+        && setProperties) {
+        const wchar_t *names[] = { L"mt" };
+        CPropVariant value;
+        if (options.threadLimit > 0) {
+            value = static_cast<UInt32>(options.threadLimit);
+        } else {
+            value = true;
+        }
+        const HRESULT setHr = setProperties->SetProperties(names, &value, 1);
+        if (setHr != S_OK) {
+            result = ResultFromHRESULT(setHr, false, false, false);
+            return result;
+        }
+    }
+
     // Declared before the extractor so it is destroyed after it: the engine
     // keeps a pointer to the hash and may touch it while the extractor winds
     // down.
@@ -933,10 +965,12 @@ Result Archive::Extract(const std::vector<std::uint32_t> &indices,
 Result Archive::Test(const std::vector<std::uint32_t> &indices,
                      const ProgressHandler &progress,
                      const PasswordProvider &password,
-                     ExtractOutcome &outcome)
+                     ExtractOutcome &outcome,
+                     std::uint32_t threadLimit)
 {
     ExtractOptions options;
     options.testOnly = true;
+    options.threadLimit = threadLimit;
     return Extract(indices, options, progress, password, nullptr, outcome);
 }
 

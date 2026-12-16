@@ -97,6 +97,16 @@ nonisolated enum IntentScratch {
     }
 }
 
+// MARK: - Preferences
+
+/// The persisted app preferences are main-actor state; intents run off it.
+nonisolated enum IntentPreferences {
+    @MainActor
+    static func threadLimit() -> Int? {
+        Preferences().maxThreadsPerOperation
+    }
+}
+
 // MARK: - Extract
 
 /// One isolation note, true of all three intents here: the project defaults
@@ -120,7 +130,8 @@ struct ExtractArchiveIntent: AppIntent {
         let destination = scratch.appending(component: "Extracted", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(
             at: destination, withIntermediateDirectories: true)
-        try await opened.extract(to: destination)
+        let threadLimit = await IntentPreferences.threadLimit()
+        try await opened.extract(to: destination, threadLimit: threadLimit)
 
         // An archive of nothing but empty folders still has to hand something
         // back, so that case returns the folder itself.
@@ -155,7 +166,9 @@ struct CompressFilesIntent: AppIntent {
 
         let name = ArchiveNaming.suggestedArchiveName(for: sources)
         let output = scratch.appending(component: "\(name).\(format.fileExtension)")
-        try await Archive.create(at: output, from: sources, format: format.rawValue)
+        let threadLimit = await IntentPreferences.threadLimit()
+        try await Archive.create(
+            at: output, from: sources, format: format.rawValue, threadLimit: threadLimit)
 
         return .result(value: IntentScratch.handedOver(output))
     }
@@ -176,7 +189,8 @@ struct TestArchiveIntent: AppIntent {
         let opened = try await Archive.open(source)
 
         // A run that reaches the end still reports entries it could not decode.
-        let outcome = try await opened.test()
+        let threadLimit = await IntentPreferences.threadLimit()
+        let outcome = try await opened.test(threadLimit: threadLimit)
         let isHealthy = outcome.entryErrors.isEmpty
         return .result(
             value: isHealthy,

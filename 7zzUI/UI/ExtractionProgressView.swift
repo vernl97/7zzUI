@@ -68,6 +68,7 @@ struct ExtractionProgressView: View {
             .opacity(0)
             .accessibilityHidden(true)
         }
+        // Queued prompts appear here one after another as each finishes.
         .sheet(item: $model.progressPasswordPrompt) { PasswordSheet(prompt: $0) }
         .onAppear {
             model.setProgressWindowOpen(true)
@@ -93,7 +94,12 @@ struct ExtractionProgressView: View {
                 if mixed { return String(localized: "Working") }
                 return compressing ? String(localized: "Compressing") : String(localized: "Extracting")
             }
-            let current = min(jobs.count(where: \.isFinished) + 1, jobs.count)
+            // Finished jobs plus the ones running or paused right now: with
+            // one job at a time that is the same "next" position as before,
+            // and with several running it counts all of them.
+            let finished = jobs.count(where: \.isFinished)
+            let active = jobs.count(where: \.isActive)
+            let current = min(jobs.count, finished + active)
             if mixed { return String(localized: "Working \(current) of \(jobs.count)") }
             return compressing
                 ? String(localized: "Compressing \(current) of \(jobs.count)")

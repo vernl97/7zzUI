@@ -97,8 +97,31 @@ NS_ASSUME_NONNULL_BEGIN
                        passwordProvider:(nullable SZKPasswordProvider)passwordProvider
                                   error:(NSError **)error;
 
+/// Like `hashIndexes:methods:progress:passwordProvider:error:`, with a
+/// per-operation decoder thread cap. 0 or negative means automatic and resets
+/// any previous cap stored on the reused handler; a positive value caps
+/// handlers that honour 7-Zip's global `mt` property. Formats that ignore
+/// `mt` or are single-threaded cannot be capped through this hook.
+- (nullable SZKHashReport *)hashIndexes:(nullable NSIndexSet *)indexes
+                                methods:(NSArray<NSString *> *)methods
+                            threadLimit:(NSInteger)threadLimit
+                               progress:(nullable SZKProgressHandler)progress
+                       passwordProvider:(nullable SZKPasswordProvider)passwordProvider
+                                  error:(NSError **)error;
+
 /// Decodes and verifies without writing anything.
 - (BOOL)testIndexes:(nullable NSIndexSet *)indexes
+           progress:(nullable SZKProgressHandler)progress
+   passwordProvider:(nullable SZKPasswordProvider)passwordProvider
+            outcome:(SZKOutcome *_Nullable *_Nullable)outcome
+              error:(NSError **)error;
+
+/// Like `testIndexes:progress:passwordProvider:outcome:error:`, with a
+/// per-operation decoder thread cap. 0 or negative means automatic and resets
+/// any previous cap stored on the reused handler; formats without an `mt`
+/// control cannot be capped through this hook.
+- (BOOL)testIndexes:(nullable NSIndexSet *)indexes
+        threadLimit:(NSInteger)threadLimit
            progress:(nullable SZKProgressHandler)progress
    passwordProvider:(nullable SZKPasswordProvider)passwordProvider
             outcome:(SZKOutcome *_Nullable *_Nullable)outcome
@@ -129,11 +152,34 @@ NS_ASSUME_NONNULL_BEGIN
                      outcome:(SZKOutcome *_Nullable *_Nullable)outcome
                        error:(NSError **)error;
 
+/// Like `writeDeletingIndexes:toURL:password:progress:outcome:error:`, with a
+/// thread cap for any entries the rewrite has to recompress or decode. 0
+/// means automatic. Formats whose update handler ignores `mt` (such as tar)
+/// or lacks that control cannot be capped.
+- (BOOL)writeDeletingIndexes:(NSIndexSet *)indexes
+                       toURL:(NSURL *)destinationURL
+                    password:(nullable NSString *)password
+                 threadLimit:(NSInteger)threadLimit
+                    progress:(nullable SZKProgressHandler)progress
+                     outcome:(SZKOutcome *_Nullable *_Nullable)outcome
+                       error:(NSError **)error;
+
 /// The same entries, with the ones in `newPaths` (index → '/'-separated
 /// archive path) under new names. Nothing is recompressed.
 - (BOOL)writeRenaming:(NSDictionary<NSNumber *, NSString *> *)newPaths
                 toURL:(NSURL *)destinationURL
              password:(nullable NSString *)password
+             progress:(nullable SZKProgressHandler)progress
+              outcome:(SZKOutcome *_Nullable *_Nullable)outcome
+                error:(NSError **)error;
+
+/// Like `writeRenaming:toURL:password:progress:outcome:error:`, with a thread
+/// cap for entries that need decoding/recompression (unchanged entries are
+/// copied without work; formats that ignore `mt` cannot be capped).
+- (BOOL)writeRenaming:(NSDictionary<NSNumber *, NSString *> *)newPaths
+                toURL:(NSURL *)destinationURL
+             password:(nullable NSString *)password
+          threadLimit:(NSInteger)threadLimit
              progress:(nullable SZKProgressHandler)progress
               outcome:(SZKOutcome *_Nullable *_Nullable)outcome
                 error:(NSError **)error;
@@ -147,6 +193,19 @@ NS_ASSUME_NONNULL_BEGIN
             onlyIfNewer:(BOOL)onlyIfNewer
                   toURL:(NSURL *)destinationURL
                password:(nullable NSString *)password
+               progress:(nullable SZKProgressHandler)progress
+                outcome:(SZKOutcome *_Nullable *_Nullable)outcome
+                  error:(NSError **)error;
+
+/// Like `writeAddingURLs:inFolder:onlyIfNewer:toURL:password:progress:outcome:error:`,
+/// with a thread cap for compression/decoding. Formats whose update handler
+/// ignores `mt` or lacks an ISetProperties hook cannot be capped.
+- (BOOL)writeAddingURLs:(NSArray<NSURL *> *)sourceURLs
+               inFolder:(NSString *)folderPath
+            onlyIfNewer:(BOOL)onlyIfNewer
+                  toURL:(NSURL *)destinationURL
+               password:(nullable NSString *)password
+            threadLimit:(NSInteger)threadLimit
                progress:(nullable SZKProgressHandler)progress
                 outcome:(SZKOutcome *_Nullable *_Nullable)outcome
                   error:(NSError **)error;

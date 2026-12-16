@@ -13,6 +13,7 @@ nonisolated extension Archive {
 
     func run(
         pauseGate: PauseGate? = nil,
+        qos: OperationQoS? = nil,
         _ body: @escaping @Sendable (SZKArchive, SZKProgressHandler?) throws -> SZKOutcome?,
         onProgress: @escaping @Sendable (ArchiveProgress) -> Void
     )
@@ -24,8 +25,11 @@ nonisolated extension Archive {
                 // queue is serial, so only one operation touches it at a time.
                 nonisolated(unsafe) let archive = self.archive
                 queue.async {
+                    qos?.applyToCurrentThread()
                     do {
-                        let outcome = try body(archive, progressBridge(isCancelled, onProgress, pauseGate: pauseGate))
+                        let outcome = try body(
+                            archive,
+                            progressBridge(isCancelled, onProgress, pauseGate: pauseGate, qos: qos))
                         continuation.resume(returning: ArchiveOutcome(outcome ?? SZKOutcome()))
                     } catch {
                         continuation.resume(throwing: error)
@@ -85,11 +89,13 @@ nonisolated func withTaskCancellationState<T: Sendable>(
 nonisolated func progressBridge(
     _ flag: CancellationFlag,
     _ observer: (@Sendable (ArchiveProgress) -> Void)?,
-    pauseGate: PauseGate? = nil
+    pauseGate: PauseGate? = nil,
+    qos: OperationQoS? = nil
 )
     -> SZKProgressHandler
 {
     { progress in
+        qos?.applyToCurrentThread()
         if flag.isCancelled { return false }
         if let pauseGate, !pauseGate.waitIfPaused(isCancelled: { flag.isCancelled }) {
             return false

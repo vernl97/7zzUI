@@ -90,6 +90,20 @@ final class Job: Identifiable {
     // Not private(set): the transitions in Job+Transitions.swift mutate
     // state, the rates and task from another file, where private cannot reach.
     var state: State = .waiting
+    /// The priority the scheduler currently uses for this job, after the
+    /// configured priority and the battery override are applied.
+    var effectivePriority: JobPriority = .normal
+    /// The live QoS handed to engine work for this job. Updating it changes
+    /// running work at its next progress checkpoint.
+    @ObservationIgnored let operationQoS = OperationQoS()
+    /// Monotonic enqueue sequence, used to keep FIFO order for equal priorities.
+    var enqueueOrder = 0
+    /// Scheduler start count when this job was enqueued. The scheduler uses
+    /// the start count since then for deterministic anti-starvation aging;
+    /// `effectivePriority` stays what the person/QoS sees.
+    @ObservationIgnored var schedulingStartBaseline = 0
+    /// Lets the queue re-evaluate when a job is paused, resumed or cancelled.
+    @ObservationIgnored var onStateChange: (() -> Void)?
     var totalBytes: UInt64 = 0
     var completedBytes: UInt64 = 0
     /// How far through the archive file the engine has read, and its size.
@@ -197,7 +211,9 @@ final class Job: Identifiable {
     }
 
     var isPaused: Bool { state == .paused }
-    var canPause: Bool { (isExtraction || isCompression) && (state == .running || state == .paused) }
+    /// Running or paused: a job still occupying a scheduler slot.
+    var isActive: Bool { state == .running || state == .paused }
+    var canPause: Bool { (isExtraction || isCompression) && isActive }
 
     var isFinished: Bool {
         state == .finished || state == .failed || state == .cancelled
