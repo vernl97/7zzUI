@@ -59,6 +59,19 @@ bool IsEmptySelection(NSIndexSet *_Nullable indexes)
     return indexes != nil && indexes.count == 0;
 }
 
+/// The core stores the thread cap unsigned; 0 means automatic and any
+/// non-positive value from Objective-C is treated the same way.
+std::uint32_t ThreadLimitFromInteger(NSInteger threadLimit)
+{
+    if (threadLimit <= 0) {
+        return 0;
+    }
+    if (threadLimit > static_cast<NSInteger>(UINT32_MAX)) {
+        return UINT32_MAX;
+    }
+    return static_cast<std::uint32_t>(threadLimit);
+}
+
 }  // namespace
 
 @interface SZKArchive ()
@@ -180,6 +193,7 @@ bool IsEmptySelection(NSIndexSet *_Nullable indexes)
     }
     szk::ExtractOptions coreOptions;
     coreOptions.memoryLimit = options.memoryLimit;
+    coreOptions.threadLimit = ThreadLimitFromInteger(options.threadLimit);
     coreOptions.paths = (options.paths == SZKPathPolicyFlatten) ? szk::PathPolicy::flatten
                                                                 : szk::PathPolicy::fullPaths;
     coreOptions.relativeToCommonParent = options.relativeToCommonParent;
@@ -207,12 +221,28 @@ bool IsEmptySelection(NSIndexSet *_Nullable indexes)
             outcome:(SZKOutcome *__autoreleasing *)outcome
               error:(NSError **)error
 {
+    return [self testIndexes:indexes
+                 threadLimit:0
+                    progress:progress
+            passwordProvider:passwordProvider
+                     outcome:outcome
+                       error:error];
+}
+
+- (BOOL)testIndexes:(NSIndexSet *)indexes
+        threadLimit:(NSInteger)threadLimit
+           progress:(SZKProgressHandler)progress
+   passwordProvider:(SZKPasswordProvider)passwordProvider
+            outcome:(SZKOutcome *__autoreleasing *)outcome
+              error:(NSError **)error
+{
     if (IsEmptySelection(indexes)) {
         if (outcome) { *outcome = [[SZKOutcome alloc] init]; }
         return YES;
     }
     szk::ExtractOptions coreOptions;
     coreOptions.testOnly = true;
+    coreOptions.threadLimit = ThreadLimitFromInteger(threadLimit);
     return [self runExtract:indexes
                 destination:nil
                     options:coreOptions
@@ -229,6 +259,21 @@ bool IsEmptySelection(NSIndexSet *_Nullable indexes)
               passwordProvider:(SZKPasswordProvider)passwordProvider
                          error:(NSError **)error
 {
+    return [self hashIndexes:indexes
+                     methods:methods
+                 threadLimit:0
+                    progress:progress
+            passwordProvider:passwordProvider
+                       error:error];
+}
+
+- (SZKHashReport *)hashIndexes:(NSIndexSet *)indexes
+                       methods:(NSArray<NSString *> *)methods
+                   threadLimit:(NSInteger)threadLimit
+                      progress:(SZKProgressHandler)progress
+              passwordProvider:(SZKPasswordProvider)passwordProvider
+                         error:(NSError **)error
+{
     if (IsEmptySelection(indexes)) {
         return [[SZKHashReport alloc] initWithOutcome:szk::HashOutcome()];
     }
@@ -240,7 +285,8 @@ bool IsEmptySelection(NSIndexSet *_Nullable indexes)
         }
         return szk::HashEntries(*_archive, IndicesFromIndexSet(indexes), names,
                                 SZKMakeProgressHandler(progress),
-                                SZKMakePasswordProvider(passwordProvider), outcome);
+                                SZKMakePasswordProvider(passwordProvider), outcome,
+                                ThreadLimitFromInteger(threadLimit));
     });
     // Entries that failed to decode are the point of a test report; only a
     // run that could not go at all is an error.
@@ -304,13 +350,15 @@ bool IsEmptySelection(NSIndexSet *_Nullable indexes)
     }
 }
 
-static szk::ModifyOptions ModifyOptionsFor(NSURL *destinationURL, NSString *password)
+static szk::ModifyOptions ModifyOptionsFor(NSURL *destinationURL, NSString *password,
+                                           NSInteger threadLimit)
 {
     szk::ModifyOptions options;
     options.outputPath = PathFromURL(destinationURL);
     if (password) {
         options.password = SZKUTF8(password);
     }
+    options.threadLimit = ThreadLimitFromInteger(threadLimit);
     return options;
 }
 
@@ -351,9 +399,26 @@ static BOOL FinishRewrite(const szk::Result &result, const szk::CreateOutcome &c
                      outcome:(SZKOutcome *__autoreleasing *)outcome
                        error:(NSError **)error
 {
+    return [self writeDeletingIndexes:indexes
+                                toURL:destinationURL
+                             password:password
+                          threadLimit:0
+                             progress:progress
+                              outcome:outcome
+                                error:error];
+}
+
+- (BOOL)writeDeletingIndexes:(NSIndexSet *)indexes
+                       toURL:(NSURL *)destinationURL
+                    password:(NSString *)password
+                 threadLimit:(NSInteger)threadLimit
+                    progress:(SZKProgressHandler)progress
+                     outcome:(SZKOutcome *__autoreleasing *)outcome
+                       error:(NSError **)error
+{
     szk::CreateOutcome coreOutcome;
     const szk::Result result = SZKGuarded([&] {
-        szk::ModifyOptions options = ModifyOptionsFor(destinationURL, password);
+        szk::ModifyOptions options = ModifyOptionsFor(destinationURL, password, threadLimit);
         ScopedPasswordWipe wipe{options.password};
         return szk::DeleteEntries(*_archive, IndicesFromIndexSet(indexes), options,
                                   SZKMakeProgressHandler(progress), coreOutcome);
@@ -368,9 +433,26 @@ static BOOL FinishRewrite(const szk::Result &result, const szk::CreateOutcome &c
               outcome:(SZKOutcome *__autoreleasing *)outcome
                 error:(NSError **)error
 {
+    return [self writeRenaming:newPaths
+                         toURL:destinationURL
+                      password:password
+                   threadLimit:0
+                      progress:progress
+                       outcome:outcome
+                         error:error];
+}
+
+- (BOOL)writeRenaming:(NSDictionary<NSNumber *, NSString *> *)newPaths
+                toURL:(NSURL *)destinationURL
+             password:(NSString *)password
+          threadLimit:(NSInteger)threadLimit
+             progress:(SZKProgressHandler)progress
+              outcome:(SZKOutcome *__autoreleasing *)outcome
+                error:(NSError **)error
+{
     szk::CreateOutcome coreOutcome;
     const szk::Result result = SZKGuarded([&] {
-        szk::ModifyOptions options = ModifyOptionsFor(destinationURL, password);
+        szk::ModifyOptions options = ModifyOptionsFor(destinationURL, password, threadLimit);
         ScopedPasswordWipe wipe{options.password};
         std::vector<std::pair<std::uint32_t, std::string>> renames;
         renames.reserve(newPaths.count);
@@ -396,9 +478,30 @@ static BOOL FinishRewrite(const szk::Result &result, const szk::CreateOutcome &c
                 outcome:(SZKOutcome *__autoreleasing *)outcome
                   error:(NSError **)error
 {
+    return [self writeAddingURLs:sourceURLs
+                        inFolder:folderPath
+                     onlyIfNewer:onlyIfNewer
+                           toURL:destinationURL
+                        password:password
+                     threadLimit:0
+                        progress:progress
+                         outcome:outcome
+                           error:error];
+}
+
+- (BOOL)writeAddingURLs:(NSArray<NSURL *> *)sourceURLs
+               inFolder:(NSString *)folderPath
+            onlyIfNewer:(BOOL)onlyIfNewer
+                  toURL:(NSURL *)destinationURL
+               password:(NSString *)password
+            threadLimit:(NSInteger)threadLimit
+               progress:(SZKProgressHandler)progress
+                outcome:(SZKOutcome *__autoreleasing *)outcome
+                  error:(NSError **)error
+{
     szk::CreateOutcome coreOutcome;
     const szk::Result result = SZKGuarded([&] {
-        szk::ModifyOptions options = ModifyOptionsFor(destinationURL, password);
+        szk::ModifyOptions options = ModifyOptionsFor(destinationURL, password, threadLimit);
         ScopedPasswordWipe wipe{options.password};
         std::vector<std::string> inputs;
         inputs.reserve(sourceURLs.count);
@@ -437,6 +540,7 @@ static BOOL FinishRewrite(const szk::Result &result, const szk::CreateOutcome &c
         }
         coreOptions.encryptHeader = options.encryptsHeader;
         coreOptions.volumeSize = options.volumeSize;
+        coreOptions.threadLimit = ThreadLimitFromInteger(options.threadLimit);
         for (NSString *name in options.excludedNamePatterns) {
             coreOptions.excludedNames.emplace_back(SZKUTF8(name));
         }

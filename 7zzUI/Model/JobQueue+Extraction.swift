@@ -31,7 +31,8 @@ extension JobQueue {
         var archive: Archive
         while true {
             do {
-                archive = try await Archive.open(archiveURL, password: provider(password))
+                archive = try await Archive.open(
+                    archiveURL, password: provider(password), qos: job.operationQoS)
                 break
             } catch  where error.isPasswordProblem {
                 await discardStale(loaded, ifStill: password, for: archiveURL)
@@ -54,7 +55,10 @@ extension JobQueue {
             archive: archiveURL,
             in: base,
             alwaysIntoSubfolder: placement == .besideInFolder
-                || preferences.alwaysExtractsIntoSubfolder)
+                || preferences.alwaysExtractsIntoSubfolder,
+            isReserved: { self.isDestinationReserved($0) })
+        let reserved = reserveExtractionTarget(target, base: base)
+        defer { releaseDestinations(reserved) }
 
         // Ask before starting rather than partway through. Encrypted entries
         // usually sit behind unencrypted ones, and discovering the password
@@ -78,6 +82,8 @@ extension JobQueue {
                     // a shadow copy of every entry extracted before the
                     // password went wrong.
                     overwrite: retrying ? .overwrite : preferences.overwritePolicy,
+                    threadLimit: threadLimitForOperation(),
+                    qos: job.operationQoS,
                     password: provider(password),
                     pauseGate: job.pauseGate,
                     onProgress: progressSink(job))
@@ -88,7 +94,7 @@ extension JobQueue {
                 // While the security scope is still open: the archive is the
                 // resource, and moving it after `defer` ran may be denied.
                 if trashesSourceArchive(after: outcome) {
-                    try? FileManager.default.trashItem(at: archiveURL, resultingItemURL: nil)
+                    trashSourceArchiveIfPresent(archiveURL)
                 }
                 return (outcome, target.result)
             } catch  where error.isPasswordProblem {
@@ -112,6 +118,14 @@ extension JobQueue {
     /// take that with it.
     func trashesSourceArchive(after outcome: ArchiveOutcome) -> Bool {
         preferences.trashesArchiveAfterExtracting && outcome.entryErrors.isEmpty
+    }
+
+    /// Check-and-trash happens synchronously on the main actor, so two jobs
+    /// finishing an extraction of the same archive cannot both move it.
+    func trashSourceArchiveIfPresent(_ archiveURL: URL) {
+        guard FileManager.default.fileExists(atPath: archiveURL.path(percentEncoded: false))
+        else { return }
+        try? FileManager.default.trashItem(at: archiveURL, resultingItemURL: nil)
     }
 
     /// Entries a browser picked, from the archive it already has open. No
@@ -145,8 +159,11 @@ extension JobQueue {
                 entries: selection.archive.entries,
                 archive: URL(filePath: selection.archiveName),
                 in: folder,
-                alwaysIntoSubfolder: preferences.alwaysExtractsIntoSubfolder)
+                alwaysIntoSubfolder: preferences.alwaysExtractsIntoSubfolder,
+                isReserved: { self.isDestinationReserved($0) })
             : .init(destination: folder, result: folder)
+        let reserved = reserveExtractionTarget(target, base: folder)
+        defer { releaseDestinations(reserved) }
 
         let quarantine: ExtractionQuarantine?
         if preferences.inheritsQuarantineFromDownloads, let value = selection.archiveQuarantine {
@@ -180,6 +197,8 @@ extension JobQueue {
                     // keeps their overwrite policy.
                     overwrite: retrying && selection.indexes == nil
                         ? .overwrite : preferences.overwritePolicy,
+                    threadLimit: threadLimitForOperation(),
+                    qos: job.operationQoS,
                     password: provider(password),
                     pauseGate: job.pauseGate,
                     onProgress: progressSink(job))

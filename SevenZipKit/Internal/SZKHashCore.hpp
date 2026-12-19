@@ -55,7 +55,8 @@ Result HashEntries(Archive &archive,
                    const std::vector<std::string> &methods,
                    const ProgressHandler &progress,
                    const PasswordProvider &password,
-                   HashOutcome &outcome);
+                   HashOutcome &outcome,
+                   std::uint32_t threadLimit = 0);
 
 }  // namespace szk
 

@@ -17,10 +17,13 @@ nonisolated extension Archive {
     ///
     /// Cancelling the surrounding `Task` stops reading the headers and throws
     /// `CancellationError`.
-    public static func open(_ url: URL, password: PasswordProvider? = nil) async throws -> Archive {
+    public static func open(
+        _ url: URL, password: PasswordProvider? = nil, qos: OperationQoS? = nil
+    ) async throws -> Archive {
         try await withTaskCancellationState { flag in
             try await withCheckedThrowingContinuation { continuation in
                 Self.openQueue.async {
+                    qos?.applyToCurrentThread()
                     do {
                         let opened = try SZKArchive(
                             at: url, passwordProvider: password.map(bridge),
@@ -44,11 +47,14 @@ nonisolated extension Archive {
     /// Works for containers that can seek inside an entry — tar, iso, dmg,
     /// cpio, ar. Formats that compress their entries throw
     /// `SZKError.unsupported`; extract the entry and open the file instead.
-    public func openEntry(_ index: Int, password: PasswordProvider? = nil) async throws -> Archive {
+    public func openEntry(
+        _ index: Int, password: PasswordProvider? = nil, qos: OperationQoS? = nil
+    ) async throws -> Archive {
         try await withTaskCancellationState { flag in
             try await withCheckedThrowingContinuation { continuation in
                 nonisolated(unsafe) let archive = self.archive
                 queue.async {
+                    qos?.applyToCurrentThread()
                     do {
                         let nested = try archive.openEntry(
                             at: UInt(index),

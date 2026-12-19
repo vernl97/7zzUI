@@ -231,6 +231,43 @@ void AddProperty(CObjectVector<CProperty> &properties, const char *name, const U
     properties.Add(property);
 }
 
+/// The engine lowercases property names, so `MT` and `mt` are the same knob.
+bool IsMtProperty(const std::string &name)
+{
+    if (name.size() != 2) {
+        return false;
+    }
+    const auto lower = [](char c) {
+        return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c;
+    };
+    return lower(name[0]) == 'm' && lower(name[1]) == 't';
+}
+
+/// Parses the raw `-m` mt value strictly as a positive decimal integer, the
+/// only form the capping contract treats as a caller-supplied cap. Anything
+/// else (empty, zero, negative, letters, overflow) is not a positive limit.
+bool ParsePositiveThreadCount(const std::string &text, std::uint32_t &value)
+{
+    if (text.empty()) {
+        return false;
+    }
+    std::uint64_t parsed = 0;
+    for (const char c : text) {
+        if (c < '0' || c > '9') {
+            return false;
+        }
+        parsed = parsed * 10 + static_cast<unsigned>(c - '0');
+        if (parsed > UINT32_MAX) {
+            return false;
+        }
+    }
+    if (parsed == 0) {
+        return false;
+    }
+    value = static_cast<std::uint32_t>(parsed);
+    return true;
+}
+
 UString NumberToUString(std::uint64_t value)
 {
     char buffer[32];
@@ -315,9 +352,31 @@ Result Create(const std::vector<std::string> &inputPaths,
         // offer it where it means something.
         AddProperty(properties, "he", UString("on"));
     }
+    // A positive thread limit becomes one global `mt` property. Any `mt`
+    // supplied in methodProperties is folded into it: the smaller positive
+    // value wins, and duplicates are removed so the final options carry one
+    // effective cap for methods that do not set their own. With no limit the
+    // raw properties pass through exactly as before.
+    std::uint32_t effectiveThreadLimit = options.threadLimit;
+    if (options.threadLimit > 0) {
+        for (const auto &property : options.methodProperties) {
+            std::uint32_t supplied = 0;
+            if (IsMtProperty(property.first)
+                && ParsePositiveThreadCount(property.second, supplied)
+                && supplied < effectiveThreadLimit) {
+                effectiveThreadLimit = supplied;
+            }
+        }
+    }
     for (const auto &property : options.methodProperties) {
+        if (options.threadLimit > 0 && IsMtProperty(property.first)) {
+            continue;
+        }
         AddProperty(properties, property.first.c_str(),
                     GetUnicodeString(property.second.c_str(), CP_UTF8));
+    }
+    if (options.threadLimit > 0) {
+        AddProperty(properties, "mt", NumberToUString(effectiveThreadLimit));
     }
 
     if (options.volumeSize > 0) {
@@ -407,16 +466,29 @@ Result RunUpdate(const Archive &archive,
         return result;
     }
 
-    // No properties: the handler keeps what it read. That is the point for
-    // 7z, which otherwise would quietly drop an encrypted entry list; it
-    // keeps one encrypted whenever a password is in play.
+    // Reset the handler's update properties first: the handler keeps what it
+    // read. That is the point for 7z, which otherwise would quietly drop an
+    // encrypted entry list; it keeps one encrypted whenever a password is in
+    // play. When a thread cap is asked for, set the global `mt` property after
+    // the reset. Formats whose handler ignores `mt` (for example tar, which
+    // accepts and ignores it) or has no ISetProperties stay at their own
+    // thread defaults; there is no public engine hook to force them lower.
     {
         CMyComPtr<ISetProperties> setProperties;
         outArchive.QueryInterface(IID_ISetProperties, &setProperties);
         if (setProperties) {
-            const HRESULT hr = setProperties->SetProperties(nullptr, nullptr, 0);
+            HRESULT hr = setProperties->SetProperties(nullptr, nullptr, 0);
             if (hr != S_OK) {
                 return ResultFromHRESULT(hr, false, false, false);
+            }
+            if (options.threadLimit > 0) {
+                const wchar_t *names[] = { L"mt" };
+                NWindows::NCOM::CPropVariant value;
+                value = static_cast<UInt32>(options.threadLimit);
+                hr = setProperties->SetProperties(names, &value, 1);
+                if (hr != S_OK) {
+                    return ResultFromHRESULT(hr, false, false, false);
+                }
             }
         }
     }

@@ -32,9 +32,11 @@ extension ArchiveBrowser {
         while true {
             let activity = BrowserActivity(title: String(localized: "Testing “\(level.title)”"))
             let attempt = password
+            let threadLimit = preferences.maxThreadsPerOperation
             let result: Result<HashReport, any Error> = await perform(activity) {
                 try await level.archive.hash(
                     indexes, methods: ["CRC32"],
+                    threadLimit: threadLimit,
                     password: self.provider(attempt),
                     onProgress: self.progressSink(activity))
             }
@@ -91,6 +93,7 @@ extension ArchiveBrowser {
         checksums = ChecksumModel(
             source: .entries(
                 archive: level.archive, indexes: indexes,
-                title: title, password: password))
+                title: title, password: password,
+                threadLimit: preferences.maxThreadsPerOperation))
     }
 }

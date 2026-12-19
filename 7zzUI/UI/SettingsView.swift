@@ -34,6 +34,8 @@ struct SettingsView: View {
                 .tabItem { Label("Extract", systemImage: "arrow.down.doc") }
             SettingsCompressTab(preferences: model.preferences, isApplying: isApplying)
                 .tabItem { Label("Compress", systemImage: "doc.zipper") }
+            SettingsJobsTab(preferences: model.preferences)
+                .tabItem { Label("Jobs", systemImage: "slider.horizontal.3") }
             SettingsPasswordsTab(preferences: model.preferences)
                 .tabItem { Label("Passwords", systemImage: "key") }
             if FinderIntegration.isInstalled {

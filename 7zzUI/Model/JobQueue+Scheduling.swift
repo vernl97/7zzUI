@@ -1,0 +1,220 @@
+//
+//  JobQueue+Scheduling.swift
+//  7zzUI
+//
+//  Choosing which waiting jobs start next, within the configured limits and
+//  at the effective priority.
+//
+
+import Foundation
+import Observation
+
+extension JobQueue {
+    // MARK: - Registration and priority
+
+    /// Deterministic aging: every this many scheduler starts a waiting job is
+    /// passed over, its scheduling rank moves up one step, capped at highest.
+    /// Scheduler-only; `effectivePriority` (shown to people and used for QoS)
+    /// never changes because of aging.
+    static let agingStartsPerStep = 4
+    static let maximumAgingSteps = 4
+
+    func register(_ job: Job) {
+        job.enqueueOrder = nextEnqueueOrder
+        nextEnqueueOrder += 1
+        job.schedulingStartBaseline = schedulerStartCount
+        let priority = currentEffectivePriority()
+        job.effectivePriority = priority
+        job.operationQoS.update(priority.qualityOfService)
+        job.onStateChange = { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.jobStateDidChange()
+            }
+        }
+    }
+
+    func currentEffectivePriority() -> JobPriority {
+        preferences.effectivePriority(isOnBattery: powerSourceMonitor.isOnBattery)
+    }
+
+    func applyEffectivePriorities() {
+        let priority = currentEffectivePriority()
+        for job in jobs where !job.isFinished {
+            job.effectivePriority = priority
+            job.operationQoS.update(priority.qualityOfService)
+            #if DEBUG
+                if job.isActive {
+                    testQoSChangeObserver?(job)
+                }
+            #endif
+        }
+    }
+
+    /// The thread limit for the next engine operation. Debug builds record
+    /// the value read at the operation call sites for the scheduling tests.
+    func threadLimitForOperation() -> Int? {
+        let limit = preferences.maxThreadsPerOperation
+        #if DEBUG
+            testObservedThreadLimits.append(limit)
+        #endif
+        return limit
+    }
+
+    // MARK: - Reacting to changes
+
+    func observePreferences() {
+        withObservationTracking {
+            _ = preferences.maxConcurrentOperations
+            _ = preferences.maxConcurrentExtractions
+            _ = preferences.maxConcurrentCompressions
+            _ = preferences.separateExtractionQueue
+            _ = preferences.maxThreadsPerOperation
+            _ = preferences.jobPriority
+            _ = preferences.useLowestPriorityOnBattery
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.preferencesDidChange()
+            }
+        }
+    }
+
+    func preferencesDidChange() {
+        observePreferences()
+        applyEffectivePriorities()
+        pumpIfNeeded()
+    }
+
+    func powerSourceDidChange() {
+        applyEffectivePriorities()
+        pumpIfNeeded()
+    }
+
+    func jobStateDidChange() {
+        if suppressPump {
+            needsPump = true
+            return
+        }
+        pumpIfNeeded()
+    }
+
+    func operationDidEnd(_ job: Job) {
+        assert(job.isFinished, "A completed operation must leave the job finished")
+        pumpIfNeeded()
+    }
+
+    // MARK: - Pump
+
+    func pumpIfNeeded() {
+        if suppressPump {
+            needsPump = true
+            return
+        }
+        guard !pumping else {
+            needsPump = true
+            return
+        }
+        pumping = true
+        // Starting is deferred one main-actor turn, as it always was:
+        // enqueueing must not activate a window or change the job's state
+        // before the caller gets its jobs back.
+        Task { @MainActor [weak self] in
+            self?.runPump()
+        }
+    }
+
+    private func runPump() {
+        repeat {
+            needsPump = false
+            fillSlots()
+        } while needsPump
+        pumping = false
+        settleIdleIfNeeded()
+    }
+
+    private func fillSlots() {
+        let overallCap = max(1, preferences.maxConcurrentOperations)
+        while activeCount() < overallCap {
+            let candidates = eligibleWaiting()
+            guard let next = selectNext(from: candidates) else { break }
+            start(next)
+        }
+    }
+
+    private func eligibleWaiting() -> [Job] {
+        let extractionCap = max(1, preferences.maxConcurrentExtractions)
+        let compressionCap = max(1, preferences.maxConcurrentCompressions)
+        let extractionActive = activeCount(where: { $0.isExtraction })
+        let compressionActive = activeCount(where: { $0.isCompression })
+        return jobs.filter { job in
+            guard job.state == .waiting else { return false }
+            if job.isExtraction { return extractionActive < extractionCap }
+            if job.isCompression { return compressionActive < compressionCap }
+            return true
+        }
+    }
+
+    private func selectNext(from candidates: [Job]) -> Job? {
+        guard preferences.separateExtractionQueue else { return ordered(candidates).first }
+        // Separate extraction queue: extractions and everything else wait in
+        // independent lanes. Each lane is ordered by effective priority, but
+        // lanes are served fairly instead of competing head-to-head, so a
+        // high-priority extraction queue cannot starve compressions (and a
+        // compression queue cannot starve extractions) within the overall cap.
+        let extractionLane = ordered(candidates.filter(\.isExtraction))
+        let generalLane = ordered(candidates.filter { !$0.isExtraction })
+        let chooseExtraction: Bool
+        if extractionLane.isEmpty {
+            chooseExtraction = false
+        } else if generalLane.isEmpty {
+            chooseExtraction = true
+        } else {
+            chooseExtraction = separateLanePrefersExtraction
+        }
+        let chosen = chooseExtraction ? extractionLane.first : generalLane.first
+        if let chosen {
+            separateLanePrefersExtraction = !chosen.isExtraction
+        }
+        return chosen
+    }
+
+    private func ordered(_ waiting: [Job]) -> [Job] {
+        waiting.sorted { lhs, rhs in
+            let left = schedulingRank(lhs)
+            let right = schedulingRank(rhs)
+            if left != right { return left > right }
+            return lhs.enqueueOrder < rhs.enqueueOrder
+        }
+    }
+
+    private func schedulingRank(_ job: Job) -> Int {
+        let base = priorityRank(job.effectivePriority)
+        let passedOver = max(0, schedulerStartCount - job.schedulingStartBaseline)
+        let promotions = min(
+            passedOver / Self.agingStartsPerStep, Self.maximumAgingSteps)
+        return min(base + promotions, priorityRank(.highest))
+    }
+
+    private func priorityRank(_ priority: JobPriority) -> Int {
+        switch priority {
+        case .lowest: 0
+        case .low: 1
+        case .normal: 2
+        case .high: 3
+        case .highest: 4
+        }
+    }
+
+    private func activeCount() -> Int {
+        activeCount(where: { _ in true })
+    }
+
+    private func activeCount(where predicate: (Job) -> Bool) -> Int {
+        jobs.count(where: { $0.isActive && predicate($0) })
+    }
+
+    private func settleIdleIfNeeded() {
+        guard wasBusy, !isBusy else { return }
+        wasBusy = false
+        onIdle?()
+    }
+}

@@ -63,7 +63,7 @@ nonisolated enum AppearanceChoice: String, CaseIterable, Identifiable, Sendable 
 final class Preferences {
     /// Injectable so tests get their own suite instead of editing the
     /// person's actual preferences.
-    private let defaults: UserDefaults
+    let defaults: UserDefaults
 
     var destinationPolicy: DestinationPolicy {
         didSet { defaults.set(destinationPolicy.rawValue, forKey: "DestinationPolicy") }
@@ -89,7 +89,7 @@ final class Preferences {
     }
 
     /// Profiles the person saved. The three built-in ones are not stored.
-    private(set) var savedProfiles: [CompressionProfile] {
+    var savedProfiles: [CompressionProfile] {
         didSet { defaults.set(try? JSONEncoder().encode(savedProfiles), forKey: "SavedProfiles") }
     }
 
@@ -196,6 +196,35 @@ final class Preferences {
     var hasShownWelcome: Bool {
         didSet { defaults.set(hasShownWelcome, forKey: "HasShownWelcome") }
     }
+    private var storedMaxConcurrentOperations = 1
+    var maxConcurrentOperations: Int {
+        get { storedMaxConcurrentOperations }
+        set { storedMaxConcurrentOperations = clampOperations(newValue) }
+    }
+    private var storedMaxConcurrentExtractions = 1
+    var maxConcurrentExtractions: Int {
+        get { storedMaxConcurrentExtractions }
+        set { storedMaxConcurrentExtractions = clampExtractions(newValue) }
+    }
+    private var storedMaxConcurrentCompressions = 1
+    var maxConcurrentCompressions: Int {
+        get { storedMaxConcurrentCompressions }
+        set { storedMaxConcurrentCompressions = clampCompressions(newValue) }
+    }
+    var separateExtractionQueue: Bool {
+        didSet { defaults.set(separateExtractionQueue, forKey: "SeparateExtractionQueue") }
+    }
+    private var storedMaxThreadsPerOperation: Int?
+    var maxThreadsPerOperation: Int? {
+        get { storedMaxThreadsPerOperation }
+        set { storedMaxThreadsPerOperation = clampThreads(newValue) }
+    }
+    var jobPriority: JobPriority {
+        didSet { defaults.set(jobPriority.rawValue, forKey: "JobPriority") }
+    }
+    var useLowestPriorityOnBattery: Bool {
+        didSet { defaults.set(useLowestPriorityOnBattery, forKey: "UseLowestPriorityOnBattery") }
+    }
 
     /// Which items the Finder's contextual menu shows. Kept in the shared app
     /// group as well, because the menu extension reads it from there.
@@ -231,6 +260,12 @@ final class Preferences {
             "DetectArchiveContent": true,
             "AlwaysExtractIntoSubfolder": false,
             "InheritsQuarantineFromDownloads": true,
+            "MaxConcurrentOperations": 1,
+            "MaxConcurrentExtractions": 1,
+            "MaxConcurrentCompressions": 1,
+            "SeparateExtractionQueue": false,
+            "JobPriority": JobPriority.normal.rawValue,
+            "UseLowestPriorityOnBattery": false,
         ])
         destinationPolicy =
             DestinationPolicy(
@@ -274,45 +309,21 @@ final class Preferences {
         dockVisibility =
             DockVisibility(rawValue: defaults.string(forKey: "DockVisibility") ?? "") ?? .always
         hasShownWelcome = defaults.bool(forKey: "HasShownWelcome")
+        storedMaxConcurrentOperations = defaults.integer(forKey: "MaxConcurrentOperations")
+        storedMaxConcurrentExtractions = defaults.integer(forKey: "MaxConcurrentExtractions")
+        storedMaxConcurrentCompressions = defaults.integer(forKey: "MaxConcurrentCompressions")
+        separateExtractionQueue = defaults.bool(forKey: "SeparateExtractionQueue")
+        storedMaxThreadsPerOperation =
+            defaults.object(forKey: "MaxThreadsPerOperation") == nil
+            ? nil : defaults.integer(forKey: "MaxThreadsPerOperation")
+        jobPriority = Self.validatedPriority(defaults.string(forKey: "JobPriority"))
+        useLowestPriorityOnBattery = defaults.bool(forKey: "UseLowestPriorityOnBattery")
         finderMenu =
             defaults.data(forKey: "FinderMenu")
             .flatMap { try? JSONDecoder().decode(FinderMenuSettings.self, from: $0) } ?? .standard
+        validateSchedulingPreferences()
         // Written at every launch: the file may be missing (a new install, a
         // reset container) and the extension would then show the defaults.
         mirrorFinderMenu()
     }
-}
-
-// MARK: - Profiles
-
-extension Preferences {
-    /// Built-in first, then the person's own, in the order they were saved.
-    var profiles: [CompressionProfile] { CompressionProfile.builtIn + savedProfiles }
-
-    func profile(withID id: UUID) -> CompressionProfile {
-        profiles.first { $0.id == id } ?? .normal
-    }
-
-    /// Saves `profile` under `name`, replacing a saved one of the same name.
-    @discardableResult
-    func save(_ profile: CompressionProfile, as name: String) -> CompressionProfile {
-        var saved = profile
-        saved.name = name
-        if let existing = savedProfiles.firstIndex(where: { $0.name == name }) {
-            saved.id = savedProfiles[existing].id
-            savedProfiles[existing] = saved
-        } else {
-            saved.id = UUID()
-            savedProfiles.append(saved)
-        }
-        return saved
-    }
-
-    func deleteProfile(_ id: UUID) {
-        savedProfiles.removeAll { $0.id == id }
-        if profileID == id { profileID = CompressionProfile.normal.id }
-    }
-
-    /// What a new archive leaves out.
-    var creationExclusions: [String] { excludesSystemFiles ? excludedNames : [] }
 }

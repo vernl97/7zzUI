@@ -25,10 +25,16 @@ final class AppModel: JobInteraction {
     let preferences: Preferences
     let queue: JobQueue
 
-    /// Non-nil while a password sheet is up in the main window.
+    /// The password sheet currently up in the main window. Further requests
+    /// wait in `queuedMainPasswordPrompts` so concurrent jobs do not overwrite
+    /// each other's continuation.
     var mainPasswordPrompt: PasswordPrompt?
-    /// Non-nil while a password sheet is up in the extraction progress window.
+    /// Password prompts queued behind the one shown in the main window.
+    @ObservationIgnored var queuedMainPasswordPrompts: [PasswordPrompt] = []
+    /// The password sheet currently up in the extraction progress window.
     var progressPasswordPrompt: PasswordPrompt?
+    /// Password prompts queued behind the one shown in the progress window.
+    @ObservationIgnored var queuedProgressPasswordPrompts: [PasswordPrompt] = []
     /// Non-nil while the compress sheet is up.
     var compressionDraft: CompressionDraft?
     /// Files and folders gathered in the main window's "create archive"

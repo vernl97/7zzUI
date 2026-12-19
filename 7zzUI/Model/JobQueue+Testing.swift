@@ -25,7 +25,8 @@ extension JobQueue {
         var archive: Archive
         while true {
             do {
-                archive = try await Archive.open(archiveURL, password: provider(password))
+                archive = try await Archive.open(
+                    archiveURL, password: provider(password), qos: job.operationQoS)
                 break
             } catch  where error.isPasswordProblem {
                 await discardStale(loaded, ifStill: password, for: archiveURL)
@@ -49,8 +50,10 @@ extension JobQueue {
         while true {
             do {
                 let report = try await archive.hash(
-                    methods: ["CRC32"], password: provider(password),
-                    onProgress: progressSink(job))
+                    methods: ["CRC32"],
+                    threadLimit: threadLimitForOperation(),
+                    password: provider(password),
+                    onProgress: progressSink(job), qos: job.operationQoS)
                 let testReport = TestReport(archiveName: archiveURL.lastPathComponent, report: report)
                 // A wrong password shows up as every encrypted entry failing
                 // its check; that is a question to ask again, not a finding.

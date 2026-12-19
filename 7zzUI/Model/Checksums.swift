@@ -15,7 +15,9 @@ import SevenZipKit
 nonisolated enum ChecksumSource: Sendable {
     case files([URL])
     /// Entries of an archive a browser has open.
-    case entries(archive: Archive, indexes: IndexSet?, title: String, password: String?)
+    case entries(
+        archive: Archive, indexes: IndexSet?, title: String, password: String?,
+        threadLimit: Int?)
 }
 
 /// What a checksum window is opened on.
@@ -74,7 +76,7 @@ final class ChecksumModel: Identifiable {
         switch source {
         case .files(let urls):
             urls.count == 1 ? urls[0].lastPathComponent : Display.count(UInt64(urls.count), .item)
-        case .entries(_, _, let title, _):
+        case .entries(_, _, let title, _, _):
             title
         }
     }
@@ -144,6 +146,9 @@ final class ChecksumModel: Identifiable {
             do {
                 switch source {
                 case .files(let urls):
+                    // File hashing cannot be capped: upstream HashCalc
+                    // ignores `mt`. Only archive-entry hashing decodes through
+                    // a handler whose thread count `mt` controls.
                     // The security-scoped start/stop calls are synchronous
                     // sandbox XPC: thousands of dropped files used to freeze
                     // the main actor before hashing even began. The detached
@@ -160,10 +165,13 @@ final class ChecksumModel: Identifiable {
                         detached.cancel()
                     }
                     if generation == run { report = result }
-                case .entries(let archive, let indexes, _, let password):
+                case .entries(
+                    let archive, let indexes, _, let password, let threadLimit
+                ):
                     let provider: PasswordProvider? = password.map { value in { @Sendable in value } }
                     let result = try await archive.hash(
                         indexes, methods: methods,
+                        threadLimit: threadLimit,
                         password: provider, onProgress: progress)
                     if generation == run { report = result }
                 }

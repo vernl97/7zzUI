@@ -11,7 +11,7 @@ import Observation
 /// A sheet's worth of state, with exactly one way out.
 @MainActor @Observable
 final class PasswordPrompt: Identifiable {
-    let id = UUID()
+    let id: UUID
     let archiveName: String
     let incorrect: Bool
     let offersKeychain: Bool
@@ -22,9 +22,10 @@ final class PasswordPrompt: Identifiable {
     private var finish: ((PasswordAnswer?) -> Void)?
 
     init(
-        archiveName: String, incorrect: Bool, offersKeychain: Bool,
+        id: UUID = UUID(), archiveName: String, incorrect: Bool, offersKeychain: Bool,
         finish: @escaping (PasswordAnswer?) -> Void
     ) {
+        self.id = id
         self.archiveName = archiveName
         self.incorrect = incorrect
         self.offersKeychain = offersKeychain

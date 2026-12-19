@@ -85,6 +85,23 @@ final class ArchiveCreatingTests: XCTestCase {
         XCTAssertEqual(bzipMethod, "BZip2")
     }
 
+    func testThreadLimitOneCreatesAndRoundTrips() async throws {
+        let url = fixtures.path("single-thread.7z")
+        let created = try await Archive.create(
+            at: url, from: [fixtures.tree], format: "7z", threadLimit: 1)
+        XCTAssertGreaterThan(created.archiveSize, 0)
+        XCTAssertTrue(created.entryErrors.isEmpty, "\(created.entryErrors)")
+
+        let destination = fixtures.path("out-single-thread")
+        let outcome = try await Archive.open(url).extract(
+            to: destination, threadLimit: 1)
+        XCTAssertTrue(outcome.entryErrors.isEmpty, "\(outcome.entryErrors)")
+        XCTAssertEqual(
+            Fixtures.differences(
+                between: fixtures.tree,
+                and: destination.appendingPathComponent("tree")), [])
+    }
+
     func testSolidOffGivesEveryFileItsOwnBlock() async throws {
         // In a solid 7z only the first file of a block reports a packed size.
         let solid = fixtures.path("solid.7z")

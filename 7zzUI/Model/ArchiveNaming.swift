@@ -49,13 +49,19 @@ nonisolated enum ArchiveNaming {
     /// split output never writes `url` itself, so checking only that let a
     /// second split run land on the first one's volumes, which the engine
     /// then refused as an update of a multivolume archive.
-    static func unique(_ url: URL, splitIntoVolumes: Bool = false) -> URL {
+    static func unique(
+        _ url: URL, splitIntoVolumes: Bool = false,
+        isReserved: (URL) -> Bool = { _ in false }
+    ) -> URL {
         let fileManager = FileManager.default
         func isTaken(_ candidate: URL) -> Bool {
-            fileManager.fileExists(atPath: candidate.path(percentEncoded: false))
+            let firstVolume = candidate.appendingPathExtension("001")
+            return fileManager.fileExists(atPath: candidate.path(percentEncoded: false))
                 || splitIntoVolumes
                     && fileManager.fileExists(
-                        atPath: candidate.appendingPathExtension("001").path(percentEncoded: false))
+                        atPath: firstVolume.path(percentEncoded: false))
+                || isReserved(candidate)
+                || splitIntoVolumes && isReserved(firstVolume)
         }
         guard isTaken(url) else { return url }
 
@@ -94,7 +100,8 @@ nonisolated enum ArchiveNaming {
         entries: [SZKArchiveEntry],
         archive: URL,
         in base: URL,
-        alwaysIntoSubfolder: Bool = false
+        alwaysIntoSubfolder: Bool = false,
+        isReserved: (URL) -> Bool = { _ in false }
     ) -> ExtractionTarget {
         if !alwaysIntoSubfolder {
             let roots = Set(
@@ -103,12 +110,15 @@ nonisolated enum ArchiveNaming {
                 })
             if roots.count == 1, let root = roots.first {
                 let item = base.appending(component: root)
-                let occupied = FileManager.default.fileExists(
-                    atPath: item.path(percentEncoded: false))
+                let occupied =
+                    FileManager.default.fileExists(
+                        atPath: item.path(percentEncoded: false))
+                    || isReserved(item)
                 if !occupied { return ExtractionTarget(destination: base, result: item) }
             }
         }
-        let folder = unique(base.appending(component: stem(of: archive)))
+        let folder = unique(
+            base.appending(component: stem(of: archive)), isReserved: isReserved)
         return ExtractionTarget(destination: folder, result: folder)
     }
 
