@@ -334,4 +334,21 @@ final class ArchiveNamingTests: XCTestCase {
         ])
         XCTAssertEqual(parent?.path(percentEncoded: false), "/Users/x/")
     }
+
+    /// The Finder menu's title promises a name without knowing the engine's
+    /// longer list; the app has to make the same one.
+    func testANewArchiveIsNamedAsTheFinderMenuSays() {
+        for name in ["setup.exe", "notes.txt", "site.tar.gz", "backup.zip"] {
+            XCTAssertEqual(
+                ArchiveNaming.suggestedArchiveName(for: [URL(filePath: "/a/\(name)")]),
+                ArchiveExtensions.stem(of: name))
+        }
+        XCTAssertEqual(ArchiveNaming.suggestedArchiveName(for: [URL(filePath: "/a/setup.exe")]), "setup.exe")
+    }
+
+    func testATakenTarNameIsNumberedBeforeBothExtensions() {
+        let taken = URL(filePath: "/nowhere/site.tar.gz")
+        XCTAssertEqual(
+            ArchiveNaming.unique(taken, isReserved: { $0 == taken }).lastPathComponent, "site 2.tar.gz")
+    }
 }

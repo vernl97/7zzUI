@@ -52,6 +52,45 @@ final class CompressionDraftTests: XCTestCase {
         XCTAssertEqual(ArchiveNaming.stem(of: draft.output), "tree")
     }
 
+    /// A `.tar` packed with gzip is a `.tar.gz`; `archive.gz` hides the tar.
+    func testSingleFileFormatsKeepTheWholeFileName() throws {
+        let tar = fixtures.path("site.tar")
+        try Data("x".utf8).write(to: tar)
+        let draft = CompressionDraft(sources: [tar], preferences: Preferences())
+        for (format, name) in [("gzip", "site.tar.gz"), ("7z", "site.7z"), ("xz", "site.tar.xz")] {
+            draft.formatName = format
+            draft.formatChanged()
+            XCTAssertEqual(draft.output.lastPathComponent, name)
+        }
+    }
+
+    func testATypedNameSurvivesAFormatChange() {
+        let draft = CompressionDraft(sources: [fixtures.tree], preferences: Preferences())
+        draft.output = fixtures.path("holiday.7z")
+        draft.formatName = "zip"
+        draft.formatChanged()
+        XCTAssertEqual(draft.output.lastPathComponent, "holiday.zip")
+    }
+
+    /// The number only stepped round a `tree.7z` that was already there.
+    func testChangingTheFormatDropsANumberTheNewNameDoesNotNeed() throws {
+        try Data().write(to: fixtures.path("tree.7z"))
+        let draft = CompressionDraft(sources: [fixtures.tree], preferences: Preferences())
+        draft.formatName = "7z"
+        draft.formatChanged()
+        XCTAssertEqual(draft.output.lastPathComponent, "tree 2.7z")
+        draft.formatName = "zip"
+        draft.formatChanged()
+        XCTAssertEqual(draft.output.lastPathComponent, "tree.zip")
+    }
+
+    func testAFormatWithoutMethodsStillAnswersThePicker() {
+        let draft = CompressionDraft(sources: [fixtures.tree], preferences: Preferences())
+        draft.formatName = "tar"
+        XCTAssertTrue(draft.availableMethods.isEmpty)
+        XCTAssertEqual(draft.selectedMethod, .copy)
+    }
+
     func testOnly7zAndZipTakeAPassword() {
         let draft = CompressionDraft(sources: [fixtures.tree], preferences: Preferences())
         draft.formatName = "7z"

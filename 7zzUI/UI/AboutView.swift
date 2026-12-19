@@ -67,7 +67,7 @@ struct AboutView: View {
                 .padding(20)
             Divider()
             VStack(alignment: .leading, spacing: 10) {
-                Picker("Licence", selection: $shown) {
+                Picker("License", selection: $shown) {
                     ForEach(CreditDocument.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
@@ -95,7 +95,7 @@ struct AboutView: View {
                 .padding(.vertical, 14)
             }
             .background(.background)
-            .accessibilityLabel(Text("Licence text"))
+            .accessibilityLabel(Text("License text"))
         }
         .frame(minWidth: 600, minHeight: 620)
     }

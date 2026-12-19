@@ -39,9 +39,12 @@ nonisolated enum Display {
     static func remaining(_ seconds: TimeInterval) -> String {
         switch seconds {
         case ..<2: String(localized: "a moment left")
-        case ..<60: String(localized: "\(Int(seconds.rounded())) seconds left")
-        case ..<120: String(localized: "about a minute left")
-        case ..<3600: String(localized: "about \(Int((seconds / 60).rounded())) minutes left")
+        // Limits at the half, where the rounding turns: "60 seconds", "60
+        // minutes" and "1 hours" never show.
+        case ..<59.5: String(localized: "\(Int(seconds.rounded())) seconds left")
+        case ..<90: String(localized: "about a minute left")
+        case ..<3570: String(localized: "about \(Int((seconds / 60).rounded())) minutes left")
+        case ..<5400: String(localized: "about an hour left")
         default: String(localized: "about \(Int((seconds / 3600).rounded())) hours left")
         }
     }

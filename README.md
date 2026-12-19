@@ -74,7 +74,7 @@ Download the signed and notarized `7zzUI-<version>.zip` from the
 Applications. Or build the app from source as shown below.
 
 To show the Finder menu, enable it once in **System Settings → General → Login Items &
-Extensions → Finder**. Go to 7zzUI **Settings → General** to see whether it's enabled.
+Extensions → Finder**. Go to 7zzUI **Settings → Permissions** to see whether it's enabled.
 
 ## Build from source
 

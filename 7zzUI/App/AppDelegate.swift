@@ -21,7 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         // Before any window opens, even one for a file the launch came with.
-        makeWindowsUnrestorable()
+        prepareWindows()
         startDockActivation()
     }
 
@@ -65,6 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         dockProgress = progress
         // Whatever a browser window left behind when it could not clean up.
         ArchiveBrowser.sweepAbandonedScratch()
+        Task.detached(priority: .utility) { IntentScratch.sweep() }
         // Without this the entries in Info.plist only appear after the system
         // has re-scanned the app on its own schedule.
         NSUpdateDynamicServices()
@@ -81,19 +82,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// this per scene, but only from macOS 15, and a scene builder has no
     /// `else` for older systems. SwiftUI does not ask the delegate's
     /// `shouldRestoreSecureApplicationState` either, so it is done window by
-    /// window, as each one comes on screen -- behind the others, too, where
-    /// it never becomes key.
+    /// window, at each one's first update. Waiting for it to become key or
+    /// visible misses a window that stays behind another app's, or on
+    /// another Space: it came back after a crash or a restart.
     /// Selector-based rather than a block on `.main`: Swift 6 rejects sending
     /// the non-Sendable notification into `MainActor.assumeIsolated`, and
     /// AppKit posts this one on the main thread anyway.
-    private func makeWindowsUnrestorable() {
+    private func prepareWindows() {
         NotificationCenter.default.addObserver(
-            self, selector: #selector(windowOcclusionDidChange(_:)),
-            name: NSWindow.didChangeOcclusionStateNotification, object: nil)
+            self, selector: #selector(windowDidUpdate(_:)),
+            name: NSWindow.didUpdateNotification, object: nil)
     }
 
-    @objc private func windowOcclusionDidChange(_ note: Notification) {
-        (note.object as? NSWindow)?.isRestorable = false
+    @objc private func windowDidUpdate(_ note: Notification) {
+        guard let window = note.object as? NSWindow else { return }
+        if window.isRestorable { window.isRestorable = false }
+        // By default an open sheet makes ⌘Q do nothing at all, starting with
+        // the first-launch questions. Panels and alerts keep the default: the
+        // quit question is one of them, and must not be asked over itself.
+        if window.isSheet, !(window is NSPanel), window.preventsApplicationTerminationWhenModal {
+            window.preventsApplicationTerminationWhenModal = false
+        }
     }
 
     /// The Dock icon with no window open: the main window, as ever — unless
@@ -136,16 +145,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let alert = NSAlert()
         alert.messageText = String(localized: "A job is still running.")
-        alert.informativeText = String(localized: "Quitting now leaves a half-written folder or archive behind.")
-        alert.addButton(withTitle: String(localized: "Quit Anyway"))
+        alert.informativeText = String(
+            localized: "Quitting stops it before it is finished. Files already extracted stay where they are.")
+        // Return keeps the work: the button that loses it has to be chosen.
         alert.addButton(withTitle: String(localized: "Keep Going"))
+        alert.addButton(withTitle: String(localized: "Quit Anyway")).hasDestructiveAction = true
         alert.alertStyle = .warning
 
-        if alert.runModal() == .alertFirstButtonReturn {
-            queue.cancelAll()
-            return .terminateNow
+        guard alert.runModal() == .alertSecondButtonReturn else { return .terminateCancel }
+        // The jobs get a moment to stop, which is when they delete what they
+        // had built under a temporary name; gone at once, it stayed behind.
+        Task {
+            await queue.cancelAllAndWait()
+            sender.reply(toApplicationShouldTerminate: true)
         }
-        return .terminateCancel
+        return .terminateLater
     }
 
     // MARK: - Dock menu

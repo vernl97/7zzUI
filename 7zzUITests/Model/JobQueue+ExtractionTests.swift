@@ -134,6 +134,45 @@ final class JobQueueExtractionTests: XCTestCase {
         XCTAssertEqual(path(job.resultURL), path(destination.appendingPathComponent("source")))
     }
 
+    // MARK: - Trashing the archive
+
+    func testExtractingASplitArchiveTrashesEveryVolume() async throws {
+        let box = fixtures.path("split")
+        try FileManager.default.createDirectory(at: box, withIntermediateDirectories: true)
+        try await Archive.create(
+            at: box.appendingPathComponent("parts.7z"), from: [fixtures.tree], volumeSize: 100 * 1024)
+        let first = box.appendingPathComponent("parts.7z.001")
+        let volumes = try FileManager.default.contentsOfDirectory(atPath: box.path).sorted()
+        XCTAssertGreaterThan(volumes.count, 2)
+        preferences.trashesArchiveAfterExtracting = true
+        var trashed: [String] = []
+        queue.trashItem = { trashed.append($0.lastPathComponent) }
+
+        let job = try XCTUnwrap(queue.enqueue([.extract(archive: first)]).first)
+        try await finish(job)
+
+        XCTAssertEqual(job.state, .finished, job.statusLine)
+        XCTAssertEqual(trashed.sorted(), volumes)
+        XCTAssertEqual(trashed.first, "parts.7z.001")
+    }
+
+    /// An archive inside another has no file of its own, but its folder is
+    /// still the folder of the file that was opened.
+    func testANestedArchiveKnowsWhichFolderItCameFrom() async throws {
+        let archive = try await makeArchive()
+        let folder = archive.deletingLastPathComponent()
+        let job = Job(
+            .extractEntries(
+                EntrySelection(
+                    archive: try await Archive.open(archive), archiveName: "inner.tar", indexes: nil,
+                    destination: folder, password: nil, title: "inner.tar", archiveFolder: folder)))
+
+        job.destinationFolder = folder
+        XCTAssertFalse(job.destinationIsDifferentFromArchive)
+        job.destinationFolder = fixtures.root
+        XCTAssertTrue(job.destinationIsDifferentFromArchive)
+    }
+
     // MARK: - Quarantine
 
     func testExtractionInheritsQuarantineFromTheArchive() async throws {

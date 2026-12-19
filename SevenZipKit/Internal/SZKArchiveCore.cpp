@@ -738,6 +738,44 @@ Z7_COM7F_IMF(CExtractCallback::CryptoGetTextPassword(BSTR *password))
 }  // namespace
 
 // ---------------------------------------------------------------------------
+// The file a cancelled extraction was in the middle of
+// ---------------------------------------------------------------------------
+
+namespace {
+
+/// CArchiveExtractCallback knows which file it is writing and whether it has
+/// finished it, and tells nobody. Guessing the path from the entry's name is
+/// not an option -- after an auto-rename that name belongs to a file of the
+/// person's own -- and upstream is never patched, so read the two members.
+/// An explicit instantiation may name a private member; that is all this is.
+/// Should upstream rename one, this stops compiling rather than misbehaving.
+template <typename Tag, typename Tag::Member Pointer>
+struct PrivateMember {
+    friend typename Tag::Member MemberPointer(Tag) { return Pointer; }
+};
+
+struct OpenFileTag {
+    using Member = CMyComPtr<ISequentialOutStream> CArchiveExtractCallback::*;
+    friend Member MemberPointer(OpenFileTag);
+};
+struct DiskPathTag {
+    using Member = FString CArchiveExtractCallback::*;
+    friend Member MemberPointer(DiskPathTag);
+};
+template struct PrivateMember<OpenFileTag, &CArchiveExtractCallback::_outFileStream>;
+template struct PrivateMember<DiskPathTag, &CArchiveExtractCallback::_diskFilePath>;
+
+/// The file the extractor still has open, or empty. The engine closes each
+/// one as it completes, so one left open has only part of its contents.
+FString UnfinishedFile(const CArchiveExtractCallback &extractor)
+{
+    const CMyComPtr<ISequentialOutStream> &stream = extractor.*MemberPointer(OpenFileTag{});
+    return stream ? extractor.*MemberPointer(DiskPathTag{}) : FString();
+}
+
+}  // namespace
+
+// ---------------------------------------------------------------------------
 // Archive::Extract
 // ---------------------------------------------------------------------------
 
@@ -929,7 +967,16 @@ Result Archive::Extract(const std::vector<std::uint32_t> &indices,
     HRESULT hr = inArchive->Extract(indexList, indexCount,
                                     options.testOnly ? 1 : 0, extractor.Interface());
 
+    // Closing gives that file its size, date and permissions, and from then on
+    // it passes for the whole thing. Only for a cancel: what could be read of
+    // a damaged archive is worth keeping.
+    const FString unfinished =
+        callbackSpec->Cancelled ? UnfinishedFile(*extractor.ClsPtr()) : FString();
+
     const HRESULT closeResult = closer.Close();
+    if (!unfinished.IsEmpty()) {
+        NWindows::NFile::NDir::DeleteFileAlways(unfinished);
+    }
     if (hr == S_OK) {
         hr = closeResult;
     }

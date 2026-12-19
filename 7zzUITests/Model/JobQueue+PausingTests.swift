@@ -171,6 +171,37 @@ final class JobQueuePausingTests: XCTestCase {
         XCTAssertEqual(estimate.bytesPerSecond ?? 0, 1_000_000, accuracy: 1)
     }
 
+    // MARK: - Quitting
+
+    /// What "Quit Anyway" waits for: stopped jobs, and nothing half-built
+    /// left under the archive's name or a temporary one.
+    func testCancellingAndWaitingLeavesNoHalfWrittenArchive() async throws {
+        // Random, so it takes long enough to be caught in the middle.
+        let sources = fixtures.path("large.bin")
+        var bytes = Data(count: 96 << 20)
+        bytes.withUnsafeMutableBytes { arc4random_buf($0.baseAddress, $0.count) }
+        try bytes.write(to: sources)
+        for replaces in [false, true] {
+            let box = fixtures.path("out-\(replaces)")
+            try FileManager.default.createDirectory(at: box, withIntermediateDirectories: true)
+            let output = box.appendingPathComponent("new.7z")
+            if replaces { try Data("old".utf8).write(to: output) }
+            var request = CompressionRequest(
+                sources: [sources], output: output, formatName: "7z", profile: .normal, encryptsHeader: false)
+            request.replacesExisting = replaces
+            let job = try XCTUnwrap(queue.enqueue([.compress(request)]).first)
+            guard try await waitUntilRunning(job) else { return }
+            while job.completedBytes == 0, !job.isFinished { try await Task.sleep(for: .milliseconds(1)) }
+
+            await queue.cancelAllAndWait()
+
+            XCTAssertFalse(queue.isBusy)
+            XCTAssertEqual(job.state, .cancelled, job.statusLine)
+            XCTAssertEqual(
+                try FileManager.default.contentsOfDirectory(atPath: box.path), replaces ? ["new.7z"] : [])
+        }
+    }
+
     // MARK: - Helpers
 
     private func makeManyFileArchive(named name: String, fileCount: Int) async throws -> URL {

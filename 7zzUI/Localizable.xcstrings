@@ -5736,6 +5736,52 @@
         }
       }
     },
+    "about an hour left" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "noch etwa eine Stunde"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "queda aproximadamente una hora"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "environ une heure restante"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "circa un’ora rimanente"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nog ongeveer een uur"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pozostała ok. godzina"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "falta cerca de uma hora"
+          }
+        }
+      }
+    },
     "About an hour" : {
       "localizations" : {
         "de" : {
@@ -6340,48 +6386,48 @@
         }
       }
     },
-    "Add to 7z Archive and Add to Zip Archive compress at once, with the profile you used last and no password." : {
+    "Add to 7z Archive and Add to Zip Archive compress at once, with the preset you used last and no password." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„Zum 7z-Archiv hinzufügen“ und „Zum Zip-Archiv hinzufügen“ komprimieren sofort, mit dem zuletzt verwendeten Profil und ohne Passwort."
+            "value" : "„Zum 7z-Archiv hinzufügen“ und „Zum Zip-Archiv hinzufügen“ komprimieren sofort, mit der zuletzt verwendeten Voreinstellung und ohne Passwort."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "«Añadir al archivo 7z» y «Añadir al archivo zip» comprimen al instante, con el último perfil usado y sin contraseña."
+            "value" : "«Añadir al archivo 7z» y «Añadir al archivo zip» comprimen al instante, con el último preajuste usado y sin contraseña."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "« Ajouter à l’archive 7z » et « Ajouter à l’archive zip » compressent immédiatement, avec le dernier profil utilisé et sans mot de passe."
+            "value" : "« Ajouter à l’archive 7z » et « Ajouter à l’archive zip » compressent immédiatement, avec le dernier préréglage utilisé et sans mot de passe."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“Aggiungi all’archivio 7z” e “Aggiungi all’archivio zip” comprimono subito, con l’ultimo profilo usato e senza password."
+            "value" : "“Aggiungi all’archivio 7z” e “Aggiungi all’archivio zip” comprimono subito, con l’ultimo preset usato e senza password."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "‘Toevoegen aan 7z-archief’ en ‘Toevoegen aan zip-archief’ comprimeren direct, met het laatst gebruikte profiel en zonder wachtwoord."
+            "value" : "‘Toevoegen aan 7z-archief’ en ‘Toevoegen aan zip-archief’ comprimeren direct, met de laatst gebruikte voorinstelling en zonder wachtwoord."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„Dodaj do archiwum 7z” i „Dodaj do archiwum zip” kompresują od razu, według ostatnio użytego profilu i bez hasła."
+            "value" : "„Dodaj do archiwum 7z” i „Dodaj do archiwum zip” kompresują od razu, według ostatnio użytego ustawienia i bez hasła."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "«Adicionar ao arquivo 7z» e «Adicionar ao arquivo zip» comprimem de imediato, com o último perfil usado e sem palavra-passe."
+            "value" : "«Adicionar ao arquivo 7z» e «Adicionar ao arquivo zip» comprimem de imediato, com a última predefinição usada e sem palavra-passe."
           }
         }
       }
@@ -11662,6 +11708,52 @@
         }
       }
     },
+    "Delete from Archive" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus dem Archiv löschen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar del archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer de l’archive"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elimina dall’archivio"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwijder uit archief"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuń z archiwum"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagar do arquivo"
+          }
+        }
+      }
+    },
     "Delete “%@”" : {
       "localizations" : {
         "de" : {
@@ -16006,7 +16098,7 @@
         }
       }
     },
-    "Licence" : {
+    "License" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -16052,7 +16144,7 @@
         }
       }
     },
-    "Licence text" : {
+    "License text" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -21015,48 +21107,48 @@
         }
       }
     },
-    "Quitting now leaves a half-written folder or archive behind." : {
+    "Quitting stops it before it is finished. Files already extracted stay where they are." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn du jetzt beendest, bleibt ein halb geschriebener Ordner oder ein halb geschriebenes Archiv zurück."
+            "value" : "Beim Beenden wird er vorzeitig abgebrochen. Bereits entpackte Dateien bleiben, wo sie sind."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si sales ahora, quedará una carpeta o un archivo comprimido a medio escribir."
+            "value" : "Al salir se detendrá antes de terminar. Los archivos ya extraídos se quedan donde están."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quitter maintenant laissera un dossier ou une archive à moitié écrit."
+            "value" : "Quitter l’arrêtera avant la fin. Les fichiers déjà extraits restent où ils sont."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uscendo ora rimarrà una cartella o un archivio scritto a metà."
+            "value" : "Uscendo verrà interrotta prima della fine. I file già estratti restano dove sono."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Als je nu stopt, blijft er een half geschreven map of archief achter."
+            "value" : "Als je stopt, wordt de taak voortijdig afgebroken. Al uitgepakte bestanden blijven staan."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zakończenie teraz pozostawi częściowo zapisany katalog lub archiwum."
+            "value" : "Zakończenie przerwie je przed ukończeniem. Rozpakowane już pliki pozostaną na miejscu."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sair agora deixa para trás uma pasta ou um arquivo escrito a meio."
+            "value" : "Ao sair, será interrompida antes de terminar. Os ficheiros já extraídos ficam onde estão."
           }
         }
       }
@@ -25634,6 +25726,52 @@
         }
       }
     },
+    "The file is intact (%@)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Datei ist intakt (%@)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El archivo está intacto (%@)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier est intact (%@)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il file è integro (%@)."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het bestand is intact (%@)."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plik jest nienaruszony (%@)."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O ficheiro está intacto (%@)."
+          }
+        }
+      }
+    },
     "The container the menu and the app share cannot be written. The menu will do nothing; reinstalling 7zzUI should fix it." : {
       "localizations" : {
         "de" : {
@@ -29148,52 +29286,6 @@
         }
       }
     },
-    "Task priority maps to a Foundation Quality of Service class: Lowest is Background, Low is Utility, Normal is Default, High is User Initiated and Highest is User Interactive. Lower priorities yield CPU and I/O to more important work." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Vorgangspriorität entspricht einer Foundation-Quality-of-Service-Klasse: Niedrigste ist Background, Niedrig ist Utility, Normal ist Default, Hoch ist User Initiated und Höchste ist User Interactive. Niedrigere Prioritäten überlassen CPU und E/A wichtigerer Arbeit."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La prioridad de las tareas se corresponde con una clase de calidad de servicio de Foundation: Mínima es Background, Baja es Utility, Normal es Default, Alta es User Initiated y Máxima es User Interactive. Las prioridades más bajas ceden CPU y E/S al trabajo más importante."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La priorité des tâches correspond à une classe de qualité de service de Foundation : La plus basse est Background, Basse est Utility, Normal est Default, Haute est User Initiated et La plus haute est User Interactive. Les priorités plus basses cèdent le processeur et les E/S au travail plus important."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La priorità delle operazioni corrisponde a una classe Quality of Service di Foundation: Minima è Background, Bassa è Utility, Normal è Default, Alta è User Initiated e Massima è User Interactive. Le priorità più basse cedono CPU e I/O al lavoro più importante."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De prioriteit van taken komt overeen met een Foundation-kwaliteitsklasse: Laagste is Background, Laag is Utility, Normal is Default, Hoog is User Initiated en Hoogste is User Interactive. Lagere prioriteiten staan CPU en I/O af aan belangrijker werk."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Priorytet zadań odpowiada klasie jakości usług Foundation: Najniższy to Background, Niski to Utility, Normalny to Default, Wysoki to User Initiated, a Najwyższy to User Interactive. Niższe priorytety ustępują CPU i we/wy ważniejszej pracy."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A prioridade das tarefas corresponde a uma classe de Quality of Service da Foundation: Mínima é Background, Baixa é Utility, Normal é Default, Alta é User Initiated e Máxima é User Interactive. Prioridades mais baixas cedem CPU e E/S ao trabalho mais importante."
-          }
-        }
-      }
-    },
     "Use lowest priority on battery" : {
       "localizations" : {
         "de" : {
@@ -29328,6 +29420,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Prioridade mínima"
+          }
+        }
+      }
+    },
+    "Lower priorities leave more of the processor and disk to other apps. Higher ones finish sooner, but the Mac may feel slower while jobs run." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niedrigere Prioritäten lassen anderen Apps mehr Prozessor und Festplatte. Höhere sind schneller fertig, aber der Mac kann sich dabei langsamer anfühlen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las prioridades más bajas dejan más procesador y disco a otras apps. Las más altas terminan antes, pero el Mac puede ir más lento mientras tanto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les priorités plus basses laissent davantage de processeur et de disque aux autres apps. Les plus hautes terminent plus tôt, mais le Mac peut sembler plus lent pendant ce temps."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le priorità più basse lasciano più processore e disco alle altre app. Quelle più alte finiscono prima, ma nel frattempo il Mac può sembrare più lento."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lagere prioriteiten laten meer processor en schijf over voor andere apps. Hogere zijn eerder klaar, maar de Mac kan intussen trager aanvoelen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niższe priorytety zostawiają innym aplikacjom więcej procesora i dysku. Wyższe kończą szybciej, ale Mac może w tym czasie działać wolniej."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As prioridades mais baixas deixam mais processador e disco para as outras apps. As mais altas terminam mais cedo, mas o Mac pode parecer mais lento entretanto."
           }
         }
       }
@@ -29516,48 +29654,48 @@
         }
       }
     },
-    "While on battery power, jobs use the lowest priority (Background), overriding the configured task priority. Your configured priority returns on AC power." : {
+    "While on battery power, jobs use the lowest priority, overriding the configured task priority. Your configured priority returns on AC power." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Im Akkubetrieb verwenden Vorgänge die niedrigste Priorität (Background) und überschreiben so die eingestellte Vorgangspriorität. Bei Netzstrom gilt wieder die eingestellte Priorität."
+            "value" : "Im Akkubetrieb verwenden Vorgänge die niedrigste Priorität und überschreiben so die eingestellte Vorgangspriorität. Bei Netzstrom gilt wieder die eingestellte Priorität."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Con batería, las tareas usan la prioridad mínima (Background), anulando la prioridad configurada. Cuando vuelve la corriente de red, se usa de nuevo la prioridad configurada."
+            "value" : "Con batería, las tareas usan la prioridad mínima, anulando la prioridad configurada. Cuando vuelve la corriente de red, se usa de nuevo la prioridad configurada."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sur batterie, les tâches utilisent la priorité la plus basse (Background), en remplacement de la priorité configurée. La priorité configurée est rétablie sur secteur."
+            "value" : "Sur batterie, les tâches utilisent la priorité la plus basse, en remplacement de la priorité configurée. La priorité configurée est rétablie sur secteur."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A batteria, le operazioni usano la priorità minima (Background), sostituendo la priorità configurata. Con l’alimentazione da rete, la priorità configurata torna in uso."
+            "value" : "A batteria, le operazioni usano la priorità minima, sostituendo la priorità configurata. Con l’alimentazione da rete, la priorità configurata torna in uso."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Op batterijvoeding gebruiken taken de laagste prioriteit (Background) in plaats van de ingestelde taakprioriteit. Bij netvoeding geldt weer de ingestelde prioriteit."
+            "value" : "Op batterijvoeding gebruiken taken de laagste prioriteit in plaats van de ingestelde taakprioriteit. Bij netvoeding geldt weer de ingestelde prioriteit."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Na zasilaniu z baterii zadania używają najniższego priorytetu (Background), zastępując skonfigurowany priorytet zadań. Po powrocie zasilania sieciowego znów obowiązuje skonfigurowany priorytet."
+            "value" : "Na zasilaniu z baterii zadania używają najniższego priorytetu, zastępując skonfigurowany priorytet zadań. Po powrocie zasilania sieciowego znów obowiązuje skonfigurowany priorytet."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quando está a funcionar com bateria, as tarefas usam a prioridade mínima (Background), substituindo a prioridade configurada. Quando ligado à corrente elétrica, a prioridade configurada volta a ser usada."
+            "value" : "Quando está a funcionar com bateria, as tarefas usam a prioridade mínima, substituindo a prioridade configurada. Quando ligado à corrente elétrica, a prioridade configurada volta a ser usada."
           }
         }
       }

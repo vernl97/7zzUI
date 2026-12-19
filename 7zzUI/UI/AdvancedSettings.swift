@@ -80,4 +80,9 @@ struct AdvancedSettings: View {
         (3, String(localized: "Fast")), (5, String(localized: "Normal")),
         (7, String(localized: "Maximum")), (9, String(localized: "Ultra")),
     ]
+
+    /// The picker's name for `level`; the number for one it does not offer.
+    static func title(ofLevel level: Int) -> String {
+        levels.first { $0.0 == level }?.1 ?? "\(level)"
+    }
 }

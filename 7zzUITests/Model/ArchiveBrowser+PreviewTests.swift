@@ -135,12 +135,72 @@ final class ArchiveBrowserPreviewTests: XCTestCase {
         browser.close()
     }
 
+    /// The level's password is remembered after the first file: the rest of
+    /// the selection must use it rather than ask once per file.
+    func testPreviewingSeveralEncryptedFilesAsksOnce() async throws {
+        let browser = try await openEncryptedSelection()
+
+        let preview = Task { await browser.previewSelection() }
+        let asked = try await prompt(browser)
+        asked.password = "right"
+        asked.submit()
+        let askedAgain = await refuseFurtherPrompts(browser, after: asked, until: preview)
+        XCTAssertFalse(askedAgain, "one password, one question")
+        XCTAssertEqual(browser.previewURLs.count, browser.previewableNodes.count)
+        browser.close()
+    }
+
+    func testCancellingThePasswordEndsTheWholePreview() async throws {
+        let browser = try await openEncryptedSelection()
+
+        let preview = Task { await browser.previewSelection() }
+        let asked = try await prompt(browser)
+        asked.cancel()
+        let askedAgain = await refuseFurtherPrompts(browser, after: asked, until: preview)
+        XCTAssertFalse(askedAgain, "Cancel answers for the selection, not for one file of it")
+        XCTAssertNil(browser.previewURL)
+        XCTAssertNil(browser.problem)
+        browser.close()
+    }
+
     // MARK: - Helpers
 
     private func make(_ name: String, from sources: [URL], format: String? = nil) async throws -> URL {
         let url = fixtures.path(name)
         try await Archive.create(at: url, from: sources, format: format)
         return url
+    }
+
+    /// Turns down every prompt but `first` until `preview` ends, so that asking
+    /// again fails the test rather than leaving it waiting for an answer.
+    private func refuseFurtherPrompts(
+        _ browser: ArchiveBrowser, after first: PasswordPrompt, until preview: Task<Void, Never>
+    ) async -> Bool {
+        let watcher = Task { () -> Bool in
+            var asked = false
+            while !Task.isCancelled {
+                if let next = browser.passwordPrompt, next !== first {
+                    asked = true
+                    next.cancel()
+                }
+                try? await Task.sleep(for: .milliseconds(5))
+            }
+            return asked
+        }
+        await preview.value
+        watcher.cancel()
+        return await watcher.value
+    }
+
+    private func openEncryptedSelection() async throws -> ArchiveBrowser {
+        let archiveURL = fixtures.path("secret.7z")
+        try await Archive.create(at: archiveURL, from: [fixtures.tree], password: "right")
+        let browser = ArchiveBrowser(url: archiveURL, preferences: preferences, queue: queue)
+        await browser.open()
+        let files = try XCTUnwrap(browser.current?.tree.allNodes.filter(\.isEncrypted))
+        XCTAssertGreaterThan(files.count, 1)
+        browser.selection = Set(files.map(\.id))
+        return browser
     }
 
     private func prompt(_ browser: ArchiveBrowser, timeout: TimeInterval = 30) async throws -> PasswordPrompt {

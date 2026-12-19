@@ -21,10 +21,6 @@ struct BrowserTable: View {
     /// The folder a drag is over, so its row can show where the drop lands.
     @Binding var hoveredDropTarget: ArchiveNode?
     let clampedIconSize: Double
-    /// A closure, not the string: the name depends on the selection, and
-    /// computing it here would tie every selection change to a re-diff of
-    /// the table and its columns. Only the drop hint reads it.
-    let addTargetName: () -> String
     let onIncreaseIconSize: () -> Void
     let onOpen: (Set<ArchiveNode.ID>) -> Void
     let onExtract: () -> Void
@@ -39,7 +35,6 @@ struct BrowserTable: View {
         expandedRoots: Binding<Set<ArchiveNode.ID>>,
         renaming: Binding<ArchiveNode?>,
         clampedIconSize: Double,
-        addTargetName: @escaping () -> String,
         onIncreaseIconSize: @escaping () -> Void,
         onOpen: @escaping (Set<ArchiveNode.ID>) -> Void,
         onExtract: @escaping () -> Void,
@@ -56,7 +51,6 @@ struct BrowserTable: View {
         _inlineRenamingLevelID = inlineRenamingLevelID
         _hoveredDropTarget = hoveredDropTarget
         self.clampedIconSize = clampedIconSize
-        self.addTargetName = addTargetName
         self.onIncreaseIconSize = onIncreaseIconSize
         self.onOpen = onOpen
         self.onExtract = onExtract
@@ -247,13 +241,12 @@ struct BrowserTable: View {
         }
     }
 
-    /// Where a drop would land, named the way the hint says it: the row
-    /// under the pointer when there is one, otherwise whatever Add Files…
-    /// would use.
+    /// Where a drop would land: the folder under the pointer, or the top of
+    /// the archive. Not what Add Files… would use — that goes by the
+    /// selection, which a drop ignores.
     private var dropTargetName: String {
-        guard let folder = hoveredDropTarget else { return addTargetName() }
-        return folder.path.isEmpty
-            ? String(localized: "the top of the archive")
-            : "“\(folder.name)”"
+        guard let folder = hoveredDropTarget, !folder.path.isEmpty
+        else { return String(localized: "the top of the archive") }
+        return "“\(folder.name)”"
     }
 }

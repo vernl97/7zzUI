@@ -50,6 +50,45 @@ final class ArchiveIntentsTests: XCTestCase {
         for file in files { XCTAssertNotEqual(eventIdentifier(of: file), event, file.lastPathComponent) }
     }
 
+    // MARK: - Temporary files
+
+    func testExtractingLeavesOnlyTheResultBehind() async throws {
+        _ = try await extract(inheritsQuarantine: false)
+
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(atPath: fixtures.path("scratch").path), ["Extracted"],
+            "the copy of the archive goes once it is read")
+    }
+
+    func testAFailedRunTakesItsFolderWithIt() async throws {
+        var folder: URL?
+        do {
+            try await IntentScratch.run { scratch in
+                folder = scratch
+                throw CancellationError()
+            }
+            XCTFail("the error must come through")
+        } catch is CancellationError {}
+
+        let scratch = try XCTUnwrap(folder)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: scratch.path))
+    }
+
+    func testSweepDeletesOldRunsAndKeepsRecentOnes() throws {
+        let root = fixtures.path("Intents")
+        let old = root.appending(component: "old")
+        let recent = root.appending(component: "recent")
+        for folder in [old, recent] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        try FileManager.default.setAttributes(
+            [.creationDate: Date.now.addingTimeInterval(-3 * 24 * 60 * 60)], ofItemAtPath: old.path)
+
+        IntentScratch.sweep(in: root)
+
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path), ["recent"])
+    }
+
     private func extract(inheritsQuarantine: Bool) async throws -> [URL] {
         let scratch = fixtures.path("scratch")
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)

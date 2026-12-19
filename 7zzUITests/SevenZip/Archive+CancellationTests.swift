@@ -147,4 +147,45 @@ final class ArchiveCancellationTests: XCTestCase {
                 "got \(error)")
         }
     }
+
+    /// Half a file under its real name and date passes for the whole one. It
+    /// goes; what was finished stays, and so does a file that was there first.
+    func testCancellingDeletesOnlyTheFileItWasWriting() async throws {
+        let payload = fixtures.path("partial")
+        try FileManager.default.createDirectory(at: payload, withIntermediateDirectories: true)
+        try Data("done".utf8).write(to: payload.appending(component: "a.txt"))
+        try Data(count: 64 << 20).write(to: payload.appending(component: "big.bin"))
+        let url = fixtures.path("partial.zip")
+        try await Archive.create(at: url, from: [payload], format: "zip", level: .store)
+        let archive = try await Archive.open(url)
+
+        let destination = fixtures.path("out-partial")
+        let folder = destination.appending(component: "partial")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let mine = folder.appending(component: "big.bin")
+        try Data("mine".utf8).write(to: mine)
+
+        let gate = PauseGate()
+        defer { gate.resume() }
+        let halfway = EngineSignal()
+        let task = Task {
+            try await archive.extract(
+                to: destination, overwrite: .autoRename, pauseGate: gate,
+                onProgress: { progress in
+                    if progress.completedBytes > 16 << 20, halfway.signal() { gate.pause() }
+                })
+        }
+        let reachedTheMiddle = await halfway.wait()
+        XCTAssertTrue(reachedTheMiddle, "extraction never got far enough")
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(atPath: folder.path).count, 3,
+            "the renamed copy is being written")
+        task.cancel()
+        _ = try? await awaiting(task)
+
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted(), ["a.txt", "big.bin"])
+        XCTAssertEqual(try Data(contentsOf: mine), Data("mine".utf8))
+        XCTAssertEqual(try Data(contentsOf: folder.appending(component: "a.txt")), Data("done".utf8))
+    }
 }

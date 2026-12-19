@@ -8,6 +8,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
+    // periphery:ignore - read and written only through the $binding the General tab has
     @State private var isApplying = false
     @State private var handlers = SettingsGeneralTab.currentHandlers()
     @State private var picked = Set(SettingsGeneralTab.currentHandlers().filter { $0.value.isOurs }.keys)
@@ -32,7 +33,7 @@ struct SettingsView: View {
             .tabItem { Label("General", systemImage: "gearshape") }
             SettingsExtractTab(preferences: model.preferences)
                 .tabItem { Label("Extract", systemImage: "arrow.down.doc") }
-            SettingsCompressTab(preferences: model.preferences, isApplying: isApplying)
+            SettingsCompressTab(preferences: model.preferences)
                 .tabItem { Label("Compress", systemImage: "doc.zipper") }
             SettingsJobsTab(preferences: model.preferences)
                 .tabItem { Label("Jobs", systemImage: "slider.horizontal.3") }
