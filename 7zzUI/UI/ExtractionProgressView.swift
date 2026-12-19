@@ -99,7 +99,7 @@ struct ExtractionProgressView: View {
             // and with several running it counts all of them.
             let finished = jobs.count(where: \.isFinished)
             let active = jobs.count(where: \.isActive)
-            let current = min(jobs.count, finished + active)
+            let current = max(1, min(jobs.count, finished + active))
             if mixed { return String(localized: "Working \(current) of \(jobs.count)") }
             return compressing
                 ? String(localized: "Compressing \(current) of \(jobs.count)")

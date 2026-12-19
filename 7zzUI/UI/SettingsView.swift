@@ -32,7 +32,7 @@ struct SettingsView: View {
             .tabItem { Label("General", systemImage: "gearshape") }
             SettingsExtractTab(preferences: model.preferences)
                 .tabItem { Label("Extract", systemImage: "arrow.down.doc") }
-            SettingsCompressTab(preferences: model.preferences, isApplying: isApplying)
+            SettingsCompressTab(preferences: model.preferences)
                 .tabItem { Label("Compress", systemImage: "doc.zipper") }
             SettingsJobsTab(preferences: model.preferences)
                 .tabItem { Label("Jobs", systemImage: "slider.horizontal.3") }

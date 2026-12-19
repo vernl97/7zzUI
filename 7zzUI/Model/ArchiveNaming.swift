@@ -66,8 +66,14 @@ nonisolated enum ArchiveNaming {
         guard isTaken(url) else { return url }
 
         let directory = url.deletingLastPathComponent()
-        let ext = url.pathExtension
-        let base = url.deletingPathExtension().lastPathComponent
+        var ext = url.pathExtension
+        var base = url.deletingPathExtension().lastPathComponent
+        // `site 2.tar.gz`: the number belongs to the name, not between the
+        // two extensions, where nothing would read the inner one any more.
+        if !ext.isEmpty, (base as NSString).pathExtension.lowercased() == "tar" {
+            ext = "\((base as NSString).pathExtension).\(ext)"
+            base = (base as NSString).deletingPathExtension
+        }
         for suffix in 2...999 {
             let name = ext.isEmpty ? "\(base) \(suffix)" : "\(base) \(suffix).\(ext)"
             let candidate = directory.appending(component: name)
@@ -169,9 +175,13 @@ nonisolated enum ArchiveNaming {
 
     /// A suggested archive name for `sources`: the item's own name for one
     /// item, `Archive` for several.
+    ///
+    /// Only the shared extensions come off, as in the Finder menu's title for
+    /// the same thing: `setup.exe` is a program being packed, not an archive
+    /// being repacked, whatever the engine can open.
     static func suggestedArchiveName(for sources: [URL]) -> String {
-        guard let first = sources.first else { return String(localized: "Archive") }
-        return sources.count == 1 ? stem(of: first) : String(localized: "Archive")
+        guard sources.count == 1, let only = sources.first else { return String(localized: "Archive") }
+        return ArchiveExtensions.stem(of: only.lastPathComponent)
     }
 
     /// The folder new output should sit in: the deepest one every source is

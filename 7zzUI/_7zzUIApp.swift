@@ -140,17 +140,22 @@ struct SevenZzUICommands: Commands {
                 .disabled(!model.queue.hasFinishedJobs)
         }
         CommandGroup(after: .pasteboard) {
-            Button("Copy") { browserActions?.copySelection() }
-                .keyboardShortcut("c", modifiers: .command)
-                .disabled(browserActions?.canCopy != true)
-            Divider()
+            // Only over a browser: everywhere else the system's own Copy does,
+            // and a second one sat under it, greyed out.
+            if let browserActions {
+                Button("Copy") { browserActions.copySelection() }
+                    .keyboardShortcut("c", modifiers: .command)
+                    .disabled(!browserActions.canCopy)
+                Divider()
+            }
             Button("Copy Path") { browserActions?.copyPath() }
                 .keyboardShortcut("c", modifiers: [.command, .option])
                 .disabled(browserActions?.hasSingleSelection != true)
             Divider()
             Button("Rename…") { browserActions?.renameSelection() }
                 .disabled(browserActions?.canEdit != true || browserActions?.hasSingleSelection != true)
-            Button("Delete") { browserActions?.deleteSelection() }
+            // Not plain "Delete": the system's own sits a few items above.
+            Button("Delete from Archive") { browserActions?.deleteSelection() }
                 .keyboardShortcut(.delete, modifiers: .command)
                 .disabled(browserActions?.canEdit != true || browserActions?.hasSelection != true)
             Button("Add Files…") { browserActions?.addFiles() }

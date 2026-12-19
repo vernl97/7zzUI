@@ -10,7 +10,10 @@ import SwiftUI
 
 struct SettingsCompressTab: View {
     @Bindable var preferences: Preferences
-    let isApplying: Bool
+    /// The skipped names as typed. The preference holds the parsed list, and
+    /// writing that back into the field mid-word took away each comma as it
+    /// was typed.
+    @State private var skippedNames = ""
 
     /// The writable formats in the order the compress panel offers them.
     private var writableFormatNames: [String] {
@@ -40,7 +43,7 @@ struct SettingsCompressTab: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(profile.name)
-                                Text("\(profile.format) · \(profile.level)")
+                                Text("\(profile.format) · \(AdvancedSettings.title(ofLevel: profile.level))")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
@@ -63,14 +66,16 @@ struct SettingsCompressTab: View {
                 Section {
                     // Label hidden: as a leading label it squeezed the names
                     // into a right-aligned column beside it.
-                    TextField("Names", text: $preferences.excludedNamesText, axis: .vertical)
+                    TextField("Names", text: $skippedNames, axis: .vertical)
                         .labelsHidden()
-                        .disabled(isApplying)
                         .lineLimit(2...4)
+                        .onAppear { skippedNames = preferences.excludedNamesText }
+                        .onChange(of: skippedNames) { preferences.excludedNamesText = skippedNames }
                     HStack {
                         Spacer()
                         Button("Restore Defaults") {
                             preferences.excludedNames = Preferences.defaultExcludedNames
+                            skippedNames = preferences.excludedNamesText
                         }
                     }
                 } header: {

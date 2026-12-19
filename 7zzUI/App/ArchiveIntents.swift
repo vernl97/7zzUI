@@ -46,9 +46,41 @@ nonisolated enum ArchiveIntentFormat: String, AppEnum {
 /// keeps the sandbox out of it and leaves the user's folders untouched when a
 /// shortcut is cancelled halfway.
 nonisolated enum IntentScratch {
-    static func directory() throws -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appending(component: "Intents", directoryHint: .isDirectory)
+    static var root: URL {
+        FileManager.default.temporaryDirectory.appending(component: "Intents", directoryHint: .isDirectory)
+    }
+
+    /// Runs `work` in a directory of its own, which a run that throws takes
+    /// with it. After a run that returns, it holds the result Shortcuts has
+    /// yet to read, and stays until `sweep`.
+    static func run<T: Sendable>(_ work: (URL) async throws -> T) async throws -> T {
+        let scratch = try directory()
+        do {
+            return try await work(scratch)
+        } catch {
+            try? FileManager.default.removeItem(at: scratch)
+            throw error
+        }
+    }
+
+    /// Deletes what earlier runs handed over. Nothing says when a shortcut is
+    /// done with a result, so each gets a day.
+    static func sweep(in root: URL = root, olderThan age: TimeInterval = 24 * 60 * 60) {
+        let limit = Date.now.addingTimeInterval(-age)
+        let runs =
+            (try? FileManager.default.contentsOfDirectory(
+                at: root, includingPropertiesForKeys: [.creationDateKey])) ?? []
+        for run in runs {
+            guard let created = try? run.resourceValues(forKeys: [.creationDateKey]).creationDate,
+                created < limit
+            else { continue }
+            try? FileManager.default.removeItem(at: run)
+        }
+    }
+
+    private static func directory() throws -> URL {
+        let url =
+            root
             .appending(component: UUID().uuidString, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
@@ -76,7 +108,12 @@ nonisolated enum IntentScratch {
     static func extract(
         _ archive: IntentFile, in scratch: URL, inheritsQuarantine: Bool, threadLimit: Int?
     ) async throws -> URL {
-        let source = try copy(archive, into: scratch)
+        // In a folder of its own, and gone once read: only the files it held
+        // are the result.
+        let sources = scratch.appending(component: "Source", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: sources, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: sources) }
+        let source = try copy(archive, into: sources)
         let opened = try await Archive.open(source)
         let destination = scratch.appending(component: "Extracted", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
@@ -148,11 +185,14 @@ struct ExtractArchiveIntent: AppIntent {
     var archive: IntentFile
 
     nonisolated func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> {
-        let scratch = try IntentScratch.directory()
-        let destination = try await IntentScratch.extract(
-            archive, in: scratch,
-            inheritsQuarantine: await IntentPreferences.inheritsQuarantine(),
-            threadLimit: await IntentPreferences.threadLimit())
+        let archive = archive
+        let inheritsQuarantine = await IntentPreferences.inheritsQuarantine()
+        let threadLimit = await IntentPreferences.threadLimit()
+        let destination = try await IntentScratch.run { scratch in
+            try await IntentScratch.extract(
+                archive, in: scratch,
+                inheritsQuarantine: inheritsQuarantine, threadLimit: threadLimit)
+        }
 
         // An archive of nothing but empty folders still has to hand something
         // back, so that case returns the folder itself.
@@ -175,21 +215,25 @@ struct CompressFilesIntent: AppIntent {
     var format: ArchiveIntentFormat
 
     nonisolated func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
+        let (files, format) = (files, format)
         guard !files.isEmpty else { throw ArchiveIntentError.nothingToCompress }
 
-        // A staging folder keeps relative paths meaningful: `create` stores
-        // each source relative to its parent, so the copies named after the
-        // originals produce the same archive a Finder drop would.
-        let scratch = try IntentScratch.directory()
-        let staging = scratch.appending(component: "Sources", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
-        let sources = try files.map { try IntentScratch.copy($0, into: staging) }
-
-        let name = ArchiveNaming.suggestedArchiveName(for: sources)
-        let output = scratch.appending(component: "\(name).\(format.fileExtension)")
         let threadLimit = await IntentPreferences.threadLimit()
-        try await Archive.create(
-            at: output, from: sources, format: format.rawValue, threadLimit: threadLimit)
+        let output = try await IntentScratch.run { scratch in
+            // A staging folder keeps relative paths meaningful: `create` stores
+            // each source relative to its parent, so the copies named after the
+            // originals produce the same archive a Finder drop would.
+            let staging = scratch.appending(component: "Sources", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: staging) }
+            let sources = try files.map { try IntentScratch.copy($0, into: staging) }
+
+            let name = ArchiveNaming.suggestedArchiveName(for: sources)
+            let output = scratch.appending(component: "\(name).\(format.fileExtension)")
+            try await Archive.create(
+                at: output, from: sources, format: format.rawValue, threadLimit: threadLimit)
+            return output
+        }
 
         return .result(value: IntentScratch.handedOver(output))
     }
@@ -205,14 +249,15 @@ struct TestArchiveIntent: AppIntent {
     var archive: IntentFile
 
     nonisolated func perform() async throws -> some IntentResult & ReturnsValue<Bool> & ProvidesDialog {
-        let scratch = try IntentScratch.directory()
-        let source = try IntentScratch.copy(archive, into: scratch)
-        let opened = try await Archive.open(source)
-
-        // A run that reaches the end still reports entries it could not decode.
+        let archive = archive
         let threadLimit = await IntentPreferences.threadLimit()
-        let outcome = try await opened.test(threadLimit: threadLimit)
-        let isHealthy = outcome.entryErrors.isEmpty
+        let isHealthy = try await IntentScratch.run { scratch in
+            // Nothing is handed over, so nothing has to stay.
+            defer { try? FileManager.default.removeItem(at: scratch) }
+            let opened = try await Archive.open(IntentScratch.copy(archive, into: scratch))
+            // A run that reaches the end still reports entries it could not decode.
+            return try await opened.test(threadLimit: threadLimit).entryErrors.isEmpty
+        }
         return .result(
             value: isHealthy,
             dialog: isHealthy

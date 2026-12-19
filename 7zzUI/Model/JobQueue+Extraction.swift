@@ -94,7 +94,7 @@ extension JobQueue {
                 // While the security scope is still open: the archive is the
                 // resource, and moving it after `defer` ran may be denied.
                 if trashesSourceArchive(after: outcome) {
-                    trashSourceArchiveIfPresent(archiveURL)
+                    trashSourceArchiveIfPresent(archiveURL, volumes: archive.additionalVolumeURLs)
                 }
                 return (outcome, target.result)
             } catch  where error.isPasswordProblem {
@@ -122,10 +122,16 @@ extension JobQueue {
 
     /// Check-and-trash happens synchronously on the main actor, so two jobs
     /// finishing an extraction of the same archive cannot both move it.
-    func trashSourceArchiveIfPresent(_ archiveURL: URL) {
-        guard FileManager.default.fileExists(atPath: archiveURL.path(percentEncoded: false))
-        else { return }
-        try? FileManager.default.trashItem(at: archiveURL, resultingItemURL: nil)
+    ///
+    /// A split archive goes as the set it is: without its first volume the
+    /// rest is neither an archive nor anything the person can use.
+    func trashSourceArchiveIfPresent(_ archiveURL: URL, volumes: [URL] = []) {
+        for url in [archiveURL] + volumes
+        where FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) {
+            // The first volume is the one later runs open: if it has to
+            // stay, so does everything it needs.
+            do { try trashItem(url) } catch { return }
+        }
     }
 
     /// Entries a browser picked, from the archive it already has open. No

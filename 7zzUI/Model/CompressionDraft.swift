@@ -39,6 +39,8 @@ final class CompressionDraft: Identifiable {
     var replacesExisting = false
 
     let preferences: Preferences
+    /// The file name last proposed, to tell one the person typed from ours.
+    private var proposedName: String
 
     init(sources: [URL], preferences: Preferences) {
         self.sources = sources
@@ -49,7 +51,6 @@ final class CompressionDraft: Identifiable {
         let folder =
             ArchiveNaming.commonParent(of: sources)
             ?? URL.downloadsDirectory
-        let name = ArchiveNaming.suggestedArchiveName(for: sources)
         let candidates = Self.formats(for: sources)
         let chosen =
             candidates.contains(preferences.defaultFormat)
@@ -58,8 +59,10 @@ final class CompressionDraft: Identifiable {
         formatName = chosen
         profile.format = chosen
         self.profile = profile
-        output = ArchiveNaming.unique(
-            folder.appending(component: "\(name).\(Self.fileExtension(for: chosen))"))
+        let proposed = ArchiveNaming.unique(
+            folder.appending(component: Self.defaultFileName(for: sources, format: chosen)))
+        proposedName = proposed.lastPathComponent
+        output = proposed
         refreshPermission()
     }
 
@@ -102,12 +105,15 @@ final class CompressionDraft: Identifiable {
     /// offered one. Changing it resets the dictionary: sizes do not carry
     /// over between LZMA and PPMd.
     var selectedMethod: CompressionMethod {
-        get { profile.effectiveMethod ?? availableMethods[0] }
+        // `tar` and `wim` have none, and a picker on its way out may still ask.
+        get { profile.effectiveMethod ?? availableMethods.first ?? .copy }
         set {
             if newValue != profile.effectiveMethod { profile.dictionary = nil }
             profile.method = newValue
         }
     }
+
+    private static let singleMemberFormats: Set<String> = ["gzip", "bzip2", "xz"]
 
     /// The writable formats that make sense for this selection.
     ///
@@ -116,11 +122,10 @@ final class CompressionDraft: Identifiable {
     /// selection is a single file.
     static func formats(for sources: [URL]) -> [String] {
         let singleFile = sources.count == 1 && !ArchiveNaming.isDirectory(sources[0])
-        let singleMemberOnly: Set<String> = ["gzip", "bzip2", "xz"]
         let order = ["7z", "zip", "tar", "gzip", "bzip2", "xz", "wim"]
         return SevenZip.writableFormats
             .map(\.name)
-            .filter { singleFile || !singleMemberOnly.contains($0) }
+            .filter { singleFile || !singleMemberFormats.contains($0) }
             .sorted { (order.firstIndex(of: $0) ?? .max) < (order.firstIndex(of: $1) ?? .max) }
     }
 
@@ -138,12 +143,30 @@ final class CompressionDraft: Identifiable {
         }
     }
 
-    /// Keeps the output name in step with the chosen format.
+    /// What the archive is called until the person says otherwise.
+    ///
+    /// A format that packs one file keeps that file's whole name in front of
+    /// its own extension: `site.tar` becomes `site.tar.gz`, which is how
+    /// everything that unpacks one knows there is a tar inside.
+    static func defaultFileName(for sources: [URL], format: String) -> String {
+        let name =
+            singleMemberFormats.contains(format) && sources.count == 1
+            ? sources[0].lastPathComponent
+            : ArchiveNaming.suggestedArchiveName(for: sources)
+        return "\(name).\(fileExtension(for: format))"
+    }
+
+    /// Keeps the output name in step with the chosen format: a typed name
+    /// keeps its stem, an untouched one is proposed afresh — without the
+    /// number that only the previous format's name needed.
     func formatChanged() {
-        let stem = ArchiveNaming.stem(of: output)
-        output = ArchiveNaming.unique(
-            output.deletingLastPathComponent()
-                .appending(component: "\(stem).\(Self.fileExtension(for: formatName))"))
+        let isProposed = output.lastPathComponent == proposedName
+        let name =
+            isProposed
+            ? Self.defaultFileName(for: sources, format: formatName)
+            : "\(ArchiveNaming.stem(of: output)).\(Self.fileExtension(for: formatName))"
+        output = ArchiveNaming.unique(output.deletingLastPathComponent().appending(component: name))
+        if isProposed { proposedName = output.lastPathComponent }
         if !supportsPassword {
             password = ""
             rememberPassword = false

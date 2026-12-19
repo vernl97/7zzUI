@@ -55,27 +55,34 @@ extension ArchiveBrowser {
         }
         var urls: [URL] = []
         for node in previewableNodes {
-            guard let file = await extractForViewing(node, in: level) else { continue }
-            urls.append(file)
+            // The level as it is now: a password given for the first file is
+            // on it, and must not be asked for again by the next one. Gone
+            // altogether, the window has moved on.
+            guard let current = levels.first(where: { $0.id == level.id }) else { return }
+            problem = nil
+            if let file = await extractForViewing(node, in: current) {
+                urls.append(file)
+            } else if problem == nil {
+                // Turned down, not failed: asking once more per file would
+                // make Cancel mean "next".
+                return
+            }
         }
         guard !urls.isEmpty else { return }
         previewURLs = urls
         previewURL = urls.first
     }
 
-    /// Unpacks `node` into the scratch folder, asking for a password when
-    /// the entry needs one, and returns what arrived: the file, or for a
-    /// folder the folder with everything beneath it. `nil` means it did not
-    /// happen, and when that was not the person's own choice, `problem` says
-    /// why.
-    /// Forgets what was unpacked and deletes it: after an edit its indexes
-    /// mean other entries, and nothing would ever reference the files again.
+    /// Drops the saved password the archive was opened with once the engine
+    /// has turned it down, so it is not tried again next time.
     func discardStaleKeychainPassword(_ rejected: String?) async {
         guard let rejected, rejected == loadedKeychainPassword else { return }
         loadedKeychainPassword = nil
         await PasswordStore.discard(for: url)
     }
 
+    /// Forgets what was unpacked and deletes it: after an edit its indexes
+    /// mean other entries, and nothing would ever reference the files again.
     func discardExtracted() {
         let root = scratch.standardizedFileURL.pathComponents
         let folders = Set(
@@ -94,6 +101,11 @@ extension ArchiveBrowser {
         Task.detached { for folder in folders { try? FileManager.default.removeItem(at: folder) } }
     }
 
+    /// Unpacks `node` into the scratch folder, asking for a password when
+    /// the entry needs one, and returns what arrived: the file, or for a
+    /// folder the folder with everything beneath it. `nil` means it did not
+    /// happen, and when that was not the person's own choice, `problem` says
+    /// why.
     func extractForViewing(_ node: ArchiveNode, in level: Level) async -> URL? {
         let indexes = level.tree.entryIndexes(for: [node.id])
         guard node.isDirectory || !indexes.isEmpty else { return nil }

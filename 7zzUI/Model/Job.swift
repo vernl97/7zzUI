@@ -47,6 +47,9 @@ nonisolated struct EntrySelection: Sendable {
     /// archive. `nil` for one inside another, which has no path of its own
     /// worth keying a password to.
     var keychainURL: URL? = nil
+    /// The folder the browser's own file is in, also for an archive nested
+    /// inside it: what "different from the archive's folder" compares with.
+    var archiveFolder: URL? = nil
     /// The root archive's quarantine properties, read while its security
     /// scope was open, for the extracted files to inherit.
     var archiveQuarantine: Quarantine.Properties? = nil
@@ -194,7 +197,7 @@ final class Job: Identifiable {
         case .extract(let archive, _, _):
             archive.deletingLastPathComponent()
         case .extractEntries(let selection):
-            selection.keychainURL?.deletingLastPathComponent()
+            selection.archiveFolder ?? selection.keychainURL?.deletingLastPathComponent()
         case .compress, .test:
             nil
         }

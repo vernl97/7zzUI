@@ -30,7 +30,8 @@ struct BrowserDropDelegate: DropDelegate {
         isTargeted = true
         let target = target(at: info.location)
         if hoveredTarget !== target { hoveredTarget = target }
-        return DropProposal(operation: .copy)
+        // Refused under the pointer too, not only in the hint.
+        return DropProposal(operation: browser.canEdit ? .copy : .forbidden)
     }
 
     func dropExited(info: DropInfo) {
@@ -86,7 +87,8 @@ struct BrowserDropDelegate: DropDelegate {
     private func tableUnderPointer() -> (NSTableView, CGPoint)? {
         let screenPoint = NSEvent.mouseLocation
         let window =
-            NSApp.windows.first { $0.isVisible && $0.frame.contains(screenPoint) }
+            // Front to back: `windows` is in no order, and two browsers overlap.
+            NSApp.orderedWindows.first { $0.isVisible && $0.frame.contains(screenPoint) }
             ?? NSApp.keyWindow
         guard let window, let content = window.contentView else { return nil }
         let point = window.convertPoint(fromScreen: screenPoint)

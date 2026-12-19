@@ -40,6 +40,11 @@ final class JobQueue {
     /// Opens the destination folder for the conditional action; tests replace
     /// this so they do not launch Finder windows.
     @ObservationIgnored var openDestination: (URL) -> Void = { NSWorkspace.shared.open($0) }
+    /// Moves an extracted archive to the Trash; tests replace this so they do
+    /// not fill the real one.
+    @ObservationIgnored var trashItem: (URL) throws -> Void = {
+        try FileManager.default.trashItem(at: $0, resultingItemURL: nil)
+    }
     /// Called when a compression or extraction actually starts running, so
     /// the app can come to the front. Tests replace it.
     @ObservationIgnored var activateForTaskStart: ((Job) -> Void)?
@@ -112,6 +117,16 @@ final class JobQueue {
         for job in jobs where !job.isFinished { job.cancel() }
         suppressPump = false
         pumpIfNeeded()
+    }
+
+    /// Cancels everything and returns once it has stopped, or after `limit`
+    /// for an engine call that does not come back.
+    func cancelAllAndWait(limit: Duration = .seconds(5)) async {
+        cancelAll()
+        let deadline = ContinuousClock.now + limit
+        while isBusy, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
     }
 
     // MARK: - Running

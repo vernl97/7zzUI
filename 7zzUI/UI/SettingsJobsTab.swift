@@ -18,9 +18,9 @@ struct SettingsJobsTab: View {
     private static let threadsFooter: LocalizedStringKey =
         "Automatic lets each operation use every active processor. Choosing a number caps threads per operation; some formats may ignore the cap."
     private static let priorityFooter: LocalizedStringKey =
-        "Task priority maps to a Foundation Quality of Service class: Lowest is Background, Low is Utility, Normal is Default, High is User Initiated and Highest is User Interactive. Lower priorities yield CPU and I/O to more important work."
+        "Lower priorities leave more of the processor and disk to other apps. Higher ones finish sooner, but the Mac may feel slower while jobs run."
     private static let batteryFooter: LocalizedStringKey =
-        "While on battery power, jobs use the lowest priority (Background), overriding the configured task priority. Your configured priority returns on AC power."
+        "While on battery power, jobs use the lowest priority, overriding the configured task priority. Your configured priority returns on AC power."
 
     private static let priorities: [JobPriority] = [.lowest, .low, .normal, .high, .highest]
 

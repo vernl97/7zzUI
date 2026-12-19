@@ -65,7 +65,9 @@ nonisolated struct TestReport: Sendable, Identifiable {
         }
         // An entry that failed before it produced any data never reaches
         // the hash; it still belongs in the report.
-        for (path, reason) in problems where !seen.contains(path) {
+        let unseen = problems.filter { !seen.contains($0.key) }
+            .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
+        for (path, reason) in unseen {
             rows.append(Row(id: rows.count, path: path, size: 0, checksum: "", problem: reason))
         }
         self.rows = rows
@@ -82,6 +84,7 @@ nonisolated struct TestReport: Sendable, Identifiable {
 
     var summary: String {
         if isHealthy {
+            if fileCount == 1 { return String(localized: "The file is intact (\(Display.bytes(byteCount))).") }
             return String(
                 localized: "All \(Display.count(UInt64(fileCount), .file)) are intact (\(Display.bytes(byteCount))).")
         }

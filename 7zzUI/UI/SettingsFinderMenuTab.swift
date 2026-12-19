@@ -28,7 +28,7 @@ struct SettingsFinderMenuTab: View {
                 Text("For any file or folder")
             } footer: {
                 Text(
-                    "Add to 7z Archive and Add to Zip Archive compress at once, with the profile you used last and no password."
+                    "Add to 7z Archive and Add to Zip Archive compress at once, with the preset you used last and no password."
                 )
             }
             Section {

@@ -44,6 +44,8 @@ final class ChecksumsTests: XCTestCase {
         let sha = "1314722d0d80cc674db6626bcaa2f2cd7fc3822fd4103cd16fdd3d6d747b55fc"
         model.expected = "  SHA256:\(sha.uppercased())  hello.txt\n"
         XCTAssertEqual(model.matches?.map(\.method), ["SHA256"])
+        model.expected = "SHA256 (hello (1) = a.txt) = \(sha)\n"
+        XCTAssertEqual(model.matches?.map(\.method), ["SHA256"], "as `shasum --tag` prints it")
         model.expected = "c7812afb"
         XCTAssertEqual(model.matches?.map(\.method), ["CRC32"], "CRC is compared case-insensitively")
         model.expected = "deadbeef"
@@ -90,5 +92,35 @@ final class ChecksumsTests: XCTestCase {
 
             """
         XCTAssertEqual(ChecksumModel.text(of: report), golden)
+    }
+
+    // MARK: - Integrity report
+
+    func testTheReportListsUnreadEntriesInOrder() {
+        let failures = ["c.txt", "a.txt", "b 10.txt", "b 2.txt"].map {
+            NSError(domain: NSCocoaErrorDomain, code: 1, userInfo: [NSFilePathErrorKey: $0])
+        }
+        let report = TestReport(
+            archiveName: "x.7z",
+            report: HashReport(
+                methods: ["CRC32"], items: [], dataSums: [], files: 0, bytes: 0, failures: failures))
+        XCTAssertEqual(report.rows.map(\.path), ["a.txt", "b 2.txt", "b 10.txt", "c.txt"])
+        XCTAssertFalse(report.isHealthy)
+    }
+
+    func testOneIntactFileIsNotCalledAll() {
+        func summary(files count: Int) -> String {
+            let items = (0..<count).map {
+                HashReport.Item(id: $0, path: "\($0).txt", isDirectory: false, size: 1, digests: ["00000000"])
+            }
+            return TestReport(
+                archiveName: "x.7z",
+                report: HashReport(
+                    methods: ["CRC32"], items: items, dataSums: [], files: UInt64(count), bytes: UInt64(count),
+                    failures: [])
+            ).summary
+        }
+        XCTAssertEqual(summary(files: 1), String(localized: "The file is intact (\(Display.bytes(1)))."))
+        XCTAssertNotEqual(summary(files: 2), String(localized: "The file is intact (\(Display.bytes(2)))."))
     }
 }

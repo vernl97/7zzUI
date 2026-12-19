@@ -42,7 +42,6 @@ struct BrowserContent: View {
             expandedRoots: $expandedRoots,
             renaming: $renaming,
             clampedIconSize: clampedIconSize,
-            addTargetName: { addTargetName },
             onIncreaseIconSize: { increaseIconSize() },
             onOpen: { ids in open(ids) },
             onExtract: { chooseDestinationAndExtract() },
