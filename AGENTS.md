@@ -62,7 +62,7 @@ Working inside `SevenZipKit/` (which file does what, adding files, the engine bu
 
 - All `_7zzUIApp.swift` scenes use `.handlesExternalEvents(matching: [])`; file opens route through `App/AppDelegate.swift`, which also disables window restoration.
 - `AppModel.shared` exists because the delegate needs it before any window does; it owns `Preferences` and `JobQueue`, and implements `JobInteraction` in `AppModel+Interaction.swift`.
-- Jobs run strictly one at a time (`JobQueue`) by design; Finder-initiated extractions quit the app when done.
+- Jobs run one at a time by default; Settings ▸ Jobs raises the limits, which `JobQueue+Scheduling.swift` enforces. Finder-initiated extractions quit the app when done.
 - `CompressPanel.swift` must use the real system save panel (a sheet from `CompressPanelPresenter`) — a hand-made sheet can't open its folder browser.
 - Entitlements are deliberately minimal and checked by the smoke test; write access only through app-scoped security-scoped bookmarks in `FolderAccess.swift`, one panel per folder.
 - Nested archives (e.g. `.tar.gz`) browse as one tree, and edits are in place with undo/redo (`ArchiveTree.swift`, `ArchiveEditor.swift`).
