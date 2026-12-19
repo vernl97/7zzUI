@@ -8,6 +8,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
+    // periphery:ignore - read and written only through the $binding the General tab has
     @State private var isApplying = false
     @State private var handlers = SettingsGeneralTab.currentHandlers()
     @State private var picked = Set(SettingsGeneralTab.currentHandlers().filter { $0.value.isOurs }.keys)

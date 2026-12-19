@@ -30,7 +30,6 @@ struct BrowserContent: View {
     /// rename survives the reload's new level id.
     @State private var inlineRenamingLevelID: ArchiveBrowser.Level.ID?
     /// The folder a drag is over, so its row can show where the drop lands.
-    // periphery:ignore - reached only through the $binding BrowserTable reads and writes
     @State private var hoveredDropTarget: ArchiveNode?
 
     var body: some View {

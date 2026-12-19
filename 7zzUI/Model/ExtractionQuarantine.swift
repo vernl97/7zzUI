@@ -32,13 +32,14 @@ nonisolated struct ExtractionQuarantine: Sendable {
         let namesBefore: Set<String>
     }
 
+    /// Only ever compared, so nothing but the synthesized `==` reads these.
     private struct FileState: Equatable, Sendable {
-        let mode: mode_t
-        let device: dev_t
-        let inode: ino_t
-        let size: off_t
-        let seconds: Int
-        let nanoseconds: Int
+        let mode: mode_t  // periphery:ignore
+        let device: dev_t  // periphery:ignore
+        let inode: ino_t  // periphery:ignore
+        let size: off_t  // periphery:ignore
+        let seconds: Int  // periphery:ignore
+        let nanoseconds: Int  // periphery:ignore
 
         static func read(_ url: URL) -> FileState? {
             var info = stat()
@@ -96,6 +97,7 @@ nonisolated struct ExtractionQuarantine: Sendable {
 
     /// Runs `extraction` and stamps what it wrote, however it ended: a failed
     /// or cancelled run leaves the files it got to on disk.
+    // periphery:ignore:parameters isolation - read by the compiler: it runs this on the caller's actor
     static func stamping<Result: Sendable>(
         _ quarantine: ExtractionQuarantine?,
         isolation: isolated (any Actor)? = #isolation,

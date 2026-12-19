@@ -15,7 +15,6 @@ final class DockActivationController {
     private let preferences: Preferences
 
     private var storedConfigurationWindowCount = 0
-    private var appliedPolicy: NSApplication.ActivationPolicy
     private var isStarted = false
 
     /// How many configuration windows (Settings, 7-Zip Engine, …) are open.
@@ -31,13 +30,9 @@ final class DockActivationController {
         }
     }
 
-    /// The activation policy last applied by this controller.
-    var currentPolicy: NSApplication.ActivationPolicy { appliedPolicy }
-
     init(application: NSApplication, preferences: Preferences) {
         self.application = application
         self.preferences = preferences
-        self.appliedPolicy = application.activationPolicy()
     }
 
     /// Applies the current policy and starts observing the preference.
@@ -55,11 +50,7 @@ final class DockActivationController {
         let desired = Self.policy(
             for: preferences.dockVisibility,
             configurationWindowCount: configurationWindowCount)
-        guard desired != application.activationPolicy() else {
-            appliedPolicy = desired
-            return
-        }
-        appliedPolicy = desired
+        guard desired != application.activationPolicy() else { return }
         application.setActivationPolicy(desired)
     }
 

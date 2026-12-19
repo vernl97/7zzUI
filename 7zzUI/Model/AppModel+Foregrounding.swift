@@ -16,7 +16,7 @@ extension AppModel {
     func bringToFrontForTaskStart(_ job: Job) {
         let trackedByProgress = progressJobIDs.contains(job.id)
         let hasWindow = hasVisibleWindow
-        let window = hasWindow ? foregroundWindow(for: job, trackedByProgress: trackedByProgress) : nil
+        let window = hasWindow ? foregroundWindow(trackedByProgress: trackedByProgress) : nil
 
         if !hasWindow {
             let request: WindowRequest = trackedByProgress ? .progress : .main
@@ -36,7 +36,7 @@ extension AppModel {
 
     /// Prefer the progress window when this job is tracked there, otherwise
     /// an existing visible app window/main window.
-    private func foregroundWindow(for job: Job, trackedByProgress: Bool) -> NSWindow? {
+    private func foregroundWindow(trackedByProgress: Bool) -> NSWindow? {
         let progress = progressWindowFromApp()
         let main = mainWindowFromApp()
         if trackedByProgress, let progress { return progress }
