@@ -70,6 +70,26 @@ nonisolated enum IntentScratch {
         return url
     }
 
+    /// Unpacks `archive` into a folder of its own inside `scratch`, passing on
+    /// its quarantine when asked. Read from the file Shortcuts handed over:
+    /// the scratch copy may carry only the sandbox's own attribute.
+    static func extract(
+        _ archive: IntentFile, in scratch: URL, inheritsQuarantine: Bool, threadLimit: Int?
+    ) async throws -> URL {
+        let source = try copy(archive, into: scratch)
+        let opened = try await Archive.open(source)
+        let destination = scratch.appending(component: "Extracted", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        let quarantine =
+            inheritsQuarantine
+            ? archive.fileURL.flatMap(Quarantine.properties(of:))
+                .map { ExtractionQuarantine.whole($0, at: destination) } : nil
+        _ = try await ExtractionQuarantine.stamping(quarantine) {
+            try await opened.extract(to: destination, threadLimit: threadLimit)
+        }
+        return destination
+    }
+
     /// Every regular file under `directory`, in a stable order, so a shortcut
     /// sees the same list on every run.
     static func files(in directory: URL) -> [URL] {
@@ -105,6 +125,11 @@ nonisolated enum IntentPreferences {
     static func threadLimit() -> Int? {
         Preferences().maxThreadsPerOperation
     }
+
+    @MainActor
+    static func inheritsQuarantine() -> Bool {
+        Preferences().inheritsQuarantineFromDownloads
+    }
 }
 
 // MARK: - Extract
@@ -124,14 +149,10 @@ struct ExtractArchiveIntent: AppIntent {
 
     nonisolated func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> {
         let scratch = try IntentScratch.directory()
-        let source = try IntentScratch.copy(archive, into: scratch)
-        let opened = try await Archive.open(source)
-
-        let destination = scratch.appending(component: "Extracted", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(
-            at: destination, withIntermediateDirectories: true)
-        let threadLimit = await IntentPreferences.threadLimit()
-        try await opened.extract(to: destination, threadLimit: threadLimit)
+        let destination = try await IntentScratch.extract(
+            archive, in: scratch,
+            inheritsQuarantine: await IntentPreferences.inheritsQuarantine(),
+            threadLimit: await IntentPreferences.threadLimit())
 
         // An archive of nothing but empty folders still has to hand something
         // back, so that case returns the folder itself.

@@ -154,6 +154,31 @@ final class JobQueueExtractionTests: XCTestCase {
             quarantineEvent(ofArchive: quarantine))
     }
 
+    func testFailedExtractionStillStampsWhatItWrote() async throws {
+        let box = fixtures.path("corrupt")
+        let payload = box.appendingPathComponent("payload")
+        try FileManager.default.createDirectory(at: payload, withIntermediateDirectories: true)
+        let good = payload.appendingPathComponent("a.txt")
+        let contents = Data("a distinctive stored payload".utf8)
+        try Data("good".utf8).write(to: good)
+        try contents.write(to: payload.appendingPathComponent("b.txt"))
+        let archive = box.appendingPathComponent("corrupt.zip")
+        try await Archive.create(at: archive, from: [payload], format: "zip", level: .store)
+        try FileManager.default.removeItem(at: payload)
+        var bytes = try Data(contentsOf: archive)
+        let stored = try XCTUnwrap(bytes.range(of: contents))
+        bytes[stored.lowerBound] ^= 0xFF
+        try bytes.write(to: archive)
+        let quarantine = try writeQuarantine(to: archive)
+
+        let job = try XCTUnwrap(queue.enqueue([.extract(archive: archive)]).first)
+        try await finish(job)
+
+        XCTAssertEqual(job.state, .failed)
+        XCTAssertEqual(try Data(contentsOf: good), Data("good".utf8))
+        XCTAssertEqual(quarantineEvent(of: good), quarantineEvent(ofArchive: quarantine))
+    }
+
     func testQuarantineInheritanceCanBeTurnedOff() async throws {
         let archive = try await makeArchive()
         let quarantine = try writeQuarantine(to: archive)

@@ -94,15 +94,34 @@ nonisolated struct ExtractionQuarantine: Sendable {
             value: value, scope: .selection(entries: entries, parents: parents, policy: policy))
     }
 
+    /// Runs `extraction` and stamps what it wrote, however it ended: a failed
+    /// or cancelled run leaves the files it got to on disk.
+    static func stamping<Result: Sendable>(
+        _ quarantine: ExtractionQuarantine?,
+        isolation: isolated (any Actor)? = #isolation,
+        _ extraction: () async throws -> Result
+    ) async throws -> Result {
+        do {
+            let result = try await extraction()
+            await quarantine?.apply()
+            return result
+        } catch {
+            await quarantine?.apply(completed: false)
+            throw error
+        }
+    }
+
     /// Stamps what the extraction wrote, off the main actor so a large tree
-    /// does not hold up the window.
-    func apply() async {
+    /// does not hold up the window. Detached, so a cancelled job still stamps.
+    /// An extraction that did not complete may never have reached a file it
+    /// was going to replace, so there only a changed one counts as written.
+    func apply(completed: Bool = true) async {
         await Task.detached(priority: .utility) {
-            self.applyNow()
+            self.applyNow(completed: completed)
         }.value
     }
 
-    private func applyNow() {
+    private func applyNow(completed: Bool) {
         switch scope {
         case .whole(let url):
             Quarantine.apply(value, to: url)
@@ -111,10 +130,10 @@ nonisolated struct ExtractionQuarantine: Sendable {
             var direct: Set<URL> = []
             for entry in entries {
                 if policy == .overwrite {
-                    guard FileState.read(entry.url) != nil else { continue }
+                    guard let after = FileState.read(entry.url) else { continue }
                     if entry.before == nil {
                         recursive.insert(entry.url)
-                    } else {
+                    } else if completed || after != entry.before {
                         direct.insert(entry.url)
                     }
                 } else if entry.before == nil {

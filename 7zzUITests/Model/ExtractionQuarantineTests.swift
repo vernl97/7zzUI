@@ -99,6 +99,30 @@ final class ExtractionQuarantineTests: XCTestCase {
         XCTAssertEqual(Quarantine.properties(of: neighbour), neighbourBefore)
     }
 
+    func testIncompleteOverwriteStampsOnlyWhatItReplaced() async throws {
+        let destination = root.appendingPathComponent("destination")
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        let replaced = destination.appendingPathComponent("replaced.txt")
+        let unreached = destination.appendingPathComponent("unreached.txt")
+        try Data("old".utf8).write(to: replaced)
+        try Data("mine".utf8).write(to: unreached)
+        let unreachedBefore = Quarantine.properties(of: unreached)
+        let plan = ExtractionQuarantine.selection(
+            value, destination: destination, relativePaths: ["replaced.txt", "unreached.txt"],
+            policy: .overwrite)
+
+        do {
+            try await ExtractionQuarantine.stamping(plan) {
+                try Data("incoming".utf8).write(to: replaced)
+                throw CancellationError()
+            }
+            XCTFail("the extraction's error must be passed on")
+        } catch is CancellationError {}
+
+        XCTAssertEqual(eventIdentifier(of: replaced), event)
+        XCTAssertEqual(Quarantine.properties(of: unreached), unreachedBefore)
+    }
+
     func testSelectionAutoRenameStampsTheRenamedEntryNotTheOriginal() async throws {
         let destination = root.appendingPathComponent("destination")
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
