@@ -170,6 +170,13 @@ final class Preferences {
     var alwaysExtractsIntoSubfolder: Bool {
         didSet { defaults.set(alwaysExtractsIntoSubfolder, forKey: "AlwaysExtractIntoSubfolder") }
     }
+    /// Pass a downloaded archive's quarantine attribute on to what it extracts.
+    var inheritsQuarantineFromDownloads: Bool {
+        didSet {
+            defaults.set(
+                inheritsQuarantineFromDownloads, forKey: "InheritsQuarantineFromDownloads")
+        }
+    }
     /// Move the source archive to the Trash once it was unpacked cleanly.
     var trashesArchiveAfterExtracting: Bool {
         didSet { defaults.set(trashesArchiveAfterExtracting, forKey: "TrashesArchiveAfterExtracting") }
@@ -252,6 +259,7 @@ final class Preferences {
             "BringToFrontOnTaskStart": true,
             "DetectArchiveContent": true,
             "AlwaysExtractIntoSubfolder": false,
+            "InheritsQuarantineFromDownloads": true,
             "MaxConcurrentOperations": 1,
             "MaxConcurrentExtractions": 1,
             "MaxConcurrentCompressions": 1,
@@ -291,6 +299,7 @@ final class Preferences {
             postExtractionAction = defaults.bool(forKey: "RevealWhenDone") ? .reveal : .nothing
         }
         alwaysExtractsIntoSubfolder = defaults.bool(forKey: "AlwaysExtractIntoSubfolder")
+        inheritsQuarantineFromDownloads = defaults.bool(forKey: "InheritsQuarantineFromDownloads")
         trashesArchiveAfterExtracting = defaults.bool(forKey: "TrashesArchiveAfterExtracting")
         detectsArchiveContent = defaults.bool(forKey: "DetectArchiveContent")
         bringToFrontOnTaskStart = defaults.bool(forKey: "BringToFrontOnTaskStart")

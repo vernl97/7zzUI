@@ -19,6 +19,8 @@ extension JobQueue {
     ) async throws -> (ArchiveOutcome, URL) {
         let scoped = archiveURL.startAccessingSecurityScopedResource()
         defer { if scoped { archiveURL.stopAccessingSecurityScopedResource() } }
+        let archiveQuarantine =
+            preferences.inheritsQuarantineFromDownloads ? Quarantine.properties(of: archiveURL) : nil
 
         var password = preferences.offersKeychain ? await PasswordStore.load(for: archiveURL) : nil
         let loaded = password
@@ -70,21 +72,24 @@ extension JobQueue {
             remember = answer.remember
         }
 
+        let quarantine = archiveQuarantine.map { ExtractionQuarantine.whole($0, at: target.result) }
         var retrying = false
         while true {
             do {
-                let outcome = try await archive.extract(
-                    to: target.destination,
-                    // A retry replaces what the failed attempt already wrote.
-                    // With the usual "keep both" policy it would instead leave
-                    // a shadow copy of every entry extracted before the
-                    // password went wrong.
-                    overwrite: retrying ? .overwrite : preferences.overwritePolicy,
-                    threadLimit: threadLimitForOperation(),
-                    qos: job.operationQoS,
-                    password: provider(password),
-                    pauseGate: job.pauseGate,
-                    onProgress: progressSink(job))
+                let outcome = try await ExtractionQuarantine.stamping(quarantine) {
+                    try await archive.extract(
+                        to: target.destination,
+                        // A retry replaces what the failed attempt already wrote.
+                        // With the usual "keep both" policy it would instead leave
+                        // a shadow copy of every entry extracted before the
+                        // password went wrong.
+                        overwrite: retrying ? .overwrite : preferences.overwritePolicy,
+                        threadLimit: threadLimitForOperation(),
+                        qos: job.operationQoS,
+                        password: provider(password),
+                        pauseGate: job.pauseGate,
+                        onProgress: progressSink(job))
+                }
                 if remember, let password { await PasswordStore.store(password, for: archiveURL) }
                 // While the security scope is still open: the archive is the
                 // resource, and moving it after `defer` ran may be denied.
@@ -160,27 +165,45 @@ extension JobQueue {
         let reserved = reserveExtractionTarget(target, base: folder)
         defer { releaseDestinations(reserved) }
 
+        let quarantine: ExtractionQuarantine?
+        if preferences.inheritsQuarantineFromDownloads, let value = selection.archiveQuarantine {
+            if let indexes = selection.indexes {
+                quarantine = .selection(
+                    value,
+                    destination: target.destination,
+                    relativePaths: ArchiveNaming.selectionRelativePaths(
+                        entries: selection.archive.entries, indexes: indexes),
+                    policy: preferences.overwritePolicy)
+            } else {
+                quarantine = .whole(value, at: target.result)
+            }
+        } else {
+            quarantine = nil
+        }
+
         var password = selection.password
         var remember = false
         var retrying = false
         while true {
             do {
-                let outcome = try await selection.archive.extract(
-                    selection.indexes,
-                    to: target.destination,
-                    relativeToCommonParent: selection.indexes != nil,
-                    // Replacing the failed attempt's files is only safe when
-                    // the destination is the job's own new folder. A selection
-                    // goes into a folder that already existed, where a
-                    // same-named file belongs to the person, so the retry
-                    // keeps their overwrite policy.
-                    overwrite: retrying && selection.indexes == nil
-                        ? .overwrite : preferences.overwritePolicy,
-                    threadLimit: threadLimitForOperation(),
-                    qos: job.operationQoS,
-                    password: provider(password),
-                    pauseGate: job.pauseGate,
-                    onProgress: progressSink(job))
+                let outcome = try await ExtractionQuarantine.stamping(quarantine) {
+                    try await selection.archive.extract(
+                        selection.indexes,
+                        to: target.destination,
+                        relativeToCommonParent: selection.indexes != nil,
+                        // Replacing the failed attempt's files is only safe when
+                        // the destination is the job's own new folder. A selection
+                        // goes into a folder that already existed, where a
+                        // same-named file belongs to the person, so the retry
+                        // keeps their overwrite policy.
+                        overwrite: retrying && selection.indexes == nil
+                            ? .overwrite : preferences.overwritePolicy,
+                        threadLimit: threadLimitForOperation(),
+                        qos: job.operationQoS,
+                        password: provider(password),
+                        pauseGate: job.pauseGate,
+                        onProgress: progressSink(job))
+                }
                 // Keyed to the archive's real path: the name alone resolved
                 // against nothing, so a saved password was never found again.
                 if remember, let password, let keychainURL = selection.keychainURL {

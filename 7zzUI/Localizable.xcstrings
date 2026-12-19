@@ -29721,6 +29721,98 @@
           }
         }
       }
+    },
+    "Inherit quarantine from downloaded files" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quarantäne aus heruntergeladenen Dateien übernehmen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heredar la cuarentena de los archivos descargados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hériter de la quarantaine des fichiers téléchargés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eredita la quarantena dai file scaricati"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quarantaine overnemen van gedownloade bestanden"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dziedzicz kwarantannę z pobranych plików"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herdar a quarentena de ficheiros descarregados"
+          }
+        }
+      }
+    },
+    "Files extracted from an archive downloaded from the internet keep its quarantine attribute, so macOS checks apps and other files the same way it checks archives unpacked with Finder." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus einem heruntergeladenen Archiv entpackte Dateien behalten dessen Quarantäne-Attribut, sodass macOS Apps und andere Dateien genauso prüft wie mit dem Finder entpackte Archive."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los archivos extraídos de un archivo comprimido descargado conservan su atributo de cuarentena, de modo que macOS comprueba las apps y otros archivos igual que los archivos comprimidos extraídos con el Finder."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les fichiers extraits d’une archive téléchargée conservent son attribut de quarantaine, afin que macOS vérifie les apps et les autres fichiers de la même manière que les archives décompressées avec le Finder."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I file estratti da un archivio scaricato mantengono il relativo attributo di quarantena, così macOS controlla app e altri file allo stesso modo degli archivi estratti con il Finder."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestanden die uit een gedownload archief worden uitgepakt, behouden de quarantainekenmerken ervan, zodat macOS apps en andere bestanden op dezelfde manier controleert als archieven die met de Finder zijn uitgepakt."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pliki rozpakowane z pobranego archiwum zachowują jego atrybut kwarantanny, dzięki czemu macOS sprawdza aplikacje i inne pliki tak samo jak archiwa rozpakowane za pomocą Findera."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os ficheiros extraídos de um arquivo descarregado mantêm o respetivo atributo de quarentena, para que o macOS verifique aplicações e outros ficheiros da mesma forma que os arquivos extraídos com o Finder."
+          }
+        }
+      }
     }
   },
   "version" : "1.3"

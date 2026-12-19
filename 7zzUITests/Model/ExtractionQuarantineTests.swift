@@ -1,0 +1,178 @@
+//
+//  ExtractionQuarantineTests.swift
+//  7zzUITests
+//
+//  Deciding which files an extraction wrote should inherit quarantine.
+//
+
+import XCTest
+
+@testable import _7zzUI
+
+final class ExtractionQuarantineTests: XCTestCase {
+    private var root: URL!
+    private var value: Quarantine.Properties!
+    private let event = "11111111-2222-3333-4444-555555555555"
+
+    override func setUpWithError() throws {
+        root = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("ExtractionQuarantineTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let template = root.appendingPathComponent("template.zip")
+        try Data("archive".utf8).write(to: template)
+        var values = URLResourceValues()
+        values.quarantineProperties = [
+            "LSQuarantineAgentName": "Safari",
+            "LSQuarantineAgentBundleIdentifier": "com.apple.Safari",
+            "LSQuarantineType": "LSQuarantineTypeWebDownload",
+            "LSQuarantineTimeStamp": Date(timeIntervalSince1970: 1_700_000_000),
+            "LSQuarantineEventIdentifier": event,
+        ]
+        var copy = template
+        try copy.setResourceValues(values)
+        value = try XCTUnwrap(Quarantine.properties(of: template))
+    }
+
+    override func tearDown() {
+        try? FileManager.default.removeItem(at: root)
+        root = nil
+        value = nil
+    }
+
+    func testWholeStampsTheResultTree() async throws {
+        let result = root.appendingPathComponent("result")
+        try FileManager.default.createDirectory(at: result, withIntermediateDirectories: true)
+        let file = result.appendingPathComponent("hello.txt")
+        try Data("hello".utf8).write(to: file)
+
+        await ExtractionQuarantine.whole(value, at: result).apply()
+
+        XCTAssertEqual(eventIdentifier(of: result), event)
+        XCTAssertEqual(eventIdentifier(of: file), event)
+    }
+
+    func testSelectionStampsANewEntry() async throws {
+        let destination = root.appendingPathComponent("destination")
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        let plan = ExtractionQuarantine.selection(
+            value, destination: destination, relativePaths: ["hello.txt"], policy: .autoRename)
+        let file = destination.appendingPathComponent("hello.txt")
+        try Data("hello".utf8).write(to: file)
+
+        await plan.apply()
+
+        XCTAssertEqual(eventIdentifier(of: file), event)
+    }
+
+    func testSelectionSkipLeavesAnUntouchedExistingFileAlone() async throws {
+        let destination = root.appendingPathComponent("destination")
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        let existing = destination.appendingPathComponent("existing.txt")
+        try Data("mine".utf8).write(to: existing)
+        let existingBefore = Quarantine.properties(of: existing)
+        let plan = ExtractionQuarantine.selection(
+            value, destination: destination, relativePaths: ["existing.txt", "new.txt"], policy: .skip)
+        let new = destination.appendingPathComponent("new.txt")
+        try Data("new".utf8).write(to: new)
+
+        await plan.apply()
+
+        XCTAssertEqual(Quarantine.properties(of: existing), existingBefore)
+        XCTAssertEqual(eventIdentifier(of: new), event)
+    }
+
+    func testSelectionOverwriteStampsReplacedFilesAndLeavesNeighbours() async throws {
+        let destination = root.appendingPathComponent("destination")
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        let replaced = destination.appendingPathComponent("hello.txt")
+        let neighbour = destination.appendingPathComponent("neighbour.txt")
+        try Data("old".utf8).write(to: replaced)
+        try Data("mine".utf8).write(to: neighbour)
+        let neighbourBefore = Quarantine.properties(of: neighbour)
+        let plan = ExtractionQuarantine.selection(
+            value, destination: destination, relativePaths: ["hello.txt"], policy: .overwrite)
+        try Data("new".utf8).write(to: replaced)
+
+        await plan.apply()
+
+        XCTAssertEqual(eventIdentifier(of: replaced), event)
+        XCTAssertEqual(Quarantine.properties(of: neighbour), neighbourBefore)
+    }
+
+    func testIncompleteOverwriteStampsOnlyWhatItReplaced() async throws {
+        let destination = root.appendingPathComponent("destination")
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        let replaced = destination.appendingPathComponent("replaced.txt")
+        let unreached = destination.appendingPathComponent("unreached.txt")
+        try Data("old".utf8).write(to: replaced)
+        try Data("mine".utf8).write(to: unreached)
+        let unreachedBefore = Quarantine.properties(of: unreached)
+        let plan = ExtractionQuarantine.selection(
+            value, destination: destination, relativePaths: ["replaced.txt", "unreached.txt"],
+            policy: .overwrite)
+
+        do {
+            try await ExtractionQuarantine.stamping(plan) {
+                try Data("incoming".utf8).write(to: replaced)
+                throw CancellationError()
+            }
+            XCTFail("the extraction's error must be passed on")
+        } catch is CancellationError {}
+
+        XCTAssertEqual(eventIdentifier(of: replaced), event)
+        XCTAssertEqual(Quarantine.properties(of: unreached), unreachedBefore)
+    }
+
+    func testSelectionAutoRenameStampsTheRenamedEntryNotTheOriginal() async throws {
+        let destination = root.appendingPathComponent("destination")
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        let original = destination.appendingPathComponent("hello.txt")
+        try Data("mine".utf8).write(to: original)
+        let originalBefore = Quarantine.properties(of: original)
+        let plan = ExtractionQuarantine.selection(
+            value, destination: destination, relativePaths: ["hello.txt"], policy: .autoRename)
+        let renamed = destination.appendingPathComponent("hello 2.txt")
+        try Data("incoming".utf8).write(to: renamed)
+
+        await plan.apply()
+
+        XCTAssertEqual(Quarantine.properties(of: original), originalBefore)
+        XCTAssertEqual(eventIdentifier(of: renamed), event)
+    }
+
+    func testSelectionAutoRenameFindsARenamedEntryInAnExistingFolder() async throws {
+        let destination = root.appendingPathComponent("destination")
+        let folder = destination.appendingPathComponent("sub")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let original = folder.appendingPathComponent("nested.txt")
+        try Data("mine".utf8).write(to: original)
+        let originalBefore = Quarantine.properties(of: original)
+        let plan = ExtractionQuarantine.selection(
+            value, destination: destination, relativePaths: ["sub/nested.txt"], policy: .autoRename)
+        let renamed = folder.appendingPathComponent("nested 2.txt")
+        try Data("incoming".utf8).write(to: renamed)
+
+        await plan.apply()
+
+        XCTAssertEqual(Quarantine.properties(of: original), originalBefore)
+        XCTAssertEqual(eventIdentifier(of: renamed), event)
+    }
+
+    func testSelectionIgnoresPathsThatEscapeTheDestination() async throws {
+        let destination = root.appendingPathComponent("destination")
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        let outside = root.appendingPathComponent("outside.txt")
+        try Data("outside".utf8).write(to: outside)
+        let outsideBefore = Quarantine.properties(of: outside)
+        let plan = ExtractionQuarantine.selection(
+            value, destination: destination, relativePaths: ["../outside.txt"], policy: .autoRename)
+
+        await plan.apply()
+
+        XCTAssertEqual(Quarantine.properties(of: outside), outsideBefore)
+    }
+
+    private func eventIdentifier(of url: URL) -> String? {
+        Quarantine.properties(of: url)?.raw["LSQuarantineEventIdentifier"] as? String
+    }
+}

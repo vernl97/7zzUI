@@ -134,6 +134,39 @@ nonisolated enum ArchiveNaming {
         ).destination
     }
 
+    /// The paths a browser selection writes into its destination: each
+    /// selected entry with the folder all of them share stripped, the way
+    /// the engine places a selection.
+    static func selectionRelativePaths(
+        entries: [SZKArchiveEntry], indexes: IndexSet
+    ) -> [String] {
+        let selected = indexes.sorted().compactMap { index in
+            entries.indices.contains(index) ? entries[index] : nil
+        }
+        let partsList = selected.map { archivePathParts($0.path) }
+        guard var common = partsList.first.map({ Array($0.dropLast()) }) else { return [] }
+        for parts in partsList.dropFirst() {
+            let parent = parts.dropLast()
+            var shared = 0
+            while shared < common.count && shared < parent.count && common[shared] == parent[shared] {
+                shared += 1
+            }
+            common = Array(common.prefix(shared))
+            if common.isEmpty { break }
+        }
+        var paths: [String] = []
+        var seen: Set<String> = []
+        for parts in partsList where parts.count > common.count {
+            let path = parts[common.count...].joined(separator: "/")
+            if seen.insert(path).inserted { paths.append(path) }
+        }
+        return paths
+    }
+
+    private static func archivePathParts(_ path: String) -> [Substring] {
+        path.split(separator: "/").filter { !$0.isEmpty && $0 != "." }
+    }
+
     /// A suggested archive name for `sources`: the item's own name for one
     /// item, `Archive` for several.
     static func suggestedArchiveName(for sources: [URL]) -> String {
