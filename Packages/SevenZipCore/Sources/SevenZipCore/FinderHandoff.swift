@@ -150,6 +150,12 @@ public nonisolated struct FinderMenuSettings: Codable, Equatable, Sendable {
             nil, nil, true)
     }
 
+    /// Whether `actions(forArchives:)` can depend on how the selection looks.
+    /// When false, the menu need not inspect every selected item.
+    public var needsArchiveCheck: Bool {
+        enabled.contains { $0.needsArchives || $0 == .forceExtract }
+    }
+
     /// The actions to show for a selection, in menu order.
     public func actions(forArchives allArchives: Bool) -> [FinderAction] {
         // `forceExtract` stands in for `extract` when the selection does not
@@ -191,13 +197,13 @@ public nonisolated struct FinderHandoff: Codable, Sendable {
     }
 
     /// One file per request, so two quick clicks cannot overwrite each other.
-    public static var directory: URL? {
+    public static let directory: URL? = {
         guard let groupID,
             let container = FileManager.default
                 .containerURL(forSecurityApplicationGroupIdentifier: groupID)
         else { return nil }
         return container.appending(components: "Library", "Finder Requests", directoryHint: .isDirectory)
-    }
+    }()
 
     public init(action: FinderAction, urls: [URL], now: Date = .now) {
         id = UUID()
@@ -268,6 +274,23 @@ public nonisolated struct FinderHandoff: Codable, Sendable {
 /// starts or builds a menu, and the app compares that with when the Finder
 /// itself last started.
 public nonisolated enum FinderMenuHeartbeat {
+    private final class State: @unchecked Sendable {
+        private let lock = NSLock()
+        private var last: Date?
+
+        func reserve(always: Bool, now: Date) -> Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            if !always, let last, now.timeIntervalSince(last) < 60 { return false }
+            last = now
+            return true
+        }
+    }
+
+    private static let state = State()
+    private static let writeQueue = DispatchQueue(
+        label: "com.lahloh.7zzUI.finder-heartbeat", qos: .utility)
+
     private static var file: URL? {
         FinderHandoff.directory?.deletingLastPathComponent().appending(component: "Finder Menu Heartbeat")
     }
@@ -276,17 +299,25 @@ public nonisolated enum FinderMenuHeartbeat {
     /// find a beat newer than itself.
     public static func beat(always: Bool = false, now: Date = .now) {
         guard let file else { return }
-        // A right-click should not mean a disk write every time.
-        if !always, let last = lastBeat, now.timeIntervalSince(last) < 60 { return }
-        try? FileManager.default.createDirectory(
-            at: file.deletingLastPathComponent(),
-            withIntermediateDirectories: true)
-        try? Data().write(to: file)
-        try? FileManager.default.setAttributes([.modificationDate: now], ofItemAtPath: file.path)
+        // A right-click should not mean a disk read or write every time.
+        guard state.reserve(always: always, now: now) else { return }
+        writeQueue.async {
+            try? FileManager.default.createDirectory(
+                at: file.deletingLastPathComponent(),
+                withIntermediateDirectories: true)
+            try? Data().write(to: file)
+            try? FileManager.default.setAttributes([.modificationDate: now], ofItemAtPath: file.path)
+        }
     }
 
+    /// What reached the disk, since the reader is another process.
     public static var lastBeat: Date? {
         guard let file else { return nil }
         return (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+    }
+
+    /// Waits until a beat that was asked for is written. Tests only.
+    public static func waitForPendingWrite() {
+        writeQueue.sync {}
     }
 }
