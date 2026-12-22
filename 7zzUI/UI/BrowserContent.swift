@@ -62,7 +62,6 @@ struct BrowserContent: View {
             BrowserToolbar(
                 browser: browser,
                 showInspector: $showInspector,
-                addTargetName: addTargetName,
                 onExtract: { chooseDestinationAndExtract() },
                 onAddFiles: { chooseFilesToAdd(to: addTarget, named: addTargetName) })
         }

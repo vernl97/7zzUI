@@ -15,14 +15,23 @@ import SevenZipKit
 extension ArchiveBrowser {
     // MARK: - Extracting
 
-    /// What "Extract" would take: the selection, or everything.
-    var extractionSummary: String {
-        guard let level = current else { return "" }
-        if selection.isEmpty {
-            return String(localized: "Everything in “\(level.title)”")
+    /// Recomputes the cached selection totals and extract summary. Called
+    /// from the `selection` and `levels` observers, so edits, undo and level
+    /// changes all refresh what the toolbar, status bar and inspector show.
+    func updateSelectionSummaryCache() {
+        guard let level = current else {
+            selectionSummary = (0, 0)
+            extractionSummary = ""
+            return
         }
-        let (files, bytes) = level.tree.summary(of: selection)
-        return "\(Display.count(UInt64(files), .file)), \(Display.bytes(bytes))"
+        if selection.isEmpty {
+            selectionSummary = (0, 0)
+            extractionSummary = String(localized: "Everything in “\(level.title)”")
+            return
+        }
+        let summary = level.tree.summary(of: selection)
+        selectionSummary = (summary.files, summary.bytes)
+        extractionSummary = "\(Display.count(UInt64(summary.files), .file)), \(Display.bytes(summary.bytes))"
     }
 
     /// Queues the selection — or the whole archive when nothing is selected

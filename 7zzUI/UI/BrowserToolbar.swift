@@ -6,13 +6,13 @@
 //  front, extraction as the primary action, and the rest customizable.
 //
 
+import Foundation
 import SevenZipCore
 import SwiftUI
 
 struct BrowserToolbar: CustomizableToolbarContent {
     @Bindable var browser: ArchiveBrowser
     @Binding var showInspector: Bool
-    let addTargetName: String
     let onExtract: () -> Void
     let onAddFiles: () -> Void
 
@@ -105,11 +105,7 @@ struct BrowserToolbar: CustomizableToolbarContent {
             .help("Preview the selected file")
         }
         ToolbarItem(id: "add", showsByDefault: false) {
-            Button("Add Files…", systemImage: "plus") { onAddFiles() }
-                .disabled(!browser.canEdit)
-                .help(
-                    browser.editBlockedReason.map { String(localized: "Cannot change this archive: \($0)") }
-                        ?? String(localized: "Add files to \(addTargetName)"))
+            AddFilesToolbarButton(browser: browser, onAddFiles: onAddFiles)
         }
         ToolbarItem(id: "delete", showsByDefault: false) {
             Button("Delete", systemImage: "trash") {
@@ -132,5 +128,30 @@ struct BrowserToolbar: CustomizableToolbarContent {
                 .disabled(browser.activity != nil)
                 .help("Checksums of the selected entries, or all of them")
         }
+    }
+}
+
+/// The optional Add Files item, in its own view so reading the selection for
+/// its help text does not invalidate `BrowserContent.body`.
+private struct AddFilesToolbarButton: View {
+    let browser: ArchiveBrowser
+    let onAddFiles: () -> Void
+
+    var body: some View {
+        Button("Add Files…", systemImage: "plus") { onAddFiles() }
+            .disabled(!browser.canEdit)
+            .help(
+                browser.editBlockedReason.map { String(localized: "Cannot change this archive: \($0)") }
+                    ?? String(localized: "Add files to \(addTargetName)"))
+    }
+
+    private var addTargetName: String {
+        guard browser.selection.count == 1, let id = browser.selection.first,
+            let node = browser.current?.tree.node(id)
+        else { return String(localized: "the top of the archive") }
+        let folder = node.isDirectory ? node.path : (node.path as NSString).deletingLastPathComponent
+        return folder.isEmpty
+            ? String(localized: "the top of the archive")
+            : "“\((folder as NSString).lastPathComponent)”"
     }
 }
