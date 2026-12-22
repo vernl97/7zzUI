@@ -96,6 +96,31 @@ using PasswordProvider = std::function<bool(std::string &password)>;
 /// Called while opening. Return false to cancel.
 using OpenProgressHandler = std::function<bool(std::uint64_t files, std::uint64_t bytes)>;
 
+/// A bounded listing of an archive, for Quick Look previews.
+///
+/// Reading a listing still visits every entry to total the whole archive, but
+/// only keeps the displayed fields for the entries the preview can show: all
+/// entries when there are at most `maximumSorted`, otherwise only the first
+/// `maximumRows` in archive order. `entries` holds the five displayed fields;
+/// everything else stays at its default.
+struct PreviewListing {
+    Text formatName;
+    std::uint32_t formatIndex = 0;
+    bool hasPhysicalSize = false;
+    std::uint64_t physicalSize = 0;
+    bool headerEncrypted = false;
+
+    /// Every entry, files and folders alike.
+    std::uint64_t entryCount = 0;
+    /// Files (not folders) in the whole archive.
+    std::uint64_t fileCount = 0;
+    /// Sum of the files' sizes, saturating at UINT64_MAX.
+    std::uint64_t totalBytes = 0;
+    /// Any entry, folder included, is encrypted.
+    bool hasEncrypted = false;
+    std::vector<EntryInfo> entries;
+};
+
 /// Where extracted entries land relative to the destination directory.
 enum class PathPolicy {
     fullPaths,   ///< keep the archive's directory structure
@@ -255,6 +280,16 @@ public:
                                          const PasswordProvider &password,
                                          const OpenProgressHandler &progress,
                                          Result &result);
+
+    /// Reads a bounded preview listing from `path`, then closes the archive
+    /// before returning. Cancellation is checked during opening and between
+    /// every entry.
+    static Result ReadPreviewListing(const std::string &path,
+                                     std::uint32_t maximumSorted,
+                                     std::uint32_t maximumRows,
+                                     const PasswordProvider &password,
+                                     const OpenProgressHandler &progress,
+                                     PreviewListing &listing);
 
     ~Archive();
 

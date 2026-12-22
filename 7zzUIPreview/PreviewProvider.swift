@@ -12,16 +12,19 @@
 
 import Foundation
 import QuickLookUI
+import SevenZipCore
 import SevenZipKit
-import UniformTypeIdentifiers
+import os
 
 final class PreviewProvider: QLPreviewProvider, QLPreviewingController {
     func providePreview(for request: QLFilePreviewRequest) async throws -> QLPreviewReply {
         let url = request.fileURL
-        return QLPreviewReply(dataOfContentType: .html, contentSize: CGSize(width: 720, height: 520)) { reply in
+        let html = try await ArchiveListing(url: url).html()
+        return QLPreviewReply(dataOfContentType: .html, contentSize: CGSize(width: 720, height: 520)) {
+            reply in
             reply.stringEncoding = .utf8
             reply.title = url.lastPathComponent
-            return Data(ArchiveListing(url: url).html().utf8)
+            return Data(html.utf8)
         }
     }
 }
@@ -30,30 +33,50 @@ final class PreviewProvider: QLPreviewProvider, QLPreviewingController {
 struct ArchiveListing {
     let url: URL
 
-    /// Enough to see what an archive is; a forty-thousand-row page helps
-    /// nobody and costs the Finder a noticeable pause.
-    static let maximumRows = 500
+    static let maximumRows = ArchivePreview.maximumRows
+    static let maximumSorted = ArchivePreview.maximumSorted
 
-    /// How many entries are ever sorted. Sorting every entry is the costly
-    /// step, and a tar with millions of members would otherwise have the
-    /// Quick Look process killed for time or memory before it showed a
-    /// single row. Past this, rows come in archive order; below it, only
-    /// the first `maximumRows` of the sorted order are ever selected
-    /// (see `visibleEntries`).
-    static let maximumSorted = 20_000
+    /// A preview that has not finished reading by now is not worth waiting
+    /// for; Quick Look would rather show a reason than spin forever.
+    static let timeout: TimeInterval = 15
 
-    func html() -> String {
+    /// Builds the page, doing the archive read before any reply exists.
+    /// Throws `CancellationError` when the task is cancelled; archive errors
+    /// and the timeout become an error page.
+    func html() async throws -> String {
         let title = ArchiveListingFormat.escape(url.lastPathComponent)
         let byteFormatter = ByteCountFormatter()
         byteFormatter.countStyle = .file
-        let archive: SZKArchive
         do {
-            archive = try SZKArchive(at: url, passwordProvider: nil, isCancelled: nil)
-        } catch let error as NSError {
-            let reason =
-                error.domain == SZKErrorDomain && error.code == SZKError.Code.passwordRequired.rawValue
-                ? String(localized: "The list of files is encrypted. Open the archive in 7zzUI to enter the password.")
-                : error.localizedDescription
+            let listing = try await Self.loadListing(for: url)
+            let entries = ArchivePreview.visibleEntries(
+                listing.entries, totalCount: listing.entryCount)
+            let page = ArchiveListingHTML(
+                title: title,
+                summary: Self.summary(for: listing, byteFormatter: byteFormatter),
+                entries: entries,
+                totalCount: listing.entryCount,
+                byteFormatter: byteFormatter
+            ).page()
+            try Task.checkCancellation()
+            return page
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            let reason: String
+            if let urlError = error as? URLError, urlError.code == .timedOut {
+                reason = URLError(.timedOut).localizedDescription
+            } else if let error = error as NSError?,
+                error.domain == SZKErrorDomain,
+                error.code == SZKError.Code.passwordRequired.rawValue
+            {
+                reason = String(
+                    localized:
+                        "The list of files is encrypted. Open the archive in 7zzUI to enter the password."
+                )
+            } else {
+                reason = error.localizedDescription
+            }
             return ArchiveListingHTML(
                 title: title,
                 summary: ArchiveListingFormat.escape(reason),
@@ -62,113 +85,113 @@ struct ArchiveListing {
                 byteFormatter: byteFormatter
             ).page()
         }
-
-        // `entries` is a copy property, so take it once and derive the
-        // file count, the saturated total and the encrypted flag in a
-        // single pass, instead of materialising a filtered copy of up
-        // to `maximumSorted` entries and scanning the list again.
-        let entries = archive.entries
-        var fileCount = 0
-        var total: UInt64 = 0
-        var hasEncrypted = false
-        for entry in entries {
-            if entry.isEncrypted {
-                hasEncrypted = true
-            }
-            guard !entry.isDirectory else { continue }
-            fileCount += 1
-            // Wrapping `+` would trap on a malformed archive that claims
-            // sizes summing past UInt64; saturate instead.
-            let (sum, overflow) =
-                total.addingReportingOverflow(entry.uncompressedSize?.uint64Value ?? 0)
-            total = overflow ? UInt64.max : sum
-        }
-        let count =
-            fileCount == 1
-            ? String(localized: "1 file")
-            : String(localized: "\(fileCount) files")
-        var summary =
-            "\(ArchiveListingFormat.escape(archive.formatName)) · \(count) · \(ArchiveListingFormat.bytes(total, using: byteFormatter))"
-        if let packed = archive.physicalSize?.uint64Value, total > 0 {
-            summary += " · " + String(localized: "\(ArchiveListingFormat.bytes(packed, using: byteFormatter)) on disk")
-        }
-        if hasEncrypted {
-            summary += " · " + String(localized: "encrypted")
-        }
-
-        return ArchiveListingHTML(
-            title: title,
-            summary: summary,
-            entries: Self.visibleEntries(entries),
-            totalCount: entries.count,
-            byteFormatter: byteFormatter
-        ).page()
     }
 
-    /// The entries to show, in path order.
-    ///
-    /// Only the first `maximumRows` of the sorted order are ever rendered,
-    /// so sorting every candidate is wasted work: a bounded max-heap keeps
-    /// the smallest paths seen so far, comparing each new entry once
-    /// against the current worst at the heap root and only re-heaping when
-    /// it displaces it. That is roughly one comparison per entry plus
-    /// sorting `maximumRows` paths, instead of a full sort of up to
-    /// `maximumSorted` paths. Comparison is numeric and case-insensitive
-    /// (so `file2` precedes `file10`), done on NSStrings, whose compare
-    /// reuses a cached collator where String's builds one per call; the
-    /// archive index breaks ties so equal paths keep archive order, as a
-    /// stable sort would.
-    private static func visibleEntries(_ entries: [SZKArchiveEntry]) -> [SZKArchiveEntry] {
-        guard entries.count <= maximumSorted else {
-            return Array(entries.prefix(maximumRows))
+    private static func summary(
+        for listing: PreviewListingData, byteFormatter: ByteCountFormatter
+    ) -> String {
+        let count =
+            listing.fileCount == 1
+            ? String(localized: "1 file")
+            : String(localized: "\(listing.fileCount) files")
+        var summary =
+            "\(ArchiveListingFormat.escape(listing.formatName)) · \(count) · \(ArchiveListingFormat.bytes(listing.totalBytes, using: byteFormatter))"
+        if let packed = listing.physicalSize, listing.totalBytes > 0 {
+            summary +=
+                " · "
+                + String(localized: "\(ArchiveListingFormat.bytes(packed, using: byteFormatter)) on disk")
         }
-        let paths = entries.map(\.path)
-        func isBefore(_ lhs: Int, _ rhs: Int) -> Bool {
-            let comparison = (paths[lhs] as NSString).compare(paths[rhs], options: [.numeric, .caseInsensitive])
-            return comparison == .orderedAscending || (comparison == .orderedSame && lhs < rhs)
+        if listing.hasEncrypted {
+            summary += " · " + String(localized: "encrypted")
         }
-        let limit = min(entries.count, maximumRows)
-        if entries.count <= limit {
-            return entries.indices.sorted(by: isBefore).map { entries[$0] }
-        }
-        var heap: [Int] = []
-        heap.reserveCapacity(limit)
-        func siftUp(from index: Int) {
-            var child = index
-            while child > 0 {
-                let parent = (child - 1) / 2
-                guard isBefore(heap[parent], heap[child]) else { return }
-                heap.swapAt(parent, child)
-                child = parent
-            }
-        }
-        func siftDown(from index: Int) {
-            var parent = index
-            while true {
-                var largest = parent
-                let left = parent * 2 + 1
-                let right = left + 1
-                if left < heap.count && isBefore(heap[largest], heap[left]) {
-                    largest = left
+        return summary
+    }
+
+    /// Reads the bounded listing off the main actor, cancelling the engine's
+    /// cooperative checks on both task cancellation and the wall-clock deadline.
+    private static func loadListing(for url: URL) async throws -> PreviewListingData {
+        let flag = PreviewCancellationFlag()
+        let deadline = DispatchTime.now().uptimeNanoseconds + UInt64(timeout * 1_000_000_000)
+        return try await withTaskCancellationHandler {
+            let data: PreviewListingData = try await withCheckedThrowingContinuation {
+                continuation in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    do {
+                        let listing = try SZKArchive.previewListing(
+                            at: url,
+                            maximumSorted: UInt(maximumSorted),
+                            maximumRows: UInt(maximumRows),
+                            passwordProvider: nil,
+                            isCancelled: {
+                                flag.isCancelled
+                                    || DispatchTime.now().uptimeNanoseconds >= deadline
+                            })
+                        let boxed = listing.entries
+                        var entries: [ArchivePreviewEntry] = []
+                        entries.reserveCapacity(boxed.count)
+                        for entry in boxed {
+                            entries.append(
+                                ArchivePreviewEntry(
+                                    index: Int(entry.index),
+                                    path: entry.path,
+                                    isDirectory: entry.isDirectory,
+                                    isEncrypted: entry.isEncrypted,
+                                    size: entry.uncompressedSize?.uint64Value,
+                                    modificationDate: entry.modificationDate))
+                        }
+                        continuation.resume(
+                            returning: PreviewListingData(
+                                formatName: listing.formatName,
+                                physicalSize: listing.physicalSize?.uint64Value,
+                                entryCount: Int(listing.entryCount),
+                                fileCount: Int(listing.fileCount),
+                                totalBytes: listing.totalBytes,
+                                hasEncrypted: listing.hasEncrypted,
+                                entries: entries))
+                    } catch {
+                        let nsError = error as NSError
+                        if flag.isCancelled {
+                            continuation.resume(throwing: CancellationError())
+                        } else if DispatchTime.now().uptimeNanoseconds >= deadline,
+                            nsError.domain == SZKErrorDomain,
+                            nsError.code == SZKError.Code.cancelled.rawValue
+                        {
+                            continuation.resume(throwing: URLError(.timedOut))
+                        } else {
+                            continuation.resume(throwing: error)
+                        }
+                    }
                 }
-                if right < heap.count && isBefore(heap[largest], heap[right]) {
-                    largest = right
-                }
-                guard largest != parent else { return }
-                heap.swapAt(parent, largest)
-                parent = largest
             }
+            try Task.checkCancellation()
+            return data
+        } onCancel: {
+            flag.cancel()
         }
-        for index in entries.indices {
-            if heap.count < limit {
-                heap.append(index)
-                siftUp(from: heap.count - 1)
-            } else if isBefore(index, heap[0]) {
-                heap[0] = index
-                siftDown(from: 0)
-            }
-        }
-        return heap.sorted(by: isBefore).map { entries[$0] }
+    }
+}
+
+/// The Sendable values the preview page needs from one archive listing.
+nonisolated struct PreviewListingData: Sendable {
+    let formatName: String
+    let physicalSize: UInt64?
+    let entryCount: Int
+    let fileCount: Int
+    let totalBytes: UInt64
+    let hasEncrypted: Bool
+    let entries: [ArchivePreviewEntry]
+}
+
+/// A flag the engine's cancellation check can read from its background thread.
+nonisolated final class PreviewCancellationFlag: @unchecked Sendable {
+    private let state = OSAllocatedUnfairLock(uncheckedState: false)
+
+    var isCancelled: Bool {
+        state.withLock { $0 }
+    }
+
+    func cancel() {
+        state.withLock { $0 = true }
     }
 }
 

@@ -85,6 +85,43 @@ std::uint32_t ThreadLimitFromInteger(NSInteger threadLimit)
 - (instancetype)initWithArchive:(std::unique_ptr<szk::Archive>)archive url:(NSURL *)url;
 @end
 
+@interface SZKPreviewListing ()
+- (instancetype)initWithListing:(const szk::PreviewListing &)listing;
+@end
+
+@implementation SZKPreviewListing
+
+- (instancetype)initWithListing:(const szk::PreviewListing &)listing
+{
+    self = [super init];
+    if (self) {
+        _formatName = SZKStringFromText(listing.formatName);
+        _physicalSize = listing.hasPhysicalSize ? @(listing.physicalSize) : nil;
+        _entryCount = static_cast<NSUInteger>(listing.entryCount);
+        _fileCount = static_cast<NSUInteger>(listing.fileCount);
+        _totalBytes = listing.totalBytes;
+        _hasEncrypted = listing.hasEncrypted;
+
+        NSMutableArray<SZKArchiveEntry *> *boxed =
+            [NSMutableArray arrayWithCapacity:listing.entries.size()];
+        NSString *emptyMethod = @"";
+        constexpr std::size_t kBatch = 4096;
+        for (std::size_t start = 0; start < listing.entries.size(); start += kBatch) {
+            @autoreleasepool {
+                const std::size_t end = MIN(start + kBatch, listing.entries.size());
+                for (std::size_t i = start; i < end; i++) {
+                    [boxed addObject:[[SZKArchiveEntry alloc] initWithEntry:listing.entries[i]
+                                                                     method:emptyMethod]];
+                }
+            }
+        }
+        _entries = [boxed copy];
+    }
+    return self;
+}
+
+@end
+
 @implementation SZKArchive {
     std::unique_ptr<szk::Archive> _archive;
 }
@@ -111,6 +148,32 @@ std::uint32_t ThreadLimitFromInteger(NSInteger threadLimit)
         return nil;
     }
     return [[self alloc] initWithArchive:std::move(opened) url:url];
+}
+
++ (SZKPreviewListing *)previewListingAtURL:(NSURL *)url
+                             maximumSorted:(NSUInteger)maximumSorted
+                                maximumRows:(NSUInteger)maximumRows
+                           passwordProvider:(SZKPasswordProvider)passwordProvider
+                                isCancelled:(SZKCancellationCheck)isCancelled
+                                      error:(NSError **)error
+{
+    szk::PreviewListing listing;
+    const szk::Result result = SZKGuarded([&] {
+        const auto sorted =
+            static_cast<std::uint32_t>(MIN(maximumSorted, static_cast<NSUInteger>(UINT32_MAX)));
+        const auto rows =
+            static_cast<std::uint32_t>(MIN(maximumRows, static_cast<NSUInteger>(UINT32_MAX)));
+        return szk::Archive::ReadPreviewListing(PathFromURL(url), sorted, rows,
+                                                SZKMakePasswordProvider(passwordProvider),
+                                                SZKMakeOpenCancellation(isCancelled), listing);
+    });
+    if (!result.ok()) {
+        if (error) {
+            *error = SZKErrorFromResult(result);
+        }
+        return nil;
+    }
+    return [[SZKPreviewListing alloc] initWithListing:listing];
 }
 
 - (instancetype)initWithArchive:(std::unique_ptr<szk::Archive>)archive url:(NSURL *)url
