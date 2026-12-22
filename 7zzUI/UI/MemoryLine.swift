@@ -5,6 +5,7 @@
 //  The memory estimate in the compress options, with its warning.
 //
 
+import SevenZipCore
 import SwiftUI
 
 /// "About 1.2 GB to compress, 66 MB to open", and a warning when that is

@@ -7,6 +7,7 @@
 //  folder shows up once it is granted and goes once it is forgotten.
 //
 
+import SevenZipCore
 import XCTest
 
 @testable import _7zzUI

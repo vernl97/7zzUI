@@ -15,6 +15,7 @@
 import AppKit
 import Foundation
 import Observation
+import SevenZipCore
 import SevenZipKit
 
 @MainActor @Observable

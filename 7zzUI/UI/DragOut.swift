@@ -18,6 +18,7 @@
 //
 
 import AppKit
+import SevenZipCore
 import SwiftUI
 
 /// Marks a row with the node it shows, so a mouse-down on the row can be

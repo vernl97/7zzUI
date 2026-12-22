@@ -1,0 +1,93 @@
+{
+  "name": "7zzui",
+  "default_model": "opencode-go/deepseek-v4.1-flash",
+  "base_branch": "develop",
+  "pre_verify": "make format",
+  "gates": {
+    "fast": "SEVENZZUI_ADHOC=1 USE_LOCAL_DERIVED_DATA=1 Scripts/check-fast.sh --diff-base develop",
+    "full": "SEVENZZUI_ADHOC=1 USE_LOCAL_DERIVED_DATA=1 Scripts/check-full.sh",
+    "architecture": "Scripts/check-architecture.sh"
+  },
+  "default_gate": "fast",
+  "fast_path": {
+    "max_locations": 4,
+    "extra_scope": [
+      "Packages/SevenZipCore/Tests/SevenZipCoreTests",
+      "7zzUITests"
+    ]
+  },
+  "immutable_paths": [
+    "7zzUI.xcodeproj/project.pbxproj",
+    "Vendor/7zip",
+    "Scripts/check-architecture.sh",
+    "Scripts/check-fast.sh",
+    "Scripts/check-full.sh",
+    "Scripts/check-localization.py",
+    "Scripts/build-7zip-engine.sh",
+    "Scripts/bump-7zip-engine.sh",
+    "Scripts/upstream-pin.sh",
+    "Scripts/release.sh",
+    "Scripts/smoke-test.sh",
+    "7zzUI/7zzUI.entitlements",
+    "7zzUIFinder/7zzUIFinder.entitlements",
+    "7zzUIPreview/7zzUIPreview.entitlements",
+    "7zzUIThumbnail/7zzUIThumbnail.entitlements",
+    ".swift-format",
+    ".periphery.yml",
+    "factory/holdouts",
+    "factory/config.json",
+    "factory/scripts",
+    "factory/tests",
+    "factory/templates"
+  ],
+  "guarded_paths": [
+    "SevenZipKit",
+    "7zzUI/SevenZip",
+    "7zzUI/App/AppDelegate.swift",
+    "7zzUI/App/_7zzUIApp.swift",
+    "7zzUI/Info.plist",
+    "7zzUIFinder/Info.plist",
+    "Packages/SevenZipCore"
+  ],
+  "invariants": [
+    "Layering & licensing: SevenZipKit stays LGPL dynamic Objective-C++/C++ with zero Swift files. 7-Zip headers stay inside SevenZipKit/Internal/*.cpp and private .hpp. Never spawn processes (Process/NSTask/posix_spawn/system/popen). Only 7zzUI, 7zzUIPreview, and 7zzUITests import SevenZipKit.",
+    "SevenZipCore stays Foundation-only (no AppKit, SwiftUI, SevenZipKit, Sparkle, QuickLook, FinderSync, or UniformTypeIdentifiers). Inject AppClock / KeyValueStore / WorkspaceClient instead of UserDefaults.standard / NSWorkspace.shared / NotificationCenter.default outside Ports/.",
+    "File size & project file: every Swift file across app, extensions, tests, and Packages/SevenZipCore/Sources must stay <= 400 lines (target < 300). App/extension/test folders are synchronized Xcode groups — never hand-edit 7zzUI.xcodeproj/project.pbxproj.",
+    "Codebase map & localization: keep docs/CODEBASE_MAP.md fresh (`Scripts/gen-map.sh --check` runs in check-architecture.sh; `make format` regenerates it). Keep all 7 shipped locales complete (`Scripts/check-localization.py`).",
+    "Engine & security: never hardcode writable formats (use SevenZip.writableFormats). Never pass passwords via argv or disk. Keep entitlements minimal. Reject path traversal / Zip-Slip on extraction and browser ops.",
+    "UI accessibility & holdouts: use SevenZipCore.AccessibilityID on core controls. Permanent holdouts live in `factory/holdouts/` (run with `factory/holdouts/run-holdouts.sh`).",
+    "Test presence: any ticket modifying Swift files under `Packages/SevenZipCore/Sources/`, `7zzUI/Model/`, `7zzUI/SevenZip/`, or `7zzUI/Support/` must add or update at least one test file unless exempted with `\"allow_no_tests\": true`."
+  ],
+  "review_checklist": [
+    "Layering & LGPL compliance: no forbidden imports, no Swift in SevenZipKit, no spawned processes, SevenZipCore remains Foundation-only.",
+    "File size <= 400 lines for every touched Swift file and zero changes to 7zzUI.xcodeproj/project.pbxproj or entitlements.",
+    "Security & engine rules: passwords stay in COM callbacks only, no hardcoded writable formats, quarantine & Zip-Slip handling intact.",
+    "Concurrency correctness: SWIFT_DEFAULT_ACTOR_ISOLATION=MainActor respected; engine/background types marked nonisolated; zero Swift warnings.",
+    "Localization & UI accessibility: Localizable.xcstrings completeness preserved; AccessibilityID used on touched core controls.",
+    "Tests & scope: mirrored Swift Testing / XCTest coverage matches the change (unless allow_no_tests is set) with no weakened assertions or out-of-scope edits."
+  ],
+  "review_strict": true,
+  "test_presence_policy": {
+    "enabled": true,
+    "source_prefixes": [
+      "Packages/SevenZipCore/Sources/",
+      "7zzUI/Model/",
+      "7zzUI/SevenZip/",
+      "7zzUI/Support/"
+    ],
+    "test_prefixes": [
+      "Packages/SevenZipCore/Tests/",
+      "7zzUITests/"
+    ]
+  },
+  "budgets": {
+    "max_workers": 3,
+    "worker_timeout": 300,
+    "worker_max_time": 1200,
+    "verify_timeout": 600,
+    "repair_rounds": 1,
+    "max_total_tokens": 2000000,
+    "max_run_seconds": 2700,
+    "t4_timeout": 3600
+  }
+}

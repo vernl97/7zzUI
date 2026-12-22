@@ -7,6 +7,7 @@
 //
 
 import AppKit
+import SevenZipCore
 import SwiftUI
 
 @MainActor

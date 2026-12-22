@@ -8,6 +8,7 @@
 import AppKit
 import Foundation
 import Observation
+import SevenZipCore
 import SevenZipKit
 import SwiftUI
 import UniformTypeIdentifiers

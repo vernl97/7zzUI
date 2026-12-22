@@ -5,6 +5,7 @@
 //  Level, method, dictionary, solid blocks, threads.
 //
 
+import SevenZipCore
 import SwiftUI
 
 /// Level, method, dictionary, solid blocks, threads.

@@ -9,15 +9,18 @@ ifeq ($(ADHOC),1)
 SIGN := CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual PROVISIONING_PROFILE_SPECIFIER= -derivedDataPath build/DerivedData-adhoc
 export SEVENZZUI_ADHOC := 1
 endif
-SWIFT_DIRS := 7zzUI 7zzUIFinder 7zzUIPreview 7zzUIThumbnail 7zzUITests
+SWIFT_DIRS := 7zzUI 7zzUIFinder 7zzUIPreview 7zzUIThumbnail 7zzUITests Packages/SevenZipCore
 
-.PHONY: help check check-all test-one build test lint format check-arch check-loc unused smoke finder
+.PHONY: help check check-full check-all test-one build test lint format map check-arch check-loc unused smoke finder
 
 help: ## show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "%-12s %s\n", $$1, $$2}'
 
 check: ## lint + rules + build + tests for your changes (terse)
 	@Scripts/check-fast.sh
+
+check-full: ## canonical full gate (lint + rules + package tests + full suite + periphery)
+	@Scripts/check-full.sh
 
 check-all: ## lint + rules + build + the full test suite
 	@Scripts/check-fast.sh --all
@@ -40,8 +43,12 @@ test: ## run the full test suite (verbose log)
 lint: ## swift-format lint (--strict) over the Swift sources
 	@xcrun swift-format lint --strict --recursive --parallel --configuration .swift-format $(SWIFT_DIRS)
 
-format: ## swift-format format in place over the Swift sources
+format: ## swift-format format in place over the Swift sources + regenerate codebase map
 	@xcrun swift-format format -i --recursive --parallel --configuration .swift-format $(SWIFT_DIRS)
+	@Scripts/gen-map.sh
+
+map: ## regenerate docs/CODEBASE_MAP.md
+	@Scripts/gen-map.sh
 
 check-arch: ## architecture / layering rules (Scripts/check-architecture.sh)
 	@Scripts/check-architecture.sh

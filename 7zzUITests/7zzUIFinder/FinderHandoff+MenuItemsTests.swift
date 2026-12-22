@@ -6,6 +6,7 @@
 //  choice is stored, and what each new item asks the app to do.
 //
 
+import SevenZipCore
 import XCTest
 
 @testable import _7zzUI

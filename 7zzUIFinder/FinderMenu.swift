@@ -12,6 +12,7 @@
 import AppKit
 import FinderSync
 import OSLog
+import SevenZipCore
 
 private let finderMenuSettingsChanged: CFNotificationCallback = { _, _, _, _, _ in
     Task { @MainActor in FinderMenu.updateDirectories() }

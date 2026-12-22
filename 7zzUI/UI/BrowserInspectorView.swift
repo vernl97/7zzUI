@@ -7,6 +7,7 @@
 //
 
 import AppKit
+import SevenZipCore
 import SwiftUI
 import UniformTypeIdentifiers
 

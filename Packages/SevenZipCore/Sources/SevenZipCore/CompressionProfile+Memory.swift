@@ -1,32 +1,29 @@
 //
 //  CompressionProfile+Memory.swift
-//  7zzUI
+//  SevenZipCore
 //
 //  What compressing with a profile will take in memory.
 //
 
 import Foundation
 
-// MARK: - Memory
-
 /// What compressing and decompressing will take, by the same arithmetic as
 /// 7-Zip's own compress dialog (UI/GUI/CompressDialog.cpp,
-/// GetMemoryUsage_Threads_Dict_DecompMem). An estimate — the engine may use
-/// less for a small input — but the one 7-Zip itself shows.
-nonisolated struct MemoryEstimate: Equatable, Sendable {
-    let compress: UInt64
-    let decompress: UInt64
+/// GetMemoryUsage_Threads_Dict_DecompMem).
+public nonisolated struct MemoryEstimate: Equatable, Sendable {
+    public let compress: UInt64
+    public let decompress: UInt64
     /// Threads the engine will really run: for "automatic" LZMA2 it drops
     /// threads until the estimate fits 80% of the RAM, and so do we.
-    var threads: Int?
+    public var threads: Int?
 
-    init(compress: UInt64, decompress: UInt64, threads: Int? = nil) {
+    public init(compress: UInt64, decompress: UInt64, threads: Int? = nil) {
         self.compress = compress
         self.decompress = decompress
         self.threads = threads
     }
 
-    init?(
+    public init?(
         _ profile: CompressionProfile,
         processors: Int = ProcessInfo.processInfo.activeProcessorCount,
         physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory
@@ -130,7 +127,7 @@ nonisolated struct MemoryEstimate: Equatable, Sendable {
     }
 
     /// Get_Lzma2_ChunkSize in CompressDialog.cpp.
-    static func lzma2ChunkSize(_ dictionary: UInt64) -> UInt64 {
+    public static func lzma2ChunkSize(_ dictionary: UInt64) -> UInt64 {
         let minimum: UInt64 = 1 << 20
         var size = min(max(dictionary << 2, minimum), 1 << 28)
         size = max(size, dictionary)
@@ -141,7 +138,7 @@ nonisolated struct MemoryEstimate: Equatable, Sendable {
     /// Whether compressing would crowd the machine: past the 80% of RAM the
     /// engine itself allows when it picks the threads. Only a dictionary or
     /// a thread count chosen by hand gets there.
-    func isExcessive(physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory) -> Bool {
+    public func isExcessive(physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory) -> Bool {
         compress > physicalMemory / 100 * 80
     }
 }

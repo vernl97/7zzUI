@@ -5,6 +5,7 @@
 //  Which files compression skips, and whether links stay links.
 //
 
+import SevenZipCore
 import SevenZipKit
 import SwiftUI
 

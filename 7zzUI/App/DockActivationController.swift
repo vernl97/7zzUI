@@ -8,6 +8,7 @@
 
 import AppKit
 import Observation
+import SevenZipCore
 
 @MainActor
 final class DockActivationController {

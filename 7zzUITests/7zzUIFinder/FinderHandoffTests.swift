@@ -7,6 +7,7 @@
 //
 
 import Security
+import SevenZipCore
 import XCTest
 
 @testable import _7zzUI

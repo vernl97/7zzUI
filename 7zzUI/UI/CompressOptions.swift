@@ -5,6 +5,7 @@
 //  The archive's own settings, under the panel's name and folder.
 //
 
+import SevenZipCore
 import SwiftUI
 
 /// The archive's own settings, under the panel's name and folder.
@@ -38,6 +39,7 @@ struct CompressOptions: View {
                     }
                 }
                 .labelsHidden()
+                .accessibilityIdentifier(AccessibilityID.Compress.formatPicker)
                 .onChange(of: draft.formatName) { formatChanged() }
             }
 

@@ -6,6 +6,7 @@
 //  list view's keyboard shortcuts, drag-in, drag-out and context menu.
 //
 
+import SevenZipCore
 import SwiftUI
 import UniformTypeIdentifiers
 

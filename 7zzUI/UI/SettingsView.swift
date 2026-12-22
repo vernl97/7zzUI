@@ -4,6 +4,7 @@
 //
 
 import AppKit
+import SevenZipCore
 import SwiftUI
 
 struct SettingsView: View {
@@ -50,6 +51,7 @@ struct SettingsView: View {
             .tabItem { Label("Permissions", systemImage: "hand.raised") }
         }
         .frame(width: 500, height: 600)
+        .accessibilityIdentifier(AccessibilityID.Settings.tabs)
         .onAppear(perform: refreshPermissions)
         // Asked again whenever the app comes back to the front: these switches
         // live in System Settings, and that is where the person just was.

@@ -9,6 +9,7 @@
 //
 
 import AppKit
+import SevenZipCore
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -41,6 +42,7 @@ struct ExtractionProgressView: View {
             }
         }
         .scrollBounceBehavior(.basedOnSize)
+        .accessibilityIdentifier(AccessibilityID.Progress.jobList)
         // The Finder's window shows no scroller. Ours showed one over a
         // single row: the hidden title bar's inset leaves the content a few
         // points taller than the view, so it counted as scrollable. Three
@@ -64,6 +66,7 @@ struct ExtractionProgressView: View {
                 if isActive { model.cancelProgressJobs() } else { dismiss() }
             }
             .keyboardShortcut(.cancelAction)
+            .accessibilityIdentifier(AccessibilityID.Progress.cancelAllButton)
             .focusable(false)
             .opacity(0)
             .accessibilityHidden(true)

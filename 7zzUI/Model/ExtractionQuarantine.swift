@@ -7,6 +7,7 @@
 
 import Darwin
 import Foundation
+import SevenZipCore
 import SevenZipKit
 
 /// Carries a downloaded archive's quarantine attribute onto what it extracts.

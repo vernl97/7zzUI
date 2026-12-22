@@ -7,6 +7,7 @@
 
 import AppKit
 import Foundation
+import SevenZipCore
 
 extension ExtractionProgressRow {
     var isSelection: Bool {

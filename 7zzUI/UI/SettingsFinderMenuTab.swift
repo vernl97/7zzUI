@@ -5,6 +5,7 @@
 //  Which items the Finder's contextual menu shows for 7zzUI.
 //
 
+import SevenZipCore
 import SwiftUI
 
 struct SettingsFinderMenuTab: View {

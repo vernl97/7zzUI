@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import SevenZipCore
 import SevenZipKit
 
 nonisolated enum ArchiveNaming {

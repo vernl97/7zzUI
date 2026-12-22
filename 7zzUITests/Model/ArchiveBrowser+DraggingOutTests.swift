@@ -6,6 +6,7 @@
 //  delivers once the drop lands, checked without a pointer.
 //
 
+import SevenZipCore
 import SevenZipKit
 import XCTest
 

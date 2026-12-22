@@ -7,6 +7,7 @@
 
 import AppKit
 import QuickLook
+import SevenZipCore
 import SwiftUI
 
 /// Nonisolated so `MetadataCache` can build it off the main actor while

@@ -13,6 +13,7 @@
 import AppKit
 import FinderSync
 import Foundation
+import SevenZipCore
 
 struct PermissionCheck: Identifiable {
     enum Status {

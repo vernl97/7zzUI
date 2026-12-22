@@ -7,6 +7,7 @@
 
 import Foundation
 import Observation
+import SevenZipCore
 import SevenZipKit
 
 /// What the compress sheet edits.

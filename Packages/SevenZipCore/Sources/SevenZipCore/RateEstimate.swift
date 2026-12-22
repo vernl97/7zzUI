@@ -1,16 +1,13 @@
 //
 //  RateEstimate.swift
-//  7zzUI
+//  SevenZipCore
 //
 //  Throughput and time-remaining, from the byte counts the engine reports.
-//
-//  This is the payoff of `IProgress::SetCompleted` over parsing a percentage
-//  out of a command line tool: real byte deltas over real time.
 //
 
 import Foundation
 
-nonisolated struct RateEstimate {
+public nonisolated struct RateEstimate: Sendable {
     /// Samples closer together than this measure scheduling noise, not I/O.
     private static let minimumInterval: TimeInterval = 0.25
     /// Weight given to a new sample. Low, because throughput is spiky —
@@ -19,9 +16,11 @@ nonisolated struct RateEstimate {
 
     private var lastBytes: UInt64 = 0
     private var lastTime: Date?
-    private(set) var bytesPerSecond: Double?
+    public private(set) var bytesPerSecond: Double?
 
-    mutating func record(_ completed: UInt64, at now: Date = .now) {
+    public init() {}
+
+    public mutating func record(_ completed: UInt64, at now: Date = .now) {
         guard let previous = lastTime else {
             lastTime = now
             lastBytes = completed
@@ -47,11 +46,11 @@ nonisolated struct RateEstimate {
 
     /// Drops the elapsed-time anchor when pausing so the idle interval does not
     /// skew throughput or ETA after resuming.
-    mutating func suspend() {
+    public mutating func suspend() {
         lastTime = nil
     }
 
-    func secondsRemaining(completed: UInt64, total: UInt64) -> TimeInterval? {
+    public func secondsRemaining(completed: UInt64, total: UInt64) -> TimeInterval? {
         guard let rate = bytesPerSecond, rate > 0, total > completed else { return nil }
         return Double(total - completed) / rate
     }

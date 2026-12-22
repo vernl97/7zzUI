@@ -1,6 +1,6 @@
 //
 //  DockVisibility.swift
-//  7zzUI
+//  SevenZipCore
 //
 //  When the app shows its Dock icon.
 //
@@ -8,14 +8,14 @@
 import Foundation
 
 /// When the app shows its Dock icon.
-nonisolated enum DockVisibility: String, CaseIterable, Identifiable, Sendable {
+public nonisolated enum DockVisibility: String, CaseIterable, Identifiable, Sendable {
     case always
     case whenConfigurationWindowsOpen
     case never
 
-    var id: String { rawValue }
+    public var id: String { rawValue }
 
-    var title: String {
+    public var title: String {
         switch self {
         case .always: String(localized: "Always")
         case .whenConfigurationWindowsOpen:
@@ -24,7 +24,7 @@ nonisolated enum DockVisibility: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    var detail: String {
+    public var detail: String {
         switch self {
         case .always:
             String(localized: "The Dock icon is always shown.")
@@ -39,7 +39,7 @@ nonisolated enum DockVisibility: String, CaseIterable, Identifiable, Sendable {
     }
 
     /// Whether the Dock icon should be shown with this many configuration windows open.
-    func showsDockIcon(configurationWindowCount: Int) -> Bool {
+    public func showsDockIcon(configurationWindowCount: Int) -> Bool {
         switch self {
         case .always: true
         case .whenConfigurationWindowsOpen: configurationWindowCount > 0

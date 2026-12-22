@@ -1,8 +1,8 @@
 //
 //  FinderHandoff.swift
-//  7zzUI, 7zzUIFinder
+//  SevenZipCore
 //
-//  How the Finder menu tells the app what to do. Compiled into both targets.
+//  How the Finder menu tells the app what to do. Shared via `SevenZipCore`.
 //
 //  The extension cannot simply open the files with the app: it is sandboxed
 //  and has no access to them, and Launch Services refuses to hand on what the
@@ -14,7 +14,7 @@
 
 import Foundation
 
-nonisolated enum FinderAction: String, Codable, CaseIterable, Identifiable, Sendable {
+public nonisolated enum FinderAction: String, Codable, CaseIterable, Identifiable, Sendable {
     /// Extracts where the Settings say.
     case extract
     /// Asks where to put the files.
@@ -33,10 +33,10 @@ nonisolated enum FinderAction: String, Codable, CaseIterable, Identifiable, Send
     case compressZip
     case checksums
 
-    var id: String { rawValue }
+    public var id: String { rawValue }
 
     /// Only offered when everything selected looks like an archive.
-    var needsArchives: Bool {
+    public var needsArchives: Bool {
         switch self {
         case .extract, .extractTo, .extractHere, .extractToFolder, .browse, .test: true
         case .forceExtract, .compress, .compress7z, .compressZip, .checksums: false
@@ -45,7 +45,7 @@ nonisolated enum FinderAction: String, Codable, CaseIterable, Identifiable, Send
 
     /// What a new install shows: the items the menu had before it became
     /// configurable, so nobody's menu changes under them.
-    var isOnByDefault: Bool {
+    public var isOnByDefault: Bool {
         switch self {
         case .extract, .browse, .test, .compress, .checksums: true
         case .extractTo, .extractHere, .extractToFolder, .forceExtract, .compress7z, .compressZip: false
@@ -53,7 +53,7 @@ nonisolated enum FinderAction: String, Codable, CaseIterable, Identifiable, Send
     }
 
     /// The format a one-click compression writes.
-    var quickFormat: String? {
+    public var quickFormat: String? {
         switch self {
         case .compress7z: "7z"
         case .compressZip: "zip"
@@ -61,7 +61,7 @@ nonisolated enum FinderAction: String, Codable, CaseIterable, Identifiable, Send
         }
     }
 
-    var title: String {
+    public var title: String {
         switch self {
         case .extract: String(localized: "Extract")
         case .extractTo: String(localized: "Extract To…")
@@ -84,24 +84,24 @@ nonisolated enum FinderAction: String, Codable, CaseIterable, Identifiable, Send
 /// A file in the shared app group rather than `UserDefaults(suiteName:)`: the
 /// handoff and the heartbeat already live there, and a file has no preference
 /// cache to go stale between two processes.
-nonisolated struct FinderMenuSettings: Codable, Equatable, Sendable {
-    var enabled: Set<FinderAction>
+public nonisolated struct FinderMenuSettings: Codable, Equatable, Sendable {
+    public var enabled: Set<FinderAction>
     /// Everything under one "7zzUI" item, or each item in the Finder's menu
     /// itself, as 7-Zip does on Windows.
-    var usesSubmenu: Bool
+    public var usesSubmenu: Bool
     /// Watch every mounted volume, not just the boot volume. Mounted disk
     /// images count as external volumes. Off keeps the menu on the boot volume
     /// only, which avoids a Finder bug that replaces those volumes' sidebar
     /// icons with 7zzUI's icon.
-    var showsInExternalVolumes: Bool
+    public var showsInExternalVolumes: Bool
 
-    static let standard = FinderMenuSettings(
+    public static let standard = FinderMenuSettings(
         enabled: Set(FinderAction.allCases.filter(\.isOnByDefault)), usesSubmenu: true,
         showsInExternalVolumes: true)
 
-    static let changedNotification = "com.lahloh.7zzUI.FinderMenuSettingsChanged"
+    public static let changedNotification = "com.lahloh.7zzUI.FinderMenuSettingsChanged"
 
-    init(enabled: Set<FinderAction>, usesSubmenu: Bool, showsInExternalVolumes: Bool = true) {
+    public init(enabled: Set<FinderAction>, usesSubmenu: Bool, showsInExternalVolumes: Bool = true) {
         self.enabled = enabled
         self.usesSubmenu = usesSubmenu
         self.showsInExternalVolumes = showsInExternalVolumes
@@ -113,7 +113,7 @@ nonisolated struct FinderMenuSettings: Codable, Equatable, Sendable {
 
     /// Settings saved before the external-volumes choice existed keep the menu
     /// where it always was.
-    init(from decoder: any Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         enabled = try container.decode(Set<FinderAction>.self, forKey: .enabled)
         usesSubmenu = try container.decode(Bool.self, forKey: .usesSubmenu)
@@ -126,14 +126,14 @@ nonisolated struct FinderMenuSettings: Codable, Equatable, Sendable {
     }
 
     /// What is saved, or the defaults when nothing is or it cannot be read.
-    static func load() -> FinderMenuSettings {
+    public static func load() -> FinderMenuSettings {
         guard let file, let data = try? Data(contentsOf: file),
             let settings = try? JSONDecoder().decode(FinderMenuSettings.self, from: data)
         else { return .standard }
         return settings
     }
 
-    func save() {
+    public func save() {
         guard let file = Self.file else { return }
         try? FileManager.default.createDirectory(
             at: file.deletingLastPathComponent(),
@@ -151,7 +151,7 @@ nonisolated struct FinderMenuSettings: Codable, Equatable, Sendable {
     }
 
     /// The actions to show for a selection, in menu order.
-    func actions(forArchives allArchives: Bool) -> [FinderAction] {
+    public func actions(forArchives allArchives: Bool) -> [FinderAction] {
         // `forceExtract` stands in for `extract` when the selection does not
         // look like archives, and never duplicates it when it does.
         FinderAction.allCases.filter { action in
@@ -162,36 +162,36 @@ nonisolated struct FinderMenuSettings: Codable, Equatable, Sendable {
     }
 
     /// The folders Finder asks this extension about. `/` covers the boot volume.
-    func directoryURLs(mountedVolumes: [URL]) -> Set<URL> {
+    public func directoryURLs(mountedVolumes: [URL]) -> Set<URL> {
         let bootVolume = URL(filePath: "/")
         guard showsInExternalVolumes else { return [bootVolume] }
         return Set(mountedVolumes).union([bootVolume])
     }
 }
 
-nonisolated struct FinderHandoff: Codable, Sendable {
-    var id: UUID
-    var action: FinderAction
-    var paths: [String]
-    var date: Date
+public nonisolated struct FinderHandoff: Codable, Sendable {
+    public var id: UUID
+    public var action: FinderAction
+    public var paths: [String]
+    public var date: Date
 
-    var urls: [URL] { paths.map { URL(filePath: $0) } }
+    public var urls: [URL] { paths.map { URL(filePath: $0) } }
 
     /// Long enough for a cold launch, short enough that an old note found
     /// lying around is not acted on.
-    static let lifetime: TimeInterval = 60
+    public static let lifetime: TimeInterval = 60
 
-    static let scheme = "sevenzzui"
+    public static let scheme = "sevenzzui"
     private static let host = "finder"
 
     /// `<team>.com.lahloh.7zzUI`, written into both Info.plists at
     /// build time so it always matches the entitlement.
-    static var groupID: String? {
+    public static var groupID: String? {
         Bundle.main.object(forInfoDictionaryKey: "SevenZzUIAppGroup") as? String
     }
 
     /// One file per request, so two quick clicks cannot overwrite each other.
-    static var directory: URL? {
+    public static var directory: URL? {
         guard let groupID,
             let container = FileManager.default
                 .containerURL(forSecurityApplicationGroupIdentifier: groupID)
@@ -199,17 +199,17 @@ nonisolated struct FinderHandoff: Codable, Sendable {
         return container.appending(components: "Library", "Finder Requests", directoryHint: .isDirectory)
     }
 
-    init(action: FinderAction, urls: [URL], now: Date = .now) {
+    public init(action: FinderAction, urls: [URL], now: Date = .now) {
         id = UUID()
         self.action = action
         paths = urls.map { $0.standardizedFileURL.path(percentEncoded: false) }
         date = now
     }
 
-    var url: URL { URL(string: "\(Self.scheme)://\(Self.host)/\(id.uuidString)")! }
+    public var url: URL { URL(string: "\(Self.scheme)://\(Self.host)/\(id.uuidString)")! }
 
     /// Writes the note and returns the URL that names it.
-    static func post(_ action: FinderAction, for urls: [URL], now: Date = .now) throws -> URL {
+    public static func post(_ action: FinderAction, for urls: [URL], now: Date = .now) throws -> URL {
         guard let directory else { throw CocoaError(.fileNoSuchFile) }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         // Notes are only deleted when the app reads them, so one whose open
@@ -223,7 +223,7 @@ nonisolated struct FinderHandoff: Codable, Sendable {
 
     /// Removes notes past their lifetime. A little slack beyond it, so a note
     /// the app is just about to read is never taken from under it.
-    static func pruneExpired(now: Date = .now) {
+    public static func pruneExpired(now: Date = .now) {
         guard let directory,
             let files = try? FileManager.default.contentsOfDirectory(
                 at: directory, includingPropertiesForKeys: [.contentModificationDateKey])
@@ -238,14 +238,14 @@ nonisolated struct FinderHandoff: Codable, Sendable {
     }
 
     /// Withdraws a note whose app never got to read it.
-    static func discard(_ url: URL) {
+    public static func discard(_ url: URL) {
         guard let id = UUID(uuidString: url.lastPathComponent), let directory else { return }
         try? FileManager.default.removeItem(at: directory.appending(component: "\(id.uuidString).json"))
     }
 
     /// The note a `sevenzzui://finder/<id>` URL names, consumed. `nil` for any
     /// other URL, an unknown id, or a note past its lifetime.
-    static func take(_ url: URL, now: Date = .now) -> FinderHandoff? {
+    public static func take(_ url: URL, now: Date = .now) -> FinderHandoff? {
         guard url.scheme == scheme, url.host() == host,
             let id = UUID(uuidString: url.lastPathComponent),
             let directory
@@ -267,14 +267,14 @@ nonisolated struct FinderHandoff: Codable, Sendable {
 /// stays switched on and absent. So the extension notes the time whenever it
 /// starts or builds a menu, and the app compares that with when the Finder
 /// itself last started.
-nonisolated enum FinderMenuHeartbeat {
+public nonisolated enum FinderMenuHeartbeat {
     private static var file: URL? {
         FinderHandoff.directory?.deletingLastPathComponent().appending(component: "Finder Menu Heartbeat")
     }
 
     /// `always` on start: a Finder relaunched within the minute must still
     /// find a beat newer than itself.
-    static func beat(always: Bool = false, now: Date = .now) {
+    public static func beat(always: Bool = false, now: Date = .now) {
         guard let file else { return }
         // A right-click should not mean a disk write every time.
         if !always, let last = lastBeat, now.timeIntervalSince(last) < 60 { return }
@@ -285,7 +285,7 @@ nonisolated enum FinderMenuHeartbeat {
         try? FileManager.default.setAttributes([.modificationDate: now], ofItemAtPath: file.path)
     }
 
-    static var lastBeat: Date? {
+    public static var lastBeat: Date? {
         guard let file else { return nil }
         return (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
     }

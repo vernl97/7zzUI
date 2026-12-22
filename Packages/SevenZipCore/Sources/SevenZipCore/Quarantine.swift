@@ -1,6 +1,6 @@
 //
 //  Quarantine.swift
-//  7zzUI
+//  SevenZipCore
 //
 //  Passing on the quarantine attribute a downloaded archive carries.
 //
@@ -10,25 +10,25 @@ import Foundation
 
 /// The quarantine flag macOS puts on downloaded files: read from an archive
 /// and copied onto what an extraction writes, without following symlinks.
-///
-/// Uses Foundation's quarantine resource property rather than raw xattrs:
-/// the sandbox refuses `setxattr` on `com.apple.quarantine`, while
-/// LaunchServices mediates the public property for the app.
-nonisolated enum Quarantine {
+public nonisolated enum Quarantine {
     /// The quarantine property dictionary, kept as Foundation returned it.
     ///
     /// `@unchecked Sendable`: the values are immutable property-list objects
     /// (strings, dates, URLs, numbers) created by Foundation.
-    struct Properties: @unchecked Sendable, Equatable {
-        let raw: [String: Any]
+    public struct Properties: @unchecked Sendable, Equatable {
+        public let raw: [String: Any]
 
-        static func == (lhs: Properties, rhs: Properties) -> Bool {
+        public init(raw: [String: Any]) {
+            self.raw = raw
+        }
+
+        public static func == (lhs: Properties, rhs: Properties) -> Bool {
             NSDictionary(dictionary: lhs.raw).isEqual(to: rhs.raw)
         }
     }
 
     /// The quarantine properties on `url`, if it is quarantined.
-    static func properties(of url: URL) -> Properties? {
+    public static func properties(of url: URL) -> Properties? {
         guard let raw = try? url.resourceValues(forKeys: [.quarantinePropertiesKey]).quarantineProperties,
             !raw.isEmpty
         else { return nil }
@@ -38,13 +38,13 @@ nonisolated enum Quarantine {
     /// Copies `properties` onto `url` and everything below it. Symbolic links
     /// are left alone and never followed; a filesystem or sandbox refusal is
     /// not an extraction error.
-    static func apply(_ properties: Properties, to url: URL) {
+    public static func apply(_ properties: Properties, to url: URL) {
         applyEverywhere(properties, to: url, recursive: true)
     }
 
     /// Copies `properties` onto `url` alone, for a folder whose contents the
     /// caller accounts for item by item.
-    static func applyDirect(_ properties: Properties, to url: URL) {
+    public static func applyDirect(_ properties: Properties, to url: URL) {
         applyEverywhere(properties, to: url, recursive: false)
     }
 

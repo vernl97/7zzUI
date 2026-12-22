@@ -6,10 +6,9 @@
 //  time-remaining estimates.
 //
 
+import SevenZipCore
 import SevenZipKit
 import XCTest
-
-@testable import _7zzUI
 
 final class RateEstimateTests: XCTestCase {
     private let start = Date(timeIntervalSince1970: 1_000_000)

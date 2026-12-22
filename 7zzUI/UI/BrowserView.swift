@@ -7,6 +7,7 @@
 
 import AppKit
 import QuickLook
+import SevenZipCore
 import SwiftUI
 import UniformTypeIdentifiers
 

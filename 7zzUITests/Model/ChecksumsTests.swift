@@ -6,6 +6,7 @@
 //  export that reads back with shasum.
 //
 
+import SevenZipCore
 import SevenZipKit
 import XCTest
 

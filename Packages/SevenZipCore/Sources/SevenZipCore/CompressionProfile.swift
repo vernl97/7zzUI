@@ -1,18 +1,15 @@
 //
 //  CompressionProfile.swift
-//  7zzUI
+//  SevenZipCore
 //
 //  Everything that decides how an archive is compressed, as one value that
 //  can be named, saved and picked again — and what it will cost in memory.
-//
-//  The three original presets are profiles too, with only a level set: every
-//  other choice left to the engine's own defaults, which are good ones.
 //
 
 import Foundation
 
 /// A compression method, as `-m` names it.
-nonisolated enum CompressionMethod: String, Codable, CaseIterable, Identifiable, Sendable {
+public nonisolated enum CompressionMethod: String, Codable, CaseIterable, Identifiable, Sendable {
     case lzma2 = "LZMA2"
     case lzma = "LZMA"
     case ppmd = "PPMd"
@@ -21,9 +18,9 @@ nonisolated enum CompressionMethod: String, Codable, CaseIterable, Identifiable,
     case deflate64 = "Deflate64"
     case copy = "Copy"
 
-    var id: String { rawValue }
+    public var id: String { rawValue }
 
-    var title: String {
+    public var title: String {
         switch self {
         case .lzma2: "LZMA2"
         case .lzma: "LZMA"
@@ -37,7 +34,7 @@ nonisolated enum CompressionMethod: String, Codable, CaseIterable, Identifiable,
 
     /// What `format` can hold, the default first. Formats not listed choose
     /// their method themselves (tar stores, gzip deflates, xz is LZMA2).
-    static func offered(for format: String) -> [CompressionMethod] {
+    public static func offered(for format: String) -> [CompressionMethod] {
         switch format {
         case "7z": [.lzma2, .lzma, .ppmd, .bzip2, .deflate, .copy]
         case "zip": [.deflate, .deflate64, .bzip2, .lzma, .ppmd, .copy]
@@ -47,7 +44,7 @@ nonisolated enum CompressionMethod: String, Codable, CaseIterable, Identifiable,
 
     /// Whether the method has a dictionary (or, for PPMd, a model size) the
     /// person can choose.
-    var hasDictionary: Bool {
+    public var hasDictionary: Bool {
         switch self {
         case .lzma2, .lzma, .ppmd: true
         default: false
@@ -57,14 +54,14 @@ nonisolated enum CompressionMethod: String, Codable, CaseIterable, Identifiable,
 
 /// How a 7z archive groups files into blocks. Bigger blocks compress
 /// better; smaller ones let a single file come out without decoding the rest.
-nonisolated enum SolidMode: Codable, Hashable, Sendable {
+public nonisolated enum SolidMode: Codable, Hashable, Sendable {
     case automatic
     case off
     case blockSize(UInt64)
     case wholeArchive
 
     /// `-ms` as the engine takes it; `nil` leaves the engine's choice.
-    var property: String? {
+    public var property: String? {
         switch self {
         case .automatic: nil
         case .off: "off"
@@ -73,12 +70,12 @@ nonisolated enum SolidMode: Codable, Hashable, Sendable {
         }
     }
 
-    static let offered: [SolidMode] = [
+    public static let offered: [SolidMode] = [
         .automatic, .off, .blockSize(64 << 20), .blockSize(256 << 20),
         .blockSize(1 << 30), .blockSize(4 << 30), .wholeArchive,
     ]
 
-    var title: String {
+    public var title: String {
         switch self {
         case .automatic: String(localized: "Automatic")
         case .off: String(localized: "Off — every file on its own")
@@ -88,28 +85,50 @@ nonisolated enum SolidMode: Codable, Hashable, Sendable {
     }
 }
 
-nonisolated struct CompressionProfile: Codable, Hashable, Identifiable, Sendable {
-    var id = UUID()
-    var name: String
-    var format: String
+public nonisolated struct CompressionProfile: Codable, Hashable, Identifiable, Sendable {
+    public var id: UUID
+    public var name: String
+    public var format: String
     /// 7-Zip's 0…9 scale.
-    var level: Int
+    public var level: Int
     /// `nil` for the format's own default.
-    var method: CompressionMethod?
+    public var method: CompressionMethod?
     /// Bytes; `nil` for the level's default. For PPMd, the model size.
-    var dictionary: UInt64?
-    var solid: SolidMode = .automatic
+    public var dictionary: UInt64?
+    public var solid: SolidMode
     /// `nil` for as many as the machine has.
-    var threads: Int?
+    public var threads: Int?
     /// Extra 7-Zip `-m` parameters, space-separated (e.g. `f=BCJ2 hc=off`).
-    var parameters: String? = nil
+    public var parameters: String?
+
+    public init(
+        id: UUID = UUID(),
+        name: String,
+        format: String,
+        level: Int,
+        method: CompressionMethod? = nil,
+        dictionary: UInt64? = nil,
+        solid: SolidMode = .automatic,
+        threads: Int? = nil,
+        parameters: String? = nil
+    ) {
+        self.id = id
+        self.name = name
+        self.format = format
+        self.level = level
+        self.method = method
+        self.dictionary = dictionary
+        self.solid = solid
+        self.threads = threads
+        self.parameters = parameters
+    }
 
     /// The built-in three, which cannot be edited or deleted.
-    var isBuiltIn: Bool { Self.builtIn.contains { $0.id == id } }
+    public var isBuiltIn: Bool { Self.builtIn.contains { $0.id == id } }
 
     /// The name to show: the built-in ones are translated, a saved one is
     /// what the person typed.
-    var displayName: String {
+    public var displayName: String {
         switch id {
         case Self.fast.id: String(localized: "Fast")
         case Self.normal.id: String(localized: "Normal")
@@ -118,14 +137,14 @@ nonisolated struct CompressionProfile: Codable, Hashable, Identifiable, Sendable
         }
     }
 
-    static let fast = CompressionProfile(
+    public static let fast = CompressionProfile(
         id: UUID(uuidString: "00000000-0000-0000-0000-00000000F457")!,
         name: "Fast", format: "7z", level: 3)
-    static let normal = CompressionProfile(
+    public static let normal = CompressionProfile(
         id: UUID(uuidString: "00000000-0000-0000-0000-0000000000A1")!,
         name: "Normal", format: "7z", level: 5)
-    static let maximum = CompressionProfile(
+    public static let maximum = CompressionProfile(
         id: UUID(uuidString: "00000000-0000-0000-0000-0000000000A9")!,
         name: "Maximum", format: "7z", level: 9)
-    static let builtIn = [fast, normal, maximum]
+    public static let builtIn = [fast, normal, maximum]
 }

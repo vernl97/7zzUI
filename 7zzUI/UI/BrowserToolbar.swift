@@ -6,6 +6,7 @@
 //  front, extraction as the primary action, and the rest customizable.
 //
 
+import SevenZipCore
 import SwiftUI
 
 struct BrowserToolbar: CustomizableToolbarContent {
@@ -54,6 +55,7 @@ struct BrowserToolbar: CustomizableToolbarContent {
             Button("Extract…", systemImage: "arrow.down.document") {
                 onExtract()
             }
+            .accessibilityIdentifier(AccessibilityID.Browser.extractButton)
             .help(browser.extractionSummary)
         }
         ToolbarItem(id: "more") {
@@ -87,6 +89,7 @@ struct BrowserToolbar: CustomizableToolbarContent {
             Button("Inspector", systemImage: "sidebar.trailing") {
                 showInspector.toggle()
             }
+            .accessibilityIdentifier(AccessibilityID.Browser.inspectorToggle)
             .help("Show or hide the Inspector")
         }
         optionalItems

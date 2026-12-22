@@ -9,6 +9,7 @@
 //  them and out of the way for everyone else.
 //
 
+import SevenZipCore
 import SwiftUI
 
 /// Shows the save panel as a sheet on the window this sits in whenever the

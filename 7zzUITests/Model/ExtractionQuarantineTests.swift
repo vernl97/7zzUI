@@ -5,6 +5,7 @@
 //  Deciding which files an extraction wrote should inherit quarantine.
 //
 
+import SevenZipCore
 import XCTest
 
 @testable import _7zzUI

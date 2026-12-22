@@ -6,6 +6,7 @@
 //  paused, and the rate estimate that must not be dragged down by the pause.
 //
 
+import SevenZipCore
 import SevenZipKit
 import XCTest
 

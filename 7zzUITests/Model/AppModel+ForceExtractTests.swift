@@ -6,6 +6,7 @@
 //  staged items between lists, and launch window ordering.
 //
 
+import SevenZipCore
 import SevenZipKit
 import XCTest
 

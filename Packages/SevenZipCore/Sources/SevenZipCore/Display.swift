@@ -1,15 +1,15 @@
 //
 //  Display.swift
-//  7zzUI
+//  SevenZipCore
 //
 //  Number and duration formatting for the queue UI.
 //
 
 import Foundation
 
-nonisolated enum Display {
+public nonisolated enum Display {
     /// `1.2 MB`, in the units the Finder uses.
-    static func bytes(_ count: UInt64) -> String {
+    public static func bytes(_ count: UInt64) -> String {
         count.formatted(.byteCount(style: .file))
     }
 
@@ -24,19 +24,19 @@ nonisolated enum Display {
         return formatter
     }()
 
-    static func modified(_ date: Date) -> String {
+    public static func modified(_ date: Date) -> String {
         modifiedFormatter.string(from: date)
     }
 
     /// `8.4 MB/s`.
-    static func rate(_ bytesPerSecond: Double) -> String {
+    public static func rate(_ bytesPerSecond: Double) -> String {
         let clamped = UInt64(max(0, bytesPerSecond.rounded()))
         return "\(bytes(clamped))/s"
     }
 
     /// A coarse "time left". Deliberately coarse: a remaining-time estimate
     /// that reads `1m 43s` claims a precision the measurement does not have.
-    static func remaining(_ seconds: TimeInterval) -> String {
+    public static func remaining(_ seconds: TimeInterval) -> String {
         switch seconds {
         case ..<2: String(localized: "a moment left")
         // Limits at the half, where the rounding turns: "60 seconds", "60
@@ -52,7 +52,7 @@ nonisolated enum Display {
     /// The Finder's copy window's estimate: "About 5 minutes", capitalised
     /// to follow its "18,26 GB - ", with no "left". Seconds come in steps of
     /// five, as the Finder's do, so the line does not tick every update.
-    static func approximately(_ seconds: TimeInterval) -> String {
+    public static func approximately(_ seconds: TimeInterval) -> String {
         if seconds < 57.5 {
             let rounded = max(5, Int((seconds / 5).rounded()) * 5)
             return String(localized: "About \(rounded) seconds")
@@ -66,14 +66,14 @@ nonisolated enum Display {
     }
 
     /// Something `count` can count.
-    enum Noun { case file, folder, item, match, problem, thread }
+    public enum Noun { case file, folder, item, match, problem, thread }
 
     /// `3 files`, `1 folder`.
     ///
     /// Each phrase is a plural variation in the string catalog, so every
     /// language supplies its own forms: Polish has three ("2 pliki",
     /// "5 plików"), and a plain singular/plural pair cannot express them.
-    static func count(_ n: UInt64, _ noun: Noun) -> String {
+    public static func count(_ n: UInt64, _ noun: Noun) -> String {
         let n = Int(clamping: n)
         return switch noun {
         case .file: String(localized: "\(n) files")

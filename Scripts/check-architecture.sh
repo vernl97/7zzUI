@@ -84,10 +84,10 @@ while IFS= read -r test_file; do
             ;;
     esac
     stem=${rel%Tests.swift}
-    if [ -f "7zzUI/$stem.swift" ] || [ -f "$stem.swift" ]; then
+    base=${stem##*/}
+    if [ -f "7zzUI/$stem.swift" ] || [ -f "$stem.swift" ] || [ -f "Packages/SevenZipCore/Sources/SevenZipCore/$base.swift" ] || compgen -G "Packages/SevenZipCore/Sources/SevenZipCore/*/$base.swift" >/dev/null; then
         continue
     fi
-    base=${stem##*/}
     case "$base" in
         *+*)
             before_plus=${base%%+*}
@@ -95,7 +95,7 @@ while IFS= read -r test_file; do
                 */*) plus_candidate=${stem%/*}/$before_plus ;;
                 *) plus_candidate=$before_plus ;;
             esac
-            if [ -f "7zzUI/$plus_candidate.swift" ] || [ -f "$plus_candidate.swift" ]; then
+            if [ -f "7zzUI/$plus_candidate.swift" ] || [ -f "$plus_candidate.swift" ] || [ -f "Packages/SevenZipCore/Sources/SevenZipCore/$before_plus.swift" ] || compgen -G "Packages/SevenZipCore/Sources/SevenZipCore/*/$before_plus.swift" >/dev/null; then
                 continue
             fi
             ;;
@@ -108,11 +108,35 @@ while IFS= read -r test_file; do
 done < <(find 7zzUITests -name '*Tests.swift' -type f | sort)
 violation "tests mirror sources: 7zzUI/<Dir>/<Name>.swift ↔ 7zzUITests/<Dir>/<Name>Tests.swift (or <Name>+<Aspect>Tests.swift)" "$MATCHES"
 
-# 9. Keep Swift app/extension source files focused (<= 400 lines).
+# 9. Keep Swift source files focused (<= 400 lines across app, extensions, tests, and packages).
 #    Split large types into Type+Topic.swift or extract SwiftUI subviews.
-MATCHES=$(wc -l $(find 7zzUI 7zzUIFinder 7zzUIPreview 7zzUIThumbnail -name '*.swift' -type f | sort) 2>/dev/null \
+MATCHES=$(wc -l $(find 7zzUI 7zzUIFinder 7zzUIPreview 7zzUIThumbnail 7zzUITests Packages/SevenZipCore/Sources -name '*.swift' -type f 2>/dev/null | sort) 2>/dev/null \
     | awk '$2 != "total" && $1 > 400 { printf "%s: %d lines (limit 400)\n", $2, $1 }' || true)
-violation "Swift app/extension files must stay <= 400 lines (split into Type+Topic.swift or extract subviews)" "$MATCHES"
+violation "Swift files must stay <= 400 lines (split into Type+Topic.swift or extract subviews)" "$MATCHES"
+
+# 10. SevenZipCore stays pure Foundation (no UI/engine/app-framework imports or forbidden singletons).
+if [ -d Packages/SevenZipCore/Sources ]; then
+    MATCHES=$(grep -rnE --include='*.swift' '^\s*import\s+(SwiftUI|AppKit|Cocoa|SevenZipKit|Sparkle|QuickLook|QuickLookUI|FinderSync|UniformTypeIdentifiers)\b' Packages/SevenZipCore/Sources 2>/dev/null || true)
+    violation "SevenZipCore must stay Foundation-only (no UI, extension, or SevenZipKit imports)" "$MATCHES"
+
+    CORE_NON_PORT=$(find Packages/SevenZipCore/Sources/SevenZipCore -name '*.swift' -not -path '*/Ports/*' -type f 2>/dev/null | sort)
+    if [ -n "$CORE_NON_PORT" ]; then
+        MATCHES=$(grep -nE 'UserDefaults\.standard|NSWorkspace\.shared|NotificationCenter\.default' $CORE_NON_PORT 2>/dev/null || true)
+        violation "SevenZipCore must inject ports instead of UserDefaults.standard / NSWorkspace.shared / NotificationCenter.default outside Ports/" "$MATCHES"
+    fi
+fi
+
+# 11. SevenZipKit must remain a dynamic framework (LGPL relinking).
+if ! grep -A 25 'name = SevenZipKit;' 7zzUI.xcodeproj/project.pbxproj | grep -qF 'productType = "com.apple.product-type.framework";'; then
+    violation "SevenZipKit must remain a dynamic framework (LGPL relinking)" "7zzUI.xcodeproj/project.pbxproj: SevenZipKit productType changed"
+fi
+
+# 12. Codebase map stays fresh (Scripts/gen-map.sh).
+if [ -x Scripts/gen-map.sh ]; then
+    if ! MAP_OUT=$(Scripts/gen-map.sh --check 2>&1); then
+        violation "docs/CODEBASE_MAP.md must stay fresh (run make format or Scripts/gen-map.sh)" "$MAP_OUT"
+    fi
+fi
 
 if [ "$FAILURES" -eq 0 ]; then
     printf '✓ architecture\n'
