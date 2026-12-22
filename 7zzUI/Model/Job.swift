@@ -34,7 +34,9 @@ nonisolated struct CompressionRequest: Sendable {
 /// open — which may be one nested inside another and have no file of its own
 /// to reopen.
 nonisolated struct EntrySelection: Sendable {
-    var archive: Archive
+    /// The live archive while the job is queued or running; released when the
+    /// job ends so finished jobs do not keep its COM handler and file open.
+    var archive: Archive?
     /// The archive's name as the browser shows it.
     var archiveName: String
     /// `nil` for everything.
@@ -89,7 +91,7 @@ final class Job: Identifiable {
     }
 
     let id = UUID()
-    let request: JobRequest
+    @ObservationIgnored private(set) var request: JobRequest
     /// The archive being read, or the archive being written.
     let title: String
     let pauseGate = PauseGate()
@@ -169,6 +171,14 @@ final class Job: Identifiable {
 
     /// Set when a test finishes, healthy or not.
     var testReport: TestReport?
+
+    /// Drops the live browser archive once the job has ended, keeping only
+    /// the display metadata in its request.
+    func releaseArchive() {
+        guard case .extractEntries(var selection) = request, selection.archive != nil else { return }
+        selection.archive = nil
+        request = .extractEntries(selection)
+    }
 
     /// The archive file a browser can open for this job, if there is one.
     var browsableArchive: URL? {

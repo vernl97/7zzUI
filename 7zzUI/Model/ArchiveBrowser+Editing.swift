@@ -147,15 +147,20 @@ extension ArchiveBrowser {
             while true {
                 let activity = BrowserActivity(title: title)
                 let attempt = password
-                let result: Result<ArchiveOutcome, any Error> = await self.perform(activity) {
-                    try await editor.apply(title) { destination in
-                        try await write(level.archive, destination, attempt, activity)
+                let result: Result<(outcome: ArchiveOutcome, droppedSteps: Int), any Error> =
+                    await self.perform(activity) {
+                        try await editor.apply(title) { destination in
+                            try await write(level.archive, destination, attempt, activity)
+                        }
                     }
-                }
                 switch result {
-                case .success:
+                case .success(let applied):
                     await self.reopen(password: password)
-                    self.registerHistory(title, back: true)
+                    if applied.droppedSteps > 0 {
+                        self.rebuildHistoryActions(from: editor)
+                    } else {
+                        self.registerHistory(title, back: true)
+                    }
                     return
                 case .failure(ArchiveEditError.folderNotWritable(let folder)):
                     guard let interaction = self.interaction,
@@ -224,6 +229,28 @@ extension ArchiveBrowser {
             Task { await browser.history(back: back) }
         }
         undoManager.setActionName(title)
+    }
+
+    /// Re-registers the surviving undo steps after the editor dropped its
+    /// oldest snapshot, so the menu never offers an action with no step left.
+    private func rebuildHistoryActions(from editor: ArchiveEditor) {
+        guard let undoManager else { return }
+        // Commit any open event group first: removeAllActions(withTarget:)
+        // leaves actions behind while a group is still open.
+        while undoManager.groupingLevel > 0 {
+            undoManager.endUndoGrouping()
+        }
+        undoManager.removeAllActions(withTarget: self)
+        // Each surviving step must be its own undo group; otherwise one Undo
+        // would replay every step at once instead of the newest one.
+        let groupsByEvent = undoManager.groupsByEvent
+        undoManager.groupsByEvent = false
+        defer { undoManager.groupsByEvent = groupsByEvent }
+        for step in editor.undoSteps {
+            undoManager.beginUndoGrouping()
+            registerHistory(step.title, back: true)
+            undoManager.endUndoGrouping()
+        }
     }
 
     /// Reads the archive again after the file under it changed. The stack

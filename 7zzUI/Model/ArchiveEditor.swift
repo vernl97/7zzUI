@@ -33,25 +33,38 @@ nonisolated enum ArchiveEditError: LocalizedError {
 
 @MainActor
 final class ArchiveEditor {
+    /// How much undo history is kept. The newest step is always kept, however
+    /// big it is; only older snapshots are dropped.
+    struct Limits: Sendable, Equatable {
+        var maximumSteps: Int
+        var maximumBytes: UInt64
+
+        static let standard = Limits(maximumSteps: 20, maximumBytes: 512 * 1024 * 1024)
+    }
+
     /// One edit that can be taken back, or put back.
     struct Step {
         /// "Delete 3 Items", as the Edit menu will say it.
         let title: String
         /// The archive as it was on the other side of this step.
         let snapshot: URL
+        /// Size of the snapshot file, measured off the main thread.
+        let byteCount: UInt64
     }
 
     let url: URL
     private let snapshots: URL
+    private let limits: Limits
     private(set) var undoSteps: [Step] = []
     private(set) var redoSteps: [Step] = []
 
     /// `scratch` is the browser window's folder, and goes with it: an undo
     /// history outliving the window that shows it would be undo nobody can
     /// reach.
-    init(url: URL, scratch: URL) {
+    init(url: URL, scratch: URL, limits: Limits = .standard) {
         self.url = url
         snapshots = scratch.appending(component: "undo", directoryHint: .isDirectory)
+        self.limits = limits
         assert(
             !url.lastPathComponent.isEmpty && url.lastPathComponent != "/",
             "ArchiveEditor.init for \(url.path); an archive needs a file name to snapshot by")
@@ -65,7 +78,7 @@ final class ArchiveEditor {
     func apply(
         _ title: String,
         write: (URL) async throws -> ArchiveOutcome
-    ) async throws -> ArchiveOutcome {
+    ) async throws -> (outcome: ArchiveOutcome, droppedSteps: Int) {
         let incoming = try temporarySibling()
         let outcome: ArchiveOutcome
         do {
@@ -78,8 +91,9 @@ final class ArchiveEditor {
         // The snapshot can fail too (disk full, copy error); the finished
         // `incoming` file must not be left beside the person's archive then.
         let snapshot: URL
+        let snapshotBytes: UInt64
         do {
-            snapshot = try await snapshotOfCurrent()
+            (snapshot, snapshotBytes) = try await snapshotOfCurrent()
         } catch {
             try? FileManager.default.removeItem(at: incoming)
             throw error
@@ -91,16 +105,36 @@ final class ArchiveEditor {
             discard(snapshot)
             throw error
         }
-        undoSteps.append(Step(title: title, snapshot: snapshot))
+        undoSteps.append(Step(title: title, snapshot: snapshot, byteCount: snapshotBytes))
         clear(&redoSteps)
+        let dropped = trimUndoSteps()
         assert(
             undoSteps.last?.snapshot == snapshot,
             "ArchiveEditor.apply; the edit just made must be the step undo() takes")
         assert(redoSteps.isEmpty, "ArchiveEditor.apply; a new edit leaves nothing to redo")
         assert(
-            Set(undoSteps.map(\.snapshot)).count == undoSteps.count,
+            Set((undoSteps + redoSteps).map(\.snapshot)).count == undoSteps.count + redoSteps.count,
             "ArchiveEditor.apply; two steps sharing one snapshot would discard each other's copy")
-        return outcome
+        return (outcome, dropped)
+    }
+
+    /// Drops the oldest snapshots while the history is over either cap. The
+    /// newest step is always kept, however big it is.
+    private func trimUndoSteps() -> Int {
+        var dropped = 0
+        let maximumSteps = max(1, limits.maximumSteps)
+        while undoSteps.count > maximumSteps
+            || (undoSteps.count > 1
+                && undoSteps.reduce(UInt64(0), { $0 + $1.byteCount }) > limits.maximumBytes)
+        {
+            let step = undoSteps.removeFirst()
+            discard(step.snapshot)
+            dropped += 1
+        }
+        assert(
+            undoSteps.last?.snapshot != nil,
+            "ArchiveEditor.trimUndoSteps; trimming must leave the newest step")
+        return dropped
     }
 
     var canUndo: Bool { !undoSteps.isEmpty }
@@ -138,9 +172,9 @@ final class ArchiveEditor {
         // Checked first: if the folder is not writable there is nothing to
         // swap, and a snapshot taken beforehand would be left behind.
         let incoming = try temporarySibling()
-        let present: URL
+        let presentSnapshot: (url: URL, bytes: UInt64)
         do {
-            present = try await snapshotOfCurrent()
+            presentSnapshot = try await snapshotOfCurrent()
         } catch {
             try? FileManager.default.removeItem(at: incoming)
             throw error
@@ -150,7 +184,7 @@ final class ArchiveEditor {
             try swapIn(incoming)
         } catch {
             try? FileManager.default.removeItem(at: incoming)
-            discard(present)
+            discard(presentSnapshot.url)
             throw error
         }
         assert(
@@ -158,7 +192,8 @@ final class ArchiveEditor {
             "ArchiveEditor.step(back: \(back)); snapshots must be unique, or discarding one step would delete another's copy"
         )
         discard(step.snapshot)
-        let reverse = Step(title: step.title, snapshot: present)
+        let reverse = Step(
+            title: step.title, snapshot: presentSnapshot.url, byteCount: presentSnapshot.bytes)
         if back {
             undoSteps.removeLast()
             redoSteps.append(reverse)
@@ -170,7 +205,7 @@ final class ArchiveEditor {
             undoSteps.count + redoSteps.count == stepCount,
             "ArchiveEditor.step(back: \(back)); stepping moves one step across, never creates or drops one")
         assert(
-            back ? redoSteps.last?.snapshot == present : undoSteps.last?.snapshot == present,
+            back ? redoSteps.last?.snapshot == presentSnapshot.url : undoSteps.last?.snapshot == presentSnapshot.url,
             "ArchiveEditor.step(back: \(back)); the state just left must be saved for the return trip")
         assert(
             back ? redoSteps.last?.title == step.title : undoSteps.last?.title == step.title,
@@ -196,28 +231,33 @@ final class ArchiveEditor {
         return sibling
     }
 
-    private func snapshotOfCurrent() async throws -> URL {
+    private func snapshotOfCurrent() async throws -> (url: URL, bytes: UInt64) {
         let snapshot = snapshots.appending(component: UUID().uuidString, directoryHint: .isDirectory)
             .appending(component: url.lastPathComponent)
         try FileManager.default.createDirectory(
             at: snapshot.deletingLastPathComponent(),
             withIntermediateDirectories: true)
-        try await clone(url, to: snapshot)
+        let bytes = try await clone(url, to: snapshot)
         assert(
             snapshot.lastPathComponent == url.lastPathComponent,
             "ArchiveEditor.snapshotOfCurrent; a snapshot keeps the archive's name inside its own folder")
         assert(
             snapshot.deletingLastPathComponent().deletingLastPathComponent() == snapshots,
             "ArchiveEditor.snapshotOfCurrent; snapshots live under the undo folder discardHistory removes")
-        return snapshot
+        return (snapshot, bytes)
     }
 
     /// `copyItem` clones on APFS and copies elsewhere. Off the main actor,
-    /// because elsewhere can take a while.
-    private func clone(_ source: URL, to destination: URL) async throws {
+    /// because elsewhere can take a while. Returns the snapshot's byte size,
+    /// measured there too.
+    @discardableResult
+    private func clone(_ source: URL, to destination: URL) async throws -> UInt64 {
         assert(source != destination, "ArchiveEditor.clone; copying a file onto itself can only fail")
-        try await Task.detached(priority: .userInitiated) {
+        return try await Task.detached(priority: .userInitiated) {
             try FileManager.default.copyItem(at: source, to: destination)
+            let attributes = try? FileManager.default.attributesOfItem(
+                atPath: destination.path(percentEncoded: false))
+            return (attributes?[.size] as? NSNumber)?.uint64Value ?? 0
         }.value
     }
 

@@ -40,10 +40,13 @@ extension ArchiveBrowser {
         if readers == 0 {
             if isClosing {
                 removeScratchWhenIdle()
-            } else if !deferredDeletions.isEmpty {
-                let folders = deferredDeletions
-                deferredDeletions = []
-                Task.detached { for folder in folders { try? FileManager.default.removeItem(at: folder) } }
+            } else {
+                if !deferredDeletions.isEmpty {
+                    let folders = deferredDeletions
+                    deferredDeletions = []
+                    Task.detached { for folder in folders { try? FileManager.default.removeItem(at: folder) } }
+                }
+                evictExtractedIfNeeded()
             }
         }
     }

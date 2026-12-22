@@ -140,12 +140,29 @@ final class ArchiveBrowser {
     /// window does.
     let scratch: URL
     /// Level id + node id → extracted copy, so a second look is instant.
-    var extracted: [String: URL] = [:]
+    var extracted: [String: ExtractedCopy] = [:]
     /// Password retrieved from Keychain when opening the root archive, so a
     /// later entry-level failure on an unencrypted-header archive can drop it.
     var loadedKeychainPassword: String?
     /// Scratch subfolders queued for deletion once active drags finish reading.
     var deferredDeletions: [URL] = []
+    /// Copies handed to another app; eviction never deletes their files.
+    @ObservationIgnored var openedExternally: Set<URL> = []
+    /// Copies being gathered for one Quick Look session, protected from eviction.
+    @ObservationIgnored var protectedExtracted: Set<URL> = []
+    @ObservationIgnored var extractedUseSequence: UInt64 = 0
+    /// How many previewed copies are kept, and how many bytes they may use.
+    nonisolated static let defaultExtractedLimit = 24
+    nonisolated static let defaultExtractedByteLimit: UInt64 = 512 * 1024 * 1024
+    let extractedLimit: Int
+    let extractedByteLimit: UInt64
+    let editorLimits: ArchiveEditor.Limits
+
+    struct ExtractedCopy {
+        let url: URL
+        let byteCount: UInt64
+        var useSequence: UInt64
+    }
 
     /// Drags in flight, each still reading a file from the scratch folder.
     var readers = 0
@@ -155,12 +172,18 @@ final class ArchiveBrowser {
 
     init(
         url: URL, preferences: Preferences, queue: JobQueue,
-        interaction: (any JobInteraction)? = nil
+        interaction: (any JobInteraction)? = nil,
+        extractedLimit: Int = ArchiveBrowser.defaultExtractedLimit,
+        extractedByteLimit: UInt64 = ArchiveBrowser.defaultExtractedByteLimit,
+        editorLimits: ArchiveEditor.Limits = .standard
     ) {
         self.url = url
         self.preferences = preferences
         self.queue = queue
         self.interaction = interaction
+        self.extractedLimit = extractedLimit
+        self.extractedByteLimit = extractedByteLimit
+        self.editorLimits = editorLimits
         scratch = Self.scratchRoot.appending(component: UUID().uuidString, directoryHint: .isDirectory)
     }
 

@@ -92,10 +92,16 @@ nonisolated enum EntryFilter: String, CaseIterable, Identifiable, Sendable {
             return cached
         }
         let kind = ExtensionKind(utType: UTType(filenameExtension: ext))
-        extensionKinds.withLock { $0[ext] = kind }
+        extensionKinds.withLock { cache in
+            if cache.count < Self.extensionKindLimit {
+                cache[ext] = kind
+            }
+        }
         return kind
     }
 
+    /// Bound on remembered extensions, like the display cache's.
+    nonisolated static let extensionKindLimit = 2048
     private static let extensionKinds = OSAllocatedUnfairLock<[String: ExtensionKind]>(uncheckedState: [:])
 
     /// The filter-relevant conformances of one extension's type. An unknown
