@@ -141,6 +141,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        #if DEBUG
+            // The tests run inside the app, whose icon is in the Dock like any
+            // other: quitting it there failed the run part way through. XCTest
+            // is only loaded for a test run, which ends without asking here.
+            if NSClassFromString("XCTestCase") != nil { return .terminateCancel }
+        #endif
         let queue = AppModel.shared.queue
         guard queue.isBusy else { return .terminateNow }
 
