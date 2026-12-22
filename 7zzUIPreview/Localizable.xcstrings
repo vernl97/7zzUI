@@ -278,6 +278,52 @@
         }
       }
     },
+    "Reading this archive took too long. Open it in 7zzUI to see its files." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Lesen dieses Archivs hat zu lange gedauert. Öffne es in 7zzUI, um die Dateien zu sehen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lectura de este archivo comprimido ha tardado demasiado. Ábrelo en 7zzUI para ver sus archivos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lecture de cette archive a pris trop de temps. Ouvrez-la dans 7zzUI pour voir ses fichiers."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lettura di questo archivio ha richiesto troppo tempo. Aprilo in 7zzUI per vedere i file."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het lezen van dit archief duurde te lang. Open het in 7zzUI om de bestanden te bekijken."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odczyt tego archiwum trwał zbyt długo. Otwórz je w 7zzUI, aby zobaczyć pliki."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A leitura deste arquivo demorou demasiado. Abra-o no 7zzUI para ver os ficheiros."
+          }
+        }
+      }
+    },
     "Showing %lld of %lld entries — open in 7zzUI to browse all" : {
       "localizations" : {
         "de" : {

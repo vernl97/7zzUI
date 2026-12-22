@@ -83,6 +83,7 @@ struct ArchivePreviewTests {
         let path = (components + ["leaf.txt"]).joined(separator: "/")
         let tree = ArchivePreviewTree(entries: [entry(0, path, size: 42)])
         #expect(tree.nodes.count == ArchivePreviewTree.maximumDepth + 1)
+        #expect(tree.nodes[1].name == "folder")
         #expect(tree.nodes[0].fileCount == 1)
         #expect(tree.nodes[0].totalSize == 42)
 
@@ -92,16 +93,17 @@ struct ArchivePreviewTests {
         #expect(leaf.size == 42)
     }
 
-    @Test func nodeCapRollsBackPartialEntries() {
+    @Test func pastTheFolderLimitPathsAreShortenedAndNothingIsLost() {
         let entries = [
             entry(0, "a/file1.txt", size: 7),
             entry(1, "b/c/file2.txt", size: 11),
+            entry(2, "a/file3.txt", size: 13),
         ]
-        let tree = ArchivePreviewTree(entries: entries, maximumNodes: 4)
-        #expect(tree.nodes.count == 3)
-        #expect(tree.nodes[0].fileCount == 1)
-        #expect(tree.nodes[0].totalSize == 7)
-        #expect(tree.nodes[0].children.count == 1)
-        #expect(tree.nodes[tree.nodes[0].children[0]].name == "a")
+        let tree = ArchivePreviewTree(entries: entries, maximumFolders: 1)
+        let root = tree.nodes[tree.rootIndex]
+        #expect(root.children.map { tree.nodes[$0].name } == ["a", "b/c/file2.txt"])
+        #expect(root.fileCount == 3)
+        #expect(root.totalSize == 31)
+        #expect(tree.nodes[root.children[0]].fileCount == 2, "a folder already there is still used")
     }
 }

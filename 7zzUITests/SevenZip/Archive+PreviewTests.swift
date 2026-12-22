@@ -107,6 +107,31 @@ final class ArchivePreviewTests: XCTestCase {
         }
     }
 
+    /// Thousands of entries: a cancel that comes after the archive has opened,
+    /// while its entries are being read, still stops it.
+    func testPreviewListingCanBeCancelledWhileReadingEntries() throws {
+        let url = fixtures.path("many.tar")
+        let names = (0..<10_000).map { "file-\($0)" }
+        try makeTar(names.map { TarEntry(name: $0, data: Data()) }).write(to: url)
+        func list(cancelAfter limit: Int) throws -> (listing: SZKPreviewListing, checks: Int) {
+            var checks = 0
+            let listing = try SZKArchive.previewListing(
+                at: url, maximumSorted: 100, maximumRows: 10, passwordProvider: nil,
+                isCancelled: {
+                    checks += 1
+                    return checks > limit
+                })
+            return (listing, checks)
+        }
+        let whole = try list(cancelAfter: .max)
+        XCTAssertEqual(whole.listing.entryCount, 10_000)
+        XCTAssertEqual(whole.listing.entries.map(\.path), Array(names.prefix(10)))
+        // The last check belongs to the entries, not to opening the archive.
+        XCTAssertThrowsError(try list(cancelAfter: whole.checks - 1)) {
+            XCTAssertEqual($0.sevenZipCode, .cancelled)
+        }
+    }
+
     func testPreviewListingReportsPasswordRequired() throws {
         let url = fixtures.path("locked-preview.7z")
         try createArchive(at: url, format: "7z", password: "hunter2", encryptsHeader: true)

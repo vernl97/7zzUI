@@ -105,10 +105,8 @@ using OpenProgressHandler = std::function<bool(std::uint64_t files, std::uint64_
 /// everything else stays at its default.
 struct PreviewListing {
     Text formatName;
-    std::uint32_t formatIndex = 0;
     bool hasPhysicalSize = false;
     std::uint64_t physicalSize = 0;
-    bool headerEncrypted = false;
 
     /// Every entry, files and folders alike.
     std::uint64_t entryCount = 0;
@@ -282,8 +280,8 @@ public:
                                          Result &result);
 
     /// Reads a bounded preview listing from `path`, then closes the archive
-    /// before returning. Cancellation is checked during opening and between
-    /// every entry.
+    /// before returning. Cancellation is checked while opening and every few
+    /// thousand entries after that.
     static Result ReadPreviewListing(const std::string &path,
                                      std::uint32_t maximumSorted,
                                      std::uint32_t maximumRows,

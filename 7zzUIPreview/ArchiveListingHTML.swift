@@ -198,12 +198,15 @@ struct ArchiveListingHTML {
             if let cached = cache.object(forKey: key as NSString) {
                 return cached as String
             }
-            if let resolved = UTType(filenameExtension: ext), resolved.isDeclared,
-                !resolved.isDynamic
+            // An extension no app declares or opens gets the blank page. Its
+            // icon is slow to draw (about 9 ms), and an archive can hold
+            // hundreds of made-up extensions. One that some app opens keeps
+            // that app's document icon, declared or not.
+            if let type = UTType(filenameExtension: ext),
+                !type.isDynamic || NSWorkspace.shared.urlForApplication(toOpen: type) != nil
             {
-                return cached(key, type: resolved)
+                return cached(key, type: type)
             }
-            // Unknown or dynamic extensions share the generic data icon.
             let uri = cached("file:", type: .data)
             cache.setObject(uri as NSString, forKey: key as NSString, cost: uri.utf8.count)
             return uri

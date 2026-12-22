@@ -299,6 +299,29 @@ private:
     bool cancelled_ = false;
 };
 
+/// Opens `filePath`, or `stream` under that name when there is one, letting
+/// the engine work out the format.
+HRESULT OpenLink(CArchiveLink &link, CCodecs *codecs, const UString &filePath, IInStream *stream,
+                 COpenCallback &callback)
+{
+    const CObjectVector<COpenType> types;   // empty: let the engine sniff the format
+    const CIntVector excludedFormats;
+    // COpenOptions leaves `props` uninitialised -- its constructor sets every
+    // other pointer to NULL but not this one, and every upstream caller
+    // assigns it. Reading it unset is a crash inside Open, not a null check.
+    const CObjectVector<CProperty> noProperties;
+
+    COpenOptions options;
+    options.props = &noProperties;
+    options.codecs = codecs;
+    options.types = &types;
+    options.excludedFormats = &excludedFormats;
+    options.stdInMode = false;
+    options.stream = stream;
+    options.filePath = filePath;
+    return link.Open_Strict(options, &callback);
+}
+
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -324,23 +347,7 @@ std::unique_ptr<Archive> Archive::Open(const std::string &path,
     auto impl = std::make_unique<Impl>();
     COpenCallback callback (password, progress);
 
-    CObjectVector<COpenType> types;   // empty: let the engine sniff the format
-    CIntVector excludedFormats;
-    // COpenOptions leaves `props` uninitialised -- its constructor sets every
-    // other pointer to NULL but not this one, and every upstream caller
-    // assigns it. Reading it unset is a crash inside Open, not a null check.
-    const CObjectVector<CProperty> noProperties;
-
-    COpenOptions options;
-    options.props = &noProperties;
-    options.codecs = codecs;
-    options.types = &types;
-    options.excludedFormats = &excludedFormats;
-    options.stdInMode = false;
-    options.stream = nullptr;
-    options.filePath = GetUnicodeString(path.c_str(), CP_UTF8);
-
-    const HRESULT hr = impl->link.Open_Strict(options, &callback);
+    const HRESULT hr = OpenLink(impl->link, codecs, GetUnicodeString(path.c_str(), CP_UTF8), nullptr, callback);
     if (hr != S_OK) {
         result = ResultFromHRESULT(hr, callback.PasswordWasAsked, callback.PasswordWasSupplied,
                                    callback.PasswordUnavailable);
@@ -370,36 +377,20 @@ Result Archive::ReadPreviewListing(const std::string &path,
     auto impl = std::make_unique<Impl>();
     COpenCallback callback(password, progress);
 
-    CObjectVector<COpenType> types;   // empty: let the engine sniff the format
-    CIntVector excludedFormats;
-    const CObjectVector<CProperty> noProperties;   // see Open: must be set
-
-    COpenOptions options;
-    options.props = &noProperties;
-    options.codecs = codecs;
-    options.types = &types;
-    options.excludedFormats = &excludedFormats;
-    options.stdInMode = false;
-    options.stream = nullptr;
-    options.filePath = GetUnicodeString(path.c_str(), CP_UTF8);
-
-    const HRESULT hr = impl->link.Open_Strict(options, &callback);
+    const HRESULT hr = OpenLink(impl->link, codecs, GetUnicodeString(path.c_str(), CP_UTF8), nullptr, callback);
     if (hr != S_OK) {
         return ResultFromHRESULT(hr, callback.PasswordWasAsked, callback.PasswordWasSupplied,
                                  callback.PasswordUnavailable);
     }
 
-    const bool headerEncrypted = callback.PasswordWasAsked && callback.PasswordWasSupplied;
     const CArc *arc = impl->link.GetArc();
     IInArchive *inArchive = arc->Archive;
 
     if (arc->FormatIndex >= 0) {
-        listing.formatIndex = static_cast<std::uint32_t>(arc->FormatIndex);
         listing.formatName = TextFromUString(codecs->Formats[(unsigned)arc->FormatIndex].Name);
     }
     listing.hasPhysicalSize = arc->PhySize_Defined;
     listing.physicalSize = arc->PhySize;
-    listing.headerEncrypted = headerEncrypted;
 
     UInt32 count = 0;
     if (inArchive->GetNumberOfItems(&count) != S_OK) {
@@ -411,13 +402,13 @@ Result Archive::ReadPreviewListing(const std::string &path,
     listing.entryCount = count;
 
     const bool sorted = count <= maximumSorted;
-    const std::uint32_t materialized =
-        sorted ? count : std::min<std::uint32_t>(count, maximumRows);
+    const std::uint32_t materialized = sorted ? count : std::min(count, maximumRows);
+    // Not trusted further than Finish trusts it: `count` is what the header claims.
     listing.entries.reserve(std::min<std::uint32_t>(materialized, 1u << 20));
 
     UString itemPath;
     for (UInt32 i = 0; i < count; i++) {
-        if (progress && !progress(i, count)) {
+        if (progress && (i & 0xFFF) == 0 && !progress(i, count)) {
             Result result;
             result.status = Status::cancelled;
             return result;
@@ -504,20 +495,7 @@ std::unique_ptr<Archive> Archive::OpenEntry(std::uint32_t index,
     auto impl = std::make_unique<Impl>();
     COpenCallback callback (password, progress);
 
-    CObjectVector<COpenType> types;
-    CIntVector excludedFormats;
-    const CObjectVector<CProperty> noProperties;   // see Open: must be set
-
-    COpenOptions options;
-    options.props = &noProperties;
-    options.codecs = codecs;
-    options.types = &types;
-    options.excludedFormats = &excludedFormats;
-    options.stdInMode = false;
-    options.stream = stream;
-    options.filePath = itemPath;
-
-    const HRESULT hr = impl->link.Open_Strict(options, &callback);
+    const HRESULT hr = OpenLink(impl->link, codecs, itemPath, stream, callback);
     if (hr != S_OK) {
         result = ResultFromHRESULT(hr, callback.PasswordWasAsked, callback.PasswordWasSupplied,
                                    callback.PasswordUnavailable);

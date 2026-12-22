@@ -62,7 +62,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// Every entry is visited for the whole-archive totals, but only the
 /// displayed fields are kept: all entries when the archive has at most
 /// `maximumSorted`, otherwise only the first `maximumRows` in archive order.
-/// `isCancelled` is checked while opening and between every entry.
+/// `isCancelled` is polled while opening and while the entries are read.
 + (nullable SZKPreviewListing *)previewListingAtURL:(NSURL *)url
                                      maximumSorted:(NSUInteger)maximumSorted
                                         maximumRows:(NSUInteger)maximumRows

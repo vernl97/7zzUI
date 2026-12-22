@@ -22,10 +22,11 @@ public struct ArchivePreviewTree: Sendable {
         public internal(set) var totalSize: UInt64
     }
 
-    /// How deep the tree may go before the remaining path is collapsed into
-    /// one name, and how many nodes it may hold.
+    /// How deep folders may nest, and how many the page may hold. Past either
+    /// limit the rest of a path becomes one row named after all of it, so a
+    /// crafted archive cannot blow up the page and no entry goes missing.
     public static let maximumDepth = 64
-    public static let maximumNodes = ArchivePreview.maximumRows * maximumDepth + 1
+    public static let maximumFolders = 4_000
 
     public private(set) var nodes: [Node]
 
@@ -35,80 +36,51 @@ public struct ArchivePreviewTree: Sendable {
     public init(
         entries: [ArchivePreviewEntry],
         maximumDepth: Int = ArchivePreviewTree.maximumDepth,
-        maximumNodes: Int = ArchivePreviewTree.maximumNodes
+        maximumFolders: Int = ArchivePreviewTree.maximumFolders
     ) {
-        let depthCap = max(1, maximumDepth)
-        let nodeCap = max(1, maximumNodes)
         var nodes: [Node] = [
             Node(
                 name: "", isDirectory: true, size: nil, modificationDate: nil, isEncrypted: false,
                 children: [], fileCount: 0, totalSize: 0)
         ]
         var childrenByName: [[String: Int]] = [[:]]
+        var folders = 0
+
+        /// The child of `parent` with this name, made when there is none yet.
+        func child(_ name: String, of parent: Int) -> Int {
+            if let existing = childrenByName[parent][name] { return existing }
+            let node = nodes.count
+            nodes.append(
+                Node(
+                    name: name, isDirectory: false, size: nil, modificationDate: nil,
+                    isEncrypted: false, children: [], fileCount: 0, totalSize: 0))
+            childrenByName.append([:])
+            nodes[parent].children.append(node)
+            childrenByName[parent][name] = node
+            return node
+        }
 
         for entry in entries {
-            let components = entry.path.split(separator: "/", omittingEmptySubsequences: true)
-            guard !components.isEmpty else { continue }
-            let startCount = nodes.count
-            var created: [(parent: Int, index: Int, name: String)] = []
+            // `/` never reaches a name, except in a path cut short below.
+            var rest = entry.path.split(separator: "/", omittingEmptySubsequences: true)[...]
+            guard !rest.isEmpty else { continue }
             var parent = 0
-            var failed = false
-            var offset = 0
-            while offset < components.count {
-                let isLeaf: Bool
-                let name: String
-                if offset >= depthCap - 1 && offset < components.count - 1 {
-                    name = components[offset...].joined(separator: "/")
-                    isLeaf = true
-                } else {
-                    name = String(components[offset])
-                    isLeaf = offset == components.count - 1
-                }
-
-                let node: Int
-                if let existing = childrenByName[parent][name] {
-                    node = existing
-                } else {
-                    if nodes.count >= nodeCap {
-                        failed = true
-                        break
-                    }
-                    node = nodes.count
-                    nodes.append(
-                        Node(
-                            name: name, isDirectory: !isLeaf || entry.isDirectory, size: nil,
-                            modificationDate: nil, isEncrypted: false, children: [], fileCount: 0,
-                            totalSize: 0))
-                    childrenByName.append([:])
-                    nodes[parent].children.append(node)
-                    childrenByName[parent][name] = node
-                    created.append((parent, node, name))
-                }
-
-                if isLeaf {
-                    nodes[node].isDirectory = entry.isDirectory
-                    nodes[node].size = entry.size
-                    nodes[node].modificationDate = entry.modificationDate
-                    nodes[node].isEncrypted = entry.isEncrypted
-                    break
-                }
-                nodes[node].isDirectory = true
-                parent = node
-                offset += 1
+            var depth = 1
+            while rest.count > 1, depth < maximumDepth {
+                let name = String(rest[rest.startIndex])
+                let isNew = childrenByName[parent][name] == nil
+                if isNew, folders >= maximumFolders { break }
+                folders += isNew ? 1 : 0
+                parent = child(name, of: parent)
+                nodes[parent].isDirectory = true
+                rest.removeFirst()
+                depth += 1
             }
-
-            if failed {
-                for item in created.reversed() {
-                    if nodes[item.parent].children.last == item.index {
-                        nodes[item.parent].children.removeLast()
-                    } else {
-                        nodes[item.parent].children.removeAll { $0 == item.index }
-                    }
-                    childrenByName[item.parent].removeValue(forKey: item.name)
-                }
-                nodes.removeLast(nodes.count - startCount)
-                childrenByName.removeLast(childrenByName.count - startCount)
-            }
+            let leaf = child(rest.joined(separator: "/"), of: parent)
+            nodes[leaf].isDirectory = entry.isDirectory
+            nodes[leaf].size = entry.size
+            nodes[leaf].modificationDate = entry.modificationDate
+            nodes[leaf].isEncrypted = entry.isEncrypted
         }
 
         // Every child has a larger index than its parent, so one reverse pass

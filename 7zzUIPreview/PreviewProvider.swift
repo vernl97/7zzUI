@@ -38,7 +38,9 @@ struct ArchiveListing {
 
     /// A preview that has not finished reading by now is not worth waiting
     /// for; Quick Look would rather show a reason than spin forever.
-    static let timeout: TimeInterval = 15
+    static let timeout: TimeInterval = 30
+
+    private struct TimedOut: Error {}
 
     /// Builds the page, doing the archive read before any reply exists.
     /// Throws `CancellationError` when the task is cancelled; archive errors
@@ -63,20 +65,17 @@ struct ArchiveListing {
         } catch is CancellationError {
             throw CancellationError()
         } catch {
-            let reason: String
-            if let urlError = error as? URLError, urlError.code == .timedOut {
-                reason = URLError(.timedOut).localizedDescription
-            } else if let error = error as NSError?,
-                error.domain == SZKErrorDomain,
-                error.code == SZKError.Code.passwordRequired.rawValue
-            {
-                reason = String(
-                    localized:
-                        "The list of files is encrypted. Open the archive in 7zzUI to enter the password."
-                )
-            } else {
-                reason = error.localizedDescription
-            }
+            let reason =
+                if error is TimedOut {
+                    String(localized: "Reading this archive took too long. Open it in 7zzUI to see its files.")
+                } else if (error as NSError).domain == SZKErrorDomain,
+                    (error as NSError).code == SZKError.Code.passwordRequired.rawValue
+                {
+                    String(
+                        localized: "The list of files is encrypted. Open the archive in 7zzUI to enter the password.")
+                } else {
+                    error.localizedDescription
+                }
             return ArchiveListingHTML(
                 title: title,
                 summary: ArchiveListingFormat.escape(reason),
@@ -156,7 +155,7 @@ struct ArchiveListing {
                             nsError.domain == SZKErrorDomain,
                             nsError.code == SZKError.Code.cancelled.rawValue
                         {
-                            continuation.resume(throwing: URLError(.timedOut))
+                            continuation.resume(throwing: TimedOut())
                         } else {
                             continuation.resume(throwing: error)
                         }
