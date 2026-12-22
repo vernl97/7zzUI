@@ -18,10 +18,20 @@ extension JobQueue {
         _ archiveURL: URL, placement: ExtractPlacement = .preference,
         for job: Job
     ) async throws -> (ArchiveOutcome, URL) {
-        let scoped = archiveURL.startAccessingSecurityScopedResource()
-        defer { if scoped { archiveURL.stopAccessingSecurityScopedResource() } }
+        try await withSecurityScopedAccess(to: [archiveURL], scope: securityScope) {
+            try await performExtraction(archiveURL, placement: placement, for: job)
+        }
+    }
+
+    private func performExtraction(
+        _ archiveURL: URL, placement: ExtractPlacement,
+        for job: Job
+    ) async throws -> (ArchiveOutcome, URL) {
         let archiveQuarantine =
-            preferences.inheritsQuarantineFromDownloads ? Quarantine.properties(of: archiveURL) : nil
+            preferences.inheritsQuarantineFromDownloads
+            ? await Task.detached(priority: .utility) {
+                Quarantine.properties(of: archiveURL)
+            }.value : nil
 
         var password = preferences.offersKeychain ? await PasswordStore.load(for: archiveURL) : nil
         let loaded = password
@@ -95,7 +105,8 @@ extension JobQueue {
                 // While the security scope is still open: the archive is the
                 // resource, and moving it after `defer` ran may be denied.
                 if trashesSourceArchive(after: outcome) {
-                    trashSourceArchiveIfPresent(archiveURL, volumes: archive.additionalVolumeURLs)
+                    await trashSourceArchiveIfPresent(
+                        archiveURL, volumes: archive.additionalVolumeURLs)
                 }
                 return (outcome, target.result)
             } catch  where error.isPasswordProblem {
@@ -121,18 +132,26 @@ extension JobQueue {
         preferences.trashesArchiveAfterExtracting && outcome.entryErrors.isEmpty
     }
 
-    /// Check-and-trash happens synchronously on the main actor, so two jobs
-    /// finishing an extraction of the same archive cannot both move it.
+    /// One job at a time per archive, so two jobs finishing an extraction of
+    /// the same archive cannot both move it. The filesystem work runs off the
+    /// main actor and is awaited, so the job does not count as finished until
+    /// the archive has left.
     ///
     /// A split archive goes as the set it is: without its first volume the
     /// rest is neither an archive nor anything the person can use.
-    func trashSourceArchiveIfPresent(_ archiveURL: URL, volumes: [URL] = []) {
-        for url in [archiveURL] + volumes
-        where FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) {
-            // The first volume is the one later runs open: if it has to
-            // stay, so does everything it needs.
-            do { try trashItem(url) } catch { return }
-        }
+    func trashSourceArchiveIfPresent(_ archiveURL: URL, volumes: [URL] = []) async {
+        let key = archiveURL.standardizedFileURL.path(percentEncoded: false)
+        guard trashingArchives.insert(key).inserted else { return }
+        defer { trashingArchives.remove(key) }
+        let trash = trashItem
+        await Task.detached(priority: .userInitiated) {
+            for url in [archiveURL] + volumes
+            where FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) {
+                // The first volume is the one later runs open: if it has to
+                // stay, so does everything it needs.
+                do { try trash(url) } catch { return }
+            }
+        }.value
     }
 
     /// Entries a browser picked, from the archive it already has open. No
@@ -143,7 +162,7 @@ extension JobQueue {
     ) async throws -> (ArchiveOutcome, URL) {
         guard let archive = selection.archive else { throw CancellationError() }
         var folder = selection.destination
-        if !FolderAccess.shared.prepare(folder) {
+        if !(await FolderAccess.shared.prepare(folder)) {
             job.note = String(localized: "Waiting for a destination")
             guard
                 let chosen = await interaction?.askWritableFolder(

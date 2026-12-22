@@ -18,15 +18,18 @@ extension JobQueue {
         _ request: CompressionRequest,
         for job: Job
     ) async throws -> (ArchiveOutcome, URL) {
-        var scoped: [URL] = []
-        for source in request.sources where source.startAccessingSecurityScopedResource() {
-            scoped.append(source)
+        try await withSecurityScopedAccess(to: request.sources, scope: securityScope) {
+            try await performCompression(request, for: job)
         }
-        defer { for url in scoped { url.stopAccessingSecurityScopedResource() } }
+    }
 
+    private func performCompression(
+        _ request: CompressionRequest,
+        for job: Job
+    ) async throws -> (ArchiveOutcome, URL) {
         var output = request.output
         let folder = output.deletingLastPathComponent()
-        if !FolderAccess.shared.prepare(folder) {
+        if !(await FolderAccess.shared.prepare(folder)) {
             job.note = String(localized: "Waiting for a destination")
             guard
                 let chosen = await interaction?.askWritableFolder(
@@ -45,11 +48,11 @@ extension JobQueue {
         // is whole, so a failed or cancelled job leaves the old archive alone.
         // Split output never lands on the chosen name itself, so it always
         // steps aside.
-        let replacing =
-            request.replacesExisting && request.volumeSize == 0
-            && output == request.output
-            && FileManager.default.fileExists(atPath: output.path(percentEncoded: false))
         let destination = output
+        let replaces =
+            request.replacesExisting && request.volumeSize == 0 && output == request.output
+        let destinationExists = replaces ? await Self.fileExists(output) : false
+        let replacing = replaces && destinationExists
         var reserved: [String] = []
         if replacing {
             output = output.deletingLastPathComponent()
@@ -63,11 +66,48 @@ extension JobQueue {
             reserved = reserveDestinations(paths)
         }
         defer { releaseDestinations(reserved) }
-        var built = false
-        defer {
-            if replacing && !built { try? FileManager.default.removeItem(at: output) }
+        let outcome: ArchiveOutcome
+        do {
+            outcome = try await build(request, at: output, for: job)
+            if replacing {
+                let built = output
+                try await Task.detached(priority: .userInitiated) {
+                    _ = try FileManager.default.replaceItemAt(destination, withItemAt: built)
+                }.value
+            }
+        } catch {
+            // Waited for: the app may quit as soon as the job has ended, and
+            // nothing would clear the half-built file from the folder.
+            if replacing {
+                let doomed = output
+                await Task.detached { try? FileManager.default.removeItem(at: doomed) }.value
+            }
+            throw error
         }
+        let finalURL: URL
+        if replacing {
+            finalURL = destination
+        } else if request.volumeSize > 0 {
+            // Split output is `name.7z.001`, `.002`…; the first volume is what
+            // to show, and what opens the set.
+            let first = output.appendingPathExtension("001")
+            finalURL = (await Self.fileExists(first)) ? first : output
+        } else {
+            finalURL = output
+        }
+        // Keyed to the name the person will open later — the replaced file, or
+        // the set's first volume — never the temporary name it was built under.
+        if request.remembersPassword, let password = request.password,
+            preferences.offersKeychain
+        {
+            await PasswordStore.store(password, for: finalURL)
+        }
+        return (outcome, finalURL)
+    }
 
+    private func build(
+        _ request: CompressionRequest, at output: URL, for job: Job
+    ) async throws -> ArchiveOutcome {
         // A source macOS will not let us read at all — the Photos library is
         // the usual one, behind its own privacy switch — would go in as an
         // empty folder. Leave it out, and say so.
@@ -76,7 +116,7 @@ extension JobQueue {
         let (sources, unreadable) = await Task.detached { Self.partitionReadable(candidates) }.value
         guard !sources.isEmpty else { throw unreadable[0] }
 
-        let outcome = try await Archive.create(
+        return try await Archive.create(
             at: output,
             from: sources,
             format: request.formatName,
@@ -94,30 +134,12 @@ extension JobQueue {
             onProgress: progressSink(job)
         )
         .adding(entryErrors: unreadable)
-        let finalURL: URL
-        if replacing {
-            _ = try FileManager.default.replaceItemAt(destination, withItemAt: output)
-            built = true
-            finalURL = destination
-        } else if request.volumeSize > 0 {
-            // Split output is `name.7z.001`, `.002`…; the first volume is what
-            // to show, and what opens the set.
-            let first = output.appendingPathExtension("001")
-            finalURL =
-                FileManager.default.fileExists(atPath: first.path(percentEncoded: false))
-                ? first
-                : output
-        } else {
-            finalURL = output
-        }
-        // Keyed to the name the person will open later — the replaced file, or
-        // the set's first volume — never the temporary name it was built under.
-        if request.remembersPassword, let password = request.password,
-            preferences.offersKeychain
-        {
-            await PasswordStore.store(password, for: finalURL)
-        }
-        return (outcome, finalURL)
+    }
+
+    private nonisolated static func fileExists(_ url: URL) async -> Bool {
+        await Task.detached(priority: .utility) {
+            FileManager.default.fileExists(atPath: url.path(percentEncoded: false))
+        }.value
     }
 
     /// Which sources can be read, and an error for each one that cannot.

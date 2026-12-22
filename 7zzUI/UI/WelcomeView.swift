@@ -27,9 +27,13 @@ struct WelcomeView: View {
     @State private var isWorking = false
     /// Set when the system turned down part of the request.
     @State private var refusal: String?
-    @State private var finderMenuEnabled = FIFinderSyncController.isExtensionEnabled
+    /// Nil until the system has answered: nothing is shown rather than a
+    /// guess that flips a moment later.
+    @State private var finderMenuEnabled: Bool?
     /// Curated types another app still opens: one system dialog each.
-    @State private var typesToChange = DefaultArchiveApp.typesToChange.count
+    /// Nil until the system has answered.
+    @State private var typesToChange: Int?
+    @State private var refreshes = 0
 
     /// The questions this build can actually ask. A Debug build without the
     /// Finder extension skips that step: System Settings would have no 7zzUI
@@ -76,10 +80,21 @@ struct WelcomeView: View {
         .frame(minWidth: 500)
         .fixedSize(horizontal: false, vertical: true)
         .interactiveDismissDisabled()
+        .task { await refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            finderMenuEnabled = FIFinderSyncController.isExtensionEnabled
-            typesToChange = DefaultArchiveApp.typesToChange.count
+            Task { await refresh() }
         }
+    }
+
+    private func refresh() async {
+        refreshes += 1
+        let current = refreshes
+        let count = await DefaultArchiveApp.typesToChangeCount()
+        let enabled = await Task.detached { FIFinderSyncController.isExtensionEnabled }.value
+        // Coming back to the app twice in a row: only the last answer counts.
+        guard current == refreshes else { return }
+        typesToChange = count
+        finderMenuEnabled = enabled
     }
 
     // MARK: - Steps
@@ -97,7 +112,7 @@ struct WelcomeView: View {
                     "Double-clicking a .zip, .7z, .rar or other common archive will open it here. Disc images keep opening as they do now."
                 )
                 // macOS asks once per type, with no way to answer for all.
-                if typesToChange > 1 {
+                if let typesToChange, typesToChange > 1 {
                     Text("macOS asks you to confirm each archive type separately: \(typesToChange) in all.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -106,9 +121,11 @@ struct WelcomeView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else {
+                    // Holds the line's place while there is no answer yet.
                     Text("7zzUI already opens these archives.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .opacity(typesToChange == nil ? 0 : 1)
                 }
                 Text("You can change this later in Settings, or for a single type in the Finder’s Get Info window.")
                     .font(.caption)
@@ -140,11 +157,12 @@ struct WelcomeView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 Label(
-                    finderMenuEnabled ? "Turned on" : "Not turned on yet",
-                    systemImage: finderMenuEnabled ? "checkmark.circle.fill" : "circle.dashed"
+                    finderMenuEnabled == true ? "Turned on" : "Not turned on yet",
+                    systemImage: finderMenuEnabled == true ? "checkmark.circle.fill" : "circle.dashed"
                 )
                 .font(.caption)
-                .foregroundStyle(finderMenuEnabled ? .green : .secondary)
+                .foregroundStyle(finderMenuEnabled == true ? .green : .secondary)
+                .opacity(finderMenuEnabled == nil ? 0 : 1)
             }
             .fixedSize(horizontal: false, vertical: true)
         }
@@ -185,10 +203,10 @@ struct WelcomeView: View {
                     .disabled(isWorking)
                 Button("Use 7zzUI") { makeDefault() }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(isWorking)
+                    .disabled(isWorking || typesToChange == nil)
             }
         case .finderMenu:
-            if finderMenuEnabled {
+            if finderMenuEnabled == true {
                 Button("Done") { advance(from: .finderMenu) }
                     .keyboardShortcut(.defaultAction)
             } else {
@@ -251,15 +269,17 @@ struct WelcomeView: View {
     }
 
     private func grant(_ chosen: URL) {
-        guard FolderAccess.shared.grant(chosen) else {
-            let alert = NSAlert()
-            alert.messageText = String(localized: "“\(chosen.lastPathComponent)” cannot be written to.")
-            alert.informativeText =
-                String(localized: "Choose a folder inside your home folder or on a writable drive.")
-            alert.runModal()
-            return
+        Task {
+            guard await FolderAccess.shared.grant(chosen) else {
+                let alert = NSAlert()
+                alert.messageText = String(localized: "“\(chosen.lastPathComponent)” cannot be written to.")
+                alert.informativeText =
+                    String(localized: "Choose a folder inside your home folder or on a writable drive.")
+                alert.runModal()
+                return
+            }
+            finish()
         }
-        finish()
     }
 
     /// The next question this build has, or the end of the list.

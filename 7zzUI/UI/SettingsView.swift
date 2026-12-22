@@ -7,16 +7,66 @@ import AppKit
 import SevenZipCore
 import SwiftUI
 
+/// What the Permissions tab shows, as of one check.
+struct PermissionSnapshot: Sendable {
+    var finderChecks: [PermissionCheck] = []
+    var folderChecks: [PermissionCheck] = []
+    var homeGranted = false
+}
+
+/// What Settings has to ask the system or the disk for. The two halves load
+/// apart, so a folder on a server that is not answering does not hold up the
+/// formats, and in each an answer overtaken by a newer question is dropped.
+@Observable
+final class SettingsModel {
+    private(set) var handlers: [String: SettingsGeneralTab.Handler] = [:]
+    var picked: Set<String> = []
+    private(set) var handlersLoaded = false
+    /// Nil until the first check is done.
+    private(set) var permissions: PermissionSnapshot?
+    @ObservationIgnored private var handlersRequest = 0
+    @ObservationIgnored private var permissionsRequest = 0
+
+    private var ours: Set<String> { Set(handlers.filter { $0.value.isOurs }.keys) }
+
+    /// After Apply: newer than any refresh still on its way.
+    func setHandlers(_ new: [String: SettingsGeneralTab.Handler]) {
+        handlersRequest += 1
+        handlers = new
+        handlersLoaded = true
+        picked = ours
+    }
+
+    /// Another app may have taken a type back while we were away; a table the
+    /// person has not touched follows, an edited one stays.
+    func refreshHandlers(load: () async -> [String: SettingsGeneralTab.Handler]) async {
+        handlersRequest += 1
+        let request = handlersRequest
+        let new = await load()
+        guard request == handlersRequest else { return }
+        let untouched = !handlersLoaded || picked == ours
+        handlers = new
+        handlersLoaded = true
+        if untouched { picked = ours }
+    }
+
+    func refreshPermissions(load: () async -> PermissionSnapshot) async {
+        permissionsRequest += 1
+        let request = permissionsRequest
+        let new = await load()
+        guard request == permissionsRequest else { return }
+        permissions = new
+    }
+}
+
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     // periphery:ignore - read and written only through the $binding the General tab has
     @State private var isApplying = false
-    @State private var handlers = SettingsGeneralTab.currentHandlers()
-    @State private var picked = Set(SettingsGeneralTab.currentHandlers().filter { $0.value.isOurs }.keys)
-    @State private var finderChecks: [PermissionCheck] = []
-    @State private var folderChecks: [PermissionCheck] = []
+    @State private var state = SettingsModel()
 
     var body: some View {
+        @Bindable var state = state
         // Tabs, as in every Mac app's settings window: one page of eight
         // sections read as a long form rather than as settings, and the
         // toolbar tabs are what the system draws for a Settings scene.
@@ -27,9 +77,11 @@ struct SettingsView: View {
         TabView {
             SettingsGeneralTab(
                 preferences: model.preferences,
-                picked: $picked,
-                handlers: $handlers,
-                isApplying: $isApplying
+                picked: $state.picked,
+                handlers: state.handlers,
+                isApplying: $isApplying,
+                isLoaded: state.handlersLoaded,
+                handlersChanged: { state.setHandlers($0) }
             )
             .tabItem { Label("General", systemImage: "gearshape") }
             SettingsExtractTab(preferences: model.preferences)
@@ -45,29 +97,35 @@ struct SettingsView: View {
                     .tabItem { Label("Finder Menu", systemImage: "contextualmenu.and.cursorarrow") }
             }
             SettingsPermissionsTab(
-                finderChecks: $finderChecks,
-                folderChecks: $folderChecks
+                permissions: state.permissions,
+                refresh: refreshPermissions
             )
             .tabItem { Label("Permissions", systemImage: "hand.raised") }
         }
         .frame(width: 500, height: 600)
         .accessibilityIdentifier(AccessibilityID.Settings.tabs)
-        .onAppear(perform: refreshPermissions)
+        .onAppear(perform: refresh)
         // Asked again whenever the app comes back to the front: these switches
         // live in System Settings, and that is where the person just was.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            // Another app may have taken a type back while we were away; a
-            // table the person has not touched follows, an edited one stays.
-            let untouched = picked == Set(handlers.filter { $0.value.isOurs }.keys)
-            handlers = SettingsGeneralTab.currentHandlers()
-            if untouched { picked = Set(handlers.filter { $0.value.isOurs }.keys) }
-            refreshPermissions()
+            refresh()
         }
     }
 
+    private func refresh() {
+        Task { await state.refreshHandlers(load: SettingsGeneralTab.currentHandlers) }
+        refreshPermissions()
+    }
+
     private func refreshPermissions() {
-        finderChecks = PermissionReport.finderChecks()
-        folderChecks = PermissionReport.folderChecks()
+        Task {
+            await state.refreshPermissions {
+                PermissionSnapshot(
+                    finderChecks: await PermissionReport.finderChecks(),
+                    folderChecks: await PermissionReport.folderChecks(),
+                    homeGranted: await FolderAccess.shared.prepare(PermissionReport.realHome))
+            }
+        }
     }
 }
 

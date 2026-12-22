@@ -145,7 +145,7 @@ final class JobQueueExtractionTests: XCTestCase {
         let volumes = try FileManager.default.contentsOfDirectory(atPath: box.path).sorted()
         XCTAssertGreaterThan(volumes.count, 2)
         preferences.trashesArchiveAfterExtracting = true
-        var trashed: [String] = []
+        let trashed = TrashedNames()
         queue.trashItem = { trashed.append($0.lastPathComponent) }
 
         let job = try XCTUnwrap(queue.enqueue([.extract(archive: first)]).first)
@@ -154,6 +154,27 @@ final class JobQueueExtractionTests: XCTestCase {
         XCTAssertEqual(job.state, .finished, job.statusLine)
         XCTAssertEqual(trashed.sorted(), volumes)
         XCTAssertEqual(trashed.first, "parts.7z.001")
+    }
+
+    /// Two jobs done with the same archive at once: the second leaves it to
+    /// the first instead of trashing it again.
+    func testTwoJobsFinishingTogetherTrashTheArchiveOnce() async throws {
+        let archive = try await makeArchive()
+        let trashed = TrashedNames()
+        let mayFinish = DispatchSemaphore(value: 0)
+        queue.trashItem = {
+            trashed.append($0.lastPathComponent)
+            mayFinish.wait()
+        }
+
+        let first = Task { await queue.trashSourceArchiveIfPresent(archive) }
+        while trashed.first == nil { try await Task.sleep(for: .milliseconds(5)) }
+        await queue.trashSourceArchiveIfPresent(archive)
+        mayFinish.signal()
+        await first.value
+
+        XCTAssertEqual(trashed.sorted(), [archive.lastPathComponent])
+        XCTAssertTrue(queue.trashingArchives.isEmpty)
     }
 
     /// An archive inside another has no file of its own, but its folder is
@@ -173,4 +194,25 @@ final class JobQueueExtractionTests: XCTestCase {
         XCTAssertTrue(job.destinationIsDifferentFromArchive)
     }
 
+}
+
+/// Trash calls happen off the main actor; the lock keeps the test recorder safe.
+private final class TrashedNames: @unchecked Sendable {
+    private let lock = NSLock()
+    private var names: [String] = []
+
+    func append(_ name: String) {
+        lock.lock()
+        names.append(name)
+        lock.unlock()
+    }
+
+    private var snapshot: [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return names
+    }
+
+    var first: String? { snapshot.first }
+    func sorted() -> [String] { snapshot.sorted() }
 }

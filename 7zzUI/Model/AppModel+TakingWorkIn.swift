@@ -137,7 +137,7 @@ extension AppModel {
     private func reachFolders(around urls: [URL]) async -> Bool {
         let folders = Set(urls.map { $0.deletingLastPathComponent().standardizedFileURL })
         for folder in folders.sorted(by: { $0.path < $1.path }) {
-            if FolderAccess.shared.prepare(folder) { continue }
+            if await FolderAccess.shared.prepare(folder) { continue }
             NSApp.activate()
             let hint = String(
                 localized:
@@ -149,7 +149,7 @@ extension AppModel {
                         "7zzUI needs your permission to use the folder “\(folder.lastPathComponent)”. Choose it, or a folder that contains it — your home folder, for instance — and 7zzUI will not ask again for anything inside."
                 ) + " " + hint
             guard await askWritableFolder(message: message, suggesting: folder) != nil else { return false }
-            guard FolderAccess.shared.prepare(folder) else {
+            guard await FolderAccess.shared.prepare(folder) else {
                 let alert = NSAlert()
                 alert.messageText = String(localized: "That folder does not contain “\(folder.lastPathComponent)”.")
                 alert.informativeText = String(localized: "Choose the folder itself, or one of the folders it is in.")
@@ -213,7 +213,7 @@ extension AppModel {
         preferences.profileID = draft.profileID
         preferences.defaultFormat = draft.formatName
         let jobs = queue.enqueue([.compress(draft.request)])
-        compressionDraft = nil
+        if compressionDraft === draft { compressionDraft = nil }
         // Only once the archive is on its way: cancelling the sheet keeps
         // the gathered items for another try.
         if draft.sources == stagedItems { stagedItems = [] }

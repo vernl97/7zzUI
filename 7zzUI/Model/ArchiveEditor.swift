@@ -88,12 +88,12 @@ final class ArchiveEditor {
         _ title: String,
         write: (URL) async throws -> ArchiveOutcome
     ) async throws -> (outcome: ArchiveOutcome, droppedSteps: [Step]) {
-        let incoming = try temporarySibling()
+        let incoming = try await temporarySibling()
         let outcome: ArchiveOutcome
         do {
             outcome = try await write(incoming)
         } catch {
-            try? FileManager.default.removeItem(at: incoming)
+            await removeFile(incoming)
             throw error
         }
 
@@ -104,13 +104,13 @@ final class ArchiveEditor {
         do {
             (snapshot, snapshotBytes) = try await snapshotOfCurrent()
         } catch {
-            try? FileManager.default.removeItem(at: incoming)
+            await removeFile(incoming)
             throw error
         }
         do {
-            try swapIn(incoming)
+            try await swapIn(incoming)
         } catch {
-            try? FileManager.default.removeItem(at: incoming)
+            await removeFile(incoming)
             discard(snapshot)
             throw error
         }
@@ -166,10 +166,10 @@ final class ArchiveEditor {
     func discardHistory() {
         undoSteps = []
         redoSteps = []
-        try? FileManager.default.removeItem(at: snapshots)
         assert(
             undoSteps.isEmpty && redoSteps.isEmpty,
             "ArchiveEditor.discardHistory; a closed window must not vend undo or redo")
+        FileManager.default.removeInBackground(snapshots)
     }
 
     // MARK: - Plumbing
@@ -180,19 +180,19 @@ final class ArchiveEditor {
         // The present becomes the other side's snapshot before it is replaced.
         // Checked first: if the folder is not writable there is nothing to
         // swap, and a snapshot taken beforehand would be left behind.
-        let incoming = try temporarySibling()
+        let incoming = try await temporarySibling()
         let presentSnapshot: (url: URL, bytes: UInt64)
         do {
             presentSnapshot = try await snapshotOfCurrent()
         } catch {
-            try? FileManager.default.removeItem(at: incoming)
+            await removeFile(incoming)
             throw error
         }
         do {
             try await clone(step.snapshot, to: incoming)
-            try swapIn(incoming)
+            try await swapIn(incoming)
         } catch {
-            try? FileManager.default.removeItem(at: incoming)
+            await removeFile(incoming)
             discard(presentSnapshot.url)
             throw error
         }
@@ -226,8 +226,8 @@ final class ArchiveEditor {
     /// A name next to the archive that nothing occupies. Beside it rather
     /// than in a temporary folder so the final swap is a rename on one
     /// volume — atomic — and not a copy across two.
-    private func temporarySibling() throws -> URL {
-        guard FolderAccess.shared.prepare(folder) else {
+    private func temporarySibling() async throws -> URL {
+        guard await FolderAccess.shared.prepare(folder) else {
             throw ArchiveEditError.folderNotWritable(folder)
         }
         let sibling =
@@ -244,9 +244,12 @@ final class ArchiveEditor {
     private func snapshotOfCurrent() async throws -> (url: URL, bytes: UInt64) {
         let snapshot = snapshots.appending(component: UUID().uuidString, directoryHint: .isDirectory)
             .appending(component: url.lastPathComponent)
-        try FileManager.default.createDirectory(
-            at: snapshot.deletingLastPathComponent(),
-            withIntermediateDirectories: true)
+        let snapshotFolder = snapshot.deletingLastPathComponent()
+        try await Task.detached(priority: .userInitiated) {
+            try FileManager.default.createDirectory(
+                at: snapshotFolder,
+                withIntermediateDirectories: true)
+        }.value
         let bytes = try await clone(url, to: snapshot)
         assert(
             snapshot.lastPathComponent == url.lastPathComponent,
@@ -255,6 +258,13 @@ final class ArchiveEditor {
             snapshot.deletingLastPathComponent().deletingLastPathComponent() == snapshots,
             "ArchiveEditor.snapshotOfCurrent; snapshots live under the undo folder discardHistory removes")
         return (snapshot, bytes)
+    }
+
+    /// Removes a half-written sibling off the main actor on a failure path.
+    private func removeFile(_ url: URL) async {
+        await Task.detached(priority: .utility) {
+            try? FileManager.default.removeItem(at: url)
+        }.value
     }
 
     /// `copyItem` clones on APFS and copies elsewhere. Off the main actor,
@@ -271,15 +281,18 @@ final class ArchiveEditor {
         }.value
     }
 
-    /// Replaces the archive with `incoming`, atomically. The archive keeps
-    /// its identity as far as the Finder is concerned: same name, same
-    /// place, same tags.
-    private func swapIn(_ incoming: URL) throws {
+    /// Replaces the archive with `incoming`, atomically, off the main actor.
+    /// The archive keeps its identity as far as the Finder is concerned:
+    /// same name, same place, same tags.
+    private func swapIn(_ incoming: URL) async throws {
         assert(
             incoming.deletingLastPathComponent() == folder,
             "ArchiveEditor.swapIn; replacing across folders would not be the atomic same-volume rename")
         assert(incoming != url, "ArchiveEditor.swapIn; an archive cannot be swapped with itself")
-        _ = try FileManager.default.replaceItemAt(url, withItemAt: incoming)
+        let destination = url
+        try await Task.detached(priority: .userInitiated) {
+            _ = try FileManager.default.replaceItemAt(destination, withItemAt: incoming)
+        }.value
     }
 
     private func clear(_ steps: inout [Step]) {
@@ -298,6 +311,6 @@ final class ArchiveEditor {
             snapshot.deletingLastPathComponent().deletingLastPathComponent() == snapshots,
             "ArchiveEditor.discard; the folder removed with a snapshot must be its own, under undo, never the archive's folder"
         )
-        try? FileManager.default.removeItem(at: snapshot.deletingLastPathComponent())
+        FileManager.default.removeInBackground(snapshot.deletingLastPathComponent())
     }
 }
