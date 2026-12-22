@@ -155,9 +155,45 @@ nonisolated struct ExtractionQuarantine: Sendable {
                     }
                 }
             }
-            for url in recursive { Quarantine.apply(value, to: url) }
+            for url in Self.recursiveRoots(of: recursive) { Quarantine.apply(value, to: url) }
             for url in direct { Quarantine.applyDirect(value, to: url) }
         }
+    }
+
+    /// Stamping a newly created folder already reaches everything below it, so
+    /// only the shallowest roots of `urls` need a recursive walk.
+    private static func recursiveRoots(of urls: Set<URL>) -> [URL] {
+        let ordered = urls.sorted { lhs, rhs in
+            let left = lhs.pathComponents.count
+            let right = rhs.pathComponents.count
+            return left == right
+                ? lhs.path(percentEncoded: false) < rhs.path(percentEncoded: false)
+                : left < right
+        }
+        var roots: [URL] = []
+        var directories: Set<String> = []
+        for url in ordered {
+            let path = url.path(percentEncoded: false)
+            var ancestor = url.deletingLastPathComponent()
+            var covered = false
+            while true {
+                let ancestorPath = ancestor.path(percentEncoded: false)
+                if directories.contains(ancestorPath) {
+                    covered = true
+                    break
+                }
+                let parent = ancestor.deletingLastPathComponent()
+                if parent == ancestor { break }
+                ancestor = parent
+            }
+            guard !covered else { continue }
+            roots.append(url)
+            var info = stat()
+            if lstat(path, &info) == 0, info.st_mode & mode_t(S_IFMT) == mode_t(S_IFDIR) {
+                directories.insert(path)
+            }
+        }
+        return roots
     }
 
     private static func isValid(_ relative: String) -> Bool {

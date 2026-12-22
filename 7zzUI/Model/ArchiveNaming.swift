@@ -147,7 +147,7 @@ nonisolated enum ArchiveNaming {
     static func selectionRelativePaths(
         entries: [SZKArchiveEntry], indexes: IndexSet
     ) -> [String] {
-        let selected = indexes.sorted().compactMap { index in
+        let selected = indexes.compactMap { index in
             entries.indices.contains(index) ? entries[index] : nil
         }
         let partsList = selected.map { archivePathParts($0.path) }
