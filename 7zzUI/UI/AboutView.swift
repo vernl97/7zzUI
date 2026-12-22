@@ -41,12 +41,18 @@ enum CreditDocument: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The text, with 7-Zip's Windows line endings made ordinary.
-    var text: String? {
+    /// The text, with 7-Zip's Windows line endings made ordinary. Read once
+    /// per document, not on every body evaluation.
+    var text: String? { Self.texts[self] ?? nil }
+
+    private var loadedText: String? {
         guard let url, let data = try? Data(contentsOf: url) else { return nil }
         let text = String(decoding: data, as: UTF8.self)
         return text.replacingOccurrences(of: "\r\n", with: "\n")
     }
+
+    private static let texts: [CreditDocument: String?] = Dictionary(
+        uniqueKeysWithValues: allCases.map { ($0, $0.loadedText) })
 
     private static var engine: Bundle { Bundle(for: SZKEngine.self) }
 }

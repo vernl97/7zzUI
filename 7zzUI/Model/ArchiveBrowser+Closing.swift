@@ -76,17 +76,44 @@ extension ArchiveBrowser {
                 await chain.value
             }
             guard self.readers == 0, self.pendingEdits == 0 else { return }
+            let root = self.scratch
+            let doomed = Self.scratchRoot.appending(
+                component: ".removing-\(UUID().uuidString)",
+                directoryHint: .isDirectory)
+            let moved = (try? FileManager.default.moveItem(at: root, to: doomed)) != nil
             self.editor?.discardHistory()
             self.deferredDeletions = []
-            let root = self.scratch
-            await Task.detached { try? FileManager.default.removeItem(at: root) }.value
+            let target = moved ? doomed : root
+            await Task.detached(priority: .utility) {
+                try? FileManager.default.removeItem(at: target)
+            }.value
         }
     }
 
     /// Scratch folders of windows that never got to clean up — a crash, a
-    /// force quit. Called once at launch.
-    static func sweepAbandonedScratch() {
-        try? FileManager.default.removeItem(at: scratchRoot)
+    /// force quit. Called once at launch, before any window can use the
+    /// folder: the old folder is moved aside in one rename on the main actor,
+    /// then deleted off the main actor along with anything an earlier
+    /// unfinished sweep left behind. A window opened after launch has its own
+    /// folder under the fresh root and is never touched.
+    static func sweepAbandonedScratch(root: URL = scratchRoot) {
+        let fileManager = FileManager.default
+        let parent = root.deletingLastPathComponent()
+        let prefix = "\(root.lastPathComponent).sweeping-"
+        let doomed = parent.appending(
+            component: "\(prefix)\(UUID().uuidString)", directoryHint: .isDirectory)
+        let moved = (try? fileManager.moveItem(at: root, to: doomed)) != nil
+        Task.detached(priority: .utility) {
+            if moved { try? fileManager.removeItem(at: doomed) }
+            if let items = try? fileManager.contentsOfDirectory(
+                at: parent, includingPropertiesForKeys: nil)
+            {
+                for item in items
+                where item.lastPathComponent.hasPrefix(prefix) && item != doomed {
+                    try? fileManager.removeItem(at: item)
+                }
+            }
+        }
     }
 
     nonisolated static var scratchRoot: URL {

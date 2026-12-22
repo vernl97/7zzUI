@@ -148,13 +148,17 @@ final class CompressPanel: NSObject, NSOpenSavePanelDelegate {
                 return
             }
             // A save panel is also a grant: remember it so the job does not
-            // have to ask again for the same folder.
-            FolderAccess.shared.grant(chosen.deletingLastPathComponent())
-            draft.output = chosen
-            // The panel only lets a taken name through after asking.
-            draft.replacesExisting = FileManager.default.fileExists(
-                atPath: chosen.path(percentEncoded: false))
-            model.startCompression(draft)
+            // have to ask again for the same folder. The grant's slow sandbox
+            // work runs off the main actor; the job waits for it below.
+            Task { @MainActor in
+                await FolderAccess.shared.grant(chosen.deletingLastPathComponent())
+                draft.output = chosen
+                // The panel only lets a taken name through after asking.
+                draft.replacesExisting = await Task.detached(priority: .utility) {
+                    FileManager.default.fileExists(atPath: chosen.path(percentEncoded: false))
+                }.value
+                model.startCompression(draft)
+            }
         }
         // A panel that opens with its browser showing has its size already
         // and announces nothing.

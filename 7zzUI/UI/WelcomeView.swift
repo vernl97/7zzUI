@@ -27,9 +27,12 @@ struct WelcomeView: View {
     @State private var isWorking = false
     /// Set when the system turned down part of the request.
     @State private var refusal: String?
-    @State private var finderMenuEnabled = FIFinderSyncController.isExtensionEnabled
+    /// Nil until the first off-main check finishes: a neutral state rather
+    /// than a wrong "not turned on" or "already set" that flips a moment later.
+    @State private var finderMenuEnabled: Bool?
     /// Curated types another app still opens: one system dialog each.
-    @State private var typesToChange = DefaultArchiveApp.typesToChange.count
+    @State private var typesToChange: Int?
+    @State private var refreshGeneration = 0
 
     /// The questions this build can actually ask. A Debug build without the
     /// Finder extension skips that step: System Settings would have no 7zzUI
@@ -76,10 +79,22 @@ struct WelcomeView: View {
         .frame(minWidth: 500)
         .fixedSize(horizontal: false, vertical: true)
         .interactiveDismissDisabled()
+        .task { await refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            finderMenuEnabled = FIFinderSyncController.isExtensionEnabled
-            typesToChange = DefaultArchiveApp.typesToChange.count
+            Task { await refresh() }
         }
+    }
+
+    private func refresh() async {
+        refreshGeneration += 1
+        let generation = refreshGeneration
+        let count = await DefaultArchiveApp.typesToChangeCount()
+        let enabled = await Task.detached(priority: .utility) {
+            FIFinderSyncController.isExtensionEnabled
+        }.value
+        guard generation == refreshGeneration else { return }
+        typesToChange = count
+        finderMenuEnabled = enabled
     }
 
     // MARK: - Steps
@@ -97,18 +112,23 @@ struct WelcomeView: View {
                     "Double-clicking a .zip, .7z, .rar or other common archive will open it here. Disc images keep opening as they do now."
                 )
                 // macOS asks once per type, with no way to answer for all.
-                if typesToChange > 1 {
-                    Text("macOS asks you to confirm each archive type separately: \(typesToChange) in all.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                } else if typesToChange == 1 {
-                    Text("macOS asks you to confirm this change.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                if let typesToChange {
+                    if typesToChange > 1 {
+                        Text("macOS asks you to confirm each archive type separately: \(typesToChange) in all.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else if typesToChange == 1 {
+                        Text("macOS asks you to confirm this change.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text("7zzUI already opens these archives.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 } else {
-                    Text("7zzUI already opens these archives.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    ProgressView()
+                        .controlSize(.small)
                 }
                 Text("You can change this later in Settings, or for a single type in the Finder’s Get Info window.")
                     .font(.caption)
@@ -139,12 +159,17 @@ struct WelcomeView: View {
                 )
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                Label(
-                    finderMenuEnabled ? "Turned on" : "Not turned on yet",
-                    systemImage: finderMenuEnabled ? "checkmark.circle.fill" : "circle.dashed"
-                )
-                .font(.caption)
-                .foregroundStyle(finderMenuEnabled ? .green : .secondary)
+                if let finderMenuEnabled {
+                    Label(
+                        finderMenuEnabled ? "Turned on" : "Not turned on yet",
+                        systemImage: finderMenuEnabled ? "checkmark.circle.fill" : "circle.dashed"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(finderMenuEnabled ? .green : .secondary)
+                } else {
+                    ProgressView()
+                        .controlSize(.small)
+                }
             }
             .fixedSize(horizontal: false, vertical: true)
         }
@@ -177,26 +202,43 @@ struct WelcomeView: View {
     private var buttons: some View {
         switch step {
         case .defaultApp:
-            if refusal != nil || typesToChange == 0 {
-                Button("Continue") { advance(from: .defaultApp) }
-                    .keyboardShortcut(.defaultAction)
+            if let typesToChange {
+                if refusal != nil || typesToChange == 0 {
+                    Button("Continue") { advance(from: .defaultApp) }
+                        .keyboardShortcut(.defaultAction)
+                } else {
+                    Button("Not Now") { advance(from: .defaultApp) }
+                        .disabled(isWorking)
+                    Button("Use 7zzUI") { makeDefault() }
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(isWorking)
+                }
             } else {
                 Button("Not Now") { advance(from: .defaultApp) }
                     .disabled(isWorking)
                 Button("Use 7zzUI") { makeDefault() }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(isWorking)
+                    .disabled(true)
             }
         case .finderMenu:
-            if finderMenuEnabled {
-                Button("Done") { advance(from: .finderMenu) }
+            if let finderMenuEnabled {
+                if finderMenuEnabled {
+                    Button("Done") { advance(from: .finderMenu) }
+                        .keyboardShortcut(.defaultAction)
+                } else {
+                    Button("Not Now") { advance(from: .finderMenu) }
+                    Button("Open System Settings…") {
+                        FIFinderSyncController.showExtensionManagementInterface()
+                    }
                     .keyboardShortcut(.defaultAction)
+                }
             } else {
                 Button("Not Now") { advance(from: .finderMenu) }
                 Button("Open System Settings…") {
                     FIFinderSyncController.showExtensionManagementInterface()
                 }
                 .keyboardShortcut(.defaultAction)
+                .disabled(true)
             }
         case .folderAccess:
             Button("Not Now") { finish() }
@@ -251,15 +293,17 @@ struct WelcomeView: View {
     }
 
     private func grant(_ chosen: URL) {
-        guard FolderAccess.shared.grant(chosen) else {
-            let alert = NSAlert()
-            alert.messageText = String(localized: "“\(chosen.lastPathComponent)” cannot be written to.")
-            alert.informativeText =
-                String(localized: "Choose a folder inside your home folder or on a writable drive.")
-            alert.runModal()
-            return
+        Task { @MainActor in
+            guard await FolderAccess.shared.grant(chosen) else {
+                let alert = NSAlert()
+                alert.messageText = String(localized: "“\(chosen.lastPathComponent)” cannot be written to.")
+                alert.informativeText =
+                    String(localized: "Choose a folder inside your home folder or on a writable drive.")
+                alert.runModal()
+                return
+            }
+            finish()
         }
-        finish()
     }
 
     /// The next question this build has, or the end of the list.

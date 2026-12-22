@@ -111,14 +111,15 @@ extension ArchiveBrowser {
         }
 
         let threadLimit = preferences.maxThreadsPerOperation
+        let scope = queue.securityScope
         await edit(title, password: password) { archive, destination, password, activity in
-            let scoped = sources.filter { $0.startAccessingSecurityScopedResource() }
-            defer { scoped.forEach { $0.stopAccessingSecurityScopedResource() } }
-            return try await archive.writeAdding(
-                sources, inFolder: folderPath, onlyIfNewer: onlyIfNewer,
-                to: destination, password: password,
-                threadLimit: threadLimit,
-                onProgress: self.progressSink(activity))
+            try await withSecurityScopedAccess(to: sources, scope: scope) {
+                try await archive.writeAdding(
+                    sources, inFolder: folderPath, onlyIfNewer: onlyIfNewer,
+                    to: destination, password: password,
+                    threadLimit: threadLimit,
+                    onProgress: self.progressSink(activity))
+            }
         }
     }
 
@@ -167,7 +168,7 @@ extension ArchiveBrowser {
                                     "To change “\(level.title)”, 7zzUI needs permission to write into the folder it is in. Choose “\(folder.lastPathComponent)”."
                             ),
                             suggesting: folder) != nil,
-                        FolderAccess.shared.prepare(folder)
+                        await FolderAccess.shared.prepare(folder)
                     else {
                         self.problem = ArchiveEditError.folderNotWritable(folder).localizedDescription
                         return

@@ -98,7 +98,7 @@ extension AppModel {
         if let suggesting { panel.directoryURL = suggesting }
 
         guard panel.runModal() == .OK, let chosen = panel.url else { return nil }
-        guard FolderAccess.shared.grant(chosen) else {
+        guard await FolderAccess.shared.grant(chosen) else {
             let alert = NSAlert()
             alert.messageText = String(localized: "“\(chosen.lastPathComponent)” cannot be written to.")
             alert.informativeText =

@@ -11,12 +11,12 @@ import SwiftUI
 
 struct SettingsPermissionsTab: View {
     @Environment(AppModel.self) private var model
-    @Binding var finderChecks: [PermissionCheck]
-    @Binding var folderChecks: [PermissionCheck]
+    let finderChecks: [PermissionCheck]
+    let folderChecks: [PermissionCheck]
+    let isLoaded: Bool
+    let homeGranted: Bool
+    let refresh: () -> Void
     @State private var confirmsForgetAll = false
-    /// Refreshed on appear and after a grant, not per render: checking
-    /// starts security scopes for granted folders.
-    @State private var homeGranted = false
 
     var body: some View {
         Form {
@@ -26,17 +26,22 @@ struct SettingsPermissionsTab: View {
                 }
             }
             Section {
-                if folderChecks.isEmpty {
-                    Text("No folders allowed yet")
-                        .foregroundStyle(.secondary)
+                if isLoaded {
+                    if folderChecks.isEmpty {
+                        Text("No folders allowed yet")
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(folderChecks) { permissionRow($0) }
+                    FolderAccessButtons(
+                        homeGranted: homeGranted,
+                        canForgetAll: !FolderAccess.shared.grantedFolders.isEmpty,
+                        allowHome: allowHome,
+                        allowFolder: allowFolder,
+                        forgetAll: { confirmsForgetAll = true })
+                } else {
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
                 }
-                ForEach(folderChecks) { permissionRow($0) }
-                FolderAccessButtons(
-                    homeGranted: homeGranted,
-                    canForgetAll: !FolderAccess.shared.grantedFolders.isEmpty,
-                    allowHome: allowHome,
-                    allowFolder: allowFolder,
-                    forgetAll: { confirmsForgetAll = true })
             } header: {
                 Text("Folders")
             } footer: {
@@ -49,11 +54,10 @@ struct SettingsPermissionsTab: View {
             }
         }
         .formStyle(.grouped)
-        .onAppear(perform: refreshSelf)
         .confirmationDialog("Forget all allowed folders?", isPresented: $confirmsForgetAll) {
             Button("Forget All Folders", role: .destructive) {
                 FolderAccess.shared.forgetEverything()
-                refreshSelf()
+                refresh()
             }
         } message: {
             Text("7zzUI will ask again the next time it needs to write to them.")
@@ -75,7 +79,7 @@ struct SettingsPermissionsTab: View {
             case .forget(let folder):
                 Button("Remove", role: .destructive) {
                     FolderAccess.shared.forget(folder)
-                    refreshSelf()
+                    refresh()
                 }
                 .controlSize(.small)
                 .accessibilityLabel(Text("Remove access to \(folder.lastPathComponent)"))
@@ -106,12 +110,6 @@ struct SettingsPermissionsTab: View {
         }
     }
 
-    private func refreshSelf() {
-        finderChecks = PermissionReport.finderChecks()
-        folderChecks = PermissionReport.folderChecks()
-        homeGranted = FolderAccess.shared.prepare(PermissionReport.realHome)
-    }
-
     private func allowFolder() {
         Task {
             _ = await model.askWritableFolder(
@@ -120,7 +118,7 @@ struct SettingsPermissionsTab: View {
                         "Choose a folder 7zzUI may use without asking. Everything inside it is included: your home folder covers almost everything."
                 ),
                 suggesting: PermissionReport.realHome)
-            refreshSelf()
+            refresh()
         }
     }
 
@@ -132,7 +130,7 @@ struct SettingsPermissionsTab: View {
                         "Choose your home folder so 7zzUI can write beside archives anywhere inside it. Everything in it is included: Desktop, Documents and Downloads too."
                 ),
                 suggesting: PermissionReport.realHome)
-            refreshSelf()
+            refresh()
         }
     }
 

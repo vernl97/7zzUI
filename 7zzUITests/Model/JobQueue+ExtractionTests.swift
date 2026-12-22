@@ -145,7 +145,7 @@ final class JobQueueExtractionTests: XCTestCase {
         let volumes = try FileManager.default.contentsOfDirectory(atPath: box.path).sorted()
         XCTAssertGreaterThan(volumes.count, 2)
         preferences.trashesArchiveAfterExtracting = true
-        var trashed: [String] = []
+        let trashed = TrashedNames()
         queue.trashItem = { trashed.append($0.lastPathComponent) }
 
         let job = try XCTUnwrap(queue.enqueue([.extract(archive: first)]).first)
@@ -173,4 +173,25 @@ final class JobQueueExtractionTests: XCTestCase {
         XCTAssertTrue(job.destinationIsDifferentFromArchive)
     }
 
+}
+
+/// Trash calls happen off the main actor; the lock keeps the test recorder safe.
+private final class TrashedNames: @unchecked Sendable {
+    private let lock = NSLock()
+    private var names: [String] = []
+
+    func append(_ name: String) {
+        lock.lock()
+        names.append(name)
+        lock.unlock()
+    }
+
+    private var snapshot: [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return names
+    }
+
+    var first: String? { snapshot.first }
+    func sorted() -> [String] { snapshot.sorted() }
 }

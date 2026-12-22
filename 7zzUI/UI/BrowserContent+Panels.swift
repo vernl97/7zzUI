@@ -41,8 +41,10 @@ extension BrowserContent {
         panel.message = String(localized: "Extract \(browser.extractionSummary.lowercasedFirst) into:")
         panel.prompt = String(localized: "Extract")
         guard panel.runModal() == .OK, let folder = panel.url else { return }
-        FolderAccess.shared.grant(folder)
-        Task { await browser.extract(to: folder) }
+        Task {
+            await FolderAccess.shared.grant(folder)
+            await browser.extract(to: folder)
+        }
     }
 }
 

@@ -11,7 +11,7 @@ import UniformTypeIdentifiers
 
 /// One row of the "open with" list: a format people double-click, and the
 /// Info.plist types that make it up (a `.tgz` is its own type, apart from `.gz`).
-struct ArchiveFormatChoice: Identifiable, Sendable {
+nonisolated struct ArchiveFormatChoice: Identifiable, Sendable {
     /// Format names are proper names and are not translated.
     let name: String
     let typeIdentifiers: [String]
@@ -30,8 +30,7 @@ struct ArchiveFormatChoice: Identifiable, Sendable {
     }
 }
 
-@MainActor
-enum DefaultArchiveApp {
+nonisolated enum DefaultArchiveApp {
     /// Only the formats people actually double-click. macOS asks for consent
     /// once per type that another app owns and has no batch API, so handing
     /// over all ~26 declared types meant a wall of dialogs, some for types
@@ -90,6 +89,20 @@ enum DefaultArchiveApp {
         contentTypes.filter { !opensWithUs($0) }
     }
 
+    /// Asked off the main actor: Launch Services can be slow.
+    static func typesToChangeCount() async -> Int {
+        await Task.detached(priority: .utility) {
+            typesToChange.count
+        }.value
+    }
+
+    /// Which archive formats 7zzUI opens now, asked off the main actor.
+    static func defaultFlags() async -> [String: Bool] {
+        await Task.detached(priority: .utility) {
+            Dictionary(uniqueKeysWithValues: allFormats.map { ($0.id, isDefault($0)) })
+        }.value
+    }
+
     static func isDefault(_ format: ArchiveFormatChoice) -> Bool {
         format.contentTypes.allSatisfy(opensWithUs)
     }
@@ -98,12 +111,18 @@ enum DefaultArchiveApp {
     /// refused; empty means it all went through.
     @discardableResult
     static func makeDefault() async -> [UTType] {
-        await makeDefault(types: contentTypes)
+        let types = contentTypes
+        return await Task.detached(priority: .userInitiated) {
+            await makeDefault(types: types)
+        }.value
     }
 
     @discardableResult
     static func makeDefault(_ format: ArchiveFormatChoice) async -> [UTType] {
-        await makeDefault(types: format.contentTypes)
+        let types = format.contentTypes
+        return await Task.detached(priority: .userInitiated) {
+            await makeDefault(types: types)
+        }.value
     }
 
     /// Gives the formats back to the app that opened them before 7zzUI took
@@ -112,34 +131,39 @@ enum DefaultArchiveApp {
     /// types nobody else could take.
     @discardableResult
     static func release(_ format: ArchiveFormatChoice) async -> [UTType] {
-        var refused: [UTType] = []
-        for type in format.contentTypes where opensWithUs(type) {
-            let previous = UserDefaults.standard.string(forKey: previousHandlerKey(type))
-                .map { URL(fileURLWithPath: $0) }
-            let ours = Bundle.main.bundleIdentifier
-            let others = NSWorkspace.shared.urlsForApplications(toOpen: type)
-                .filter { Bundle(url: $0)?.bundleIdentifier != ours }
-            let target =
-                previous.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
-                ?? others.first
-            guard let target else {
-                refused.append(type)
-                continue
+        let types = format.contentTypes
+        return await Task.detached(priority: .userInitiated) {
+            var refused: [UTType] = []
+            for type in types where opensWithUs(type) {
+                let previous = UserDefaults.standard.string(forKey: previousHandlerKey(type))
+                    .map { URL(fileURLWithPath: $0) }
+                let ours = Bundle.main.bundleIdentifier
+                let others = NSWorkspace.shared.urlsForApplications(toOpen: type)
+                    .filter { Bundle(url: $0)?.bundleIdentifier != ours }
+                let target =
+                    previous.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
+                    ?? others.first
+                guard let target else {
+                    refused.append(type)
+                    continue
+                }
+                do {
+                    try await NSWorkspace.shared.setDefaultApplication(at: target, toOpen: type)
+                } catch {
+                    refused.append(type)
+                }
             }
-            do {
-                try await NSWorkspace.shared.setDefaultApplication(at: target, toOpen: type)
-            } catch {
-                refused.append(type)
-            }
-        }
-        return refused
+            return refused
+        }.value
     }
 
     private static func previousHandlerKey(_ type: UTType) -> String {
         "previousHandler.\(type.identifier)"
     }
 
-    /// Types we already open are skipped, so they never prompt.
+    /// Types we already open are skipped, so they never prompt. Called from
+    /// a detached task, so Launch Services and Bundle reads stay off the main
+    /// actor.
     private static func makeDefault(types: [UTType]) async -> [UTType] {
         let app = Bundle.main.bundleURL
         var refused: [UTType] = []

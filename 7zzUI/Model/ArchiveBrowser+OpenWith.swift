@@ -46,6 +46,12 @@ extension ArchiveBrowser {
 
     /// Apps that can open `node`, most useful first: Launch Services answers
     /// for a file of the entry's type, not for the entry itself.
+    ///
+    /// Left synchronous on purpose: this is read from `BrowserMenu.body`, and
+    /// a menu cannot await an async answer. The result is cached per
+    /// extension, so only the first menu for an extension asks Launch
+    /// Services; preloading it before the menu opens would need the menu's
+    /// selected node, which is known only when it opens.
     func applicationsForOpening(_ node: ArchiveNode) -> [URL] {
         guard !node.isDirectory else { return [] }
         let ext = node.lowercasedFileExtension

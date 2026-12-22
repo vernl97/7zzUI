@@ -16,18 +16,18 @@ struct SettingsGeneralTab: View {
     @Binding var picked: Set<String>
     @Binding var handlers: [String: Handler]
     @Binding var isApplying: Bool
+    let isLoaded: Bool
+    let handlersChanged: ([String: Handler]) -> Void
     @State private var refusal: String?
     @Bindable private var updater = Updater.shared
 
-    struct Handler {
+    struct Handler: Sendable {
         let isOurs: Bool
     }
 
-    static func currentHandlers() -> [String: Handler] {
-        Dictionary(
-            uniqueKeysWithValues: DefaultArchiveApp.allFormats.map {
-                ($0.id, Handler(isOurs: DefaultArchiveApp.isDefault($0)))
-            })
+    static func currentHandlers() async -> [String: Handler] {
+        let flags = await DefaultArchiveApp.defaultFlags()
+        return flags.mapValues { Handler(isOurs: $0) }
     }
 
     /// Formats 7zzUI opens now. The table starts from these and the person
@@ -116,85 +116,92 @@ struct SettingsGeneralTab: View {
     }
 
     private var formatsTable: some View {
+        if !isLoaded && handlers.isEmpty {
+            return AnyView(
+                ProgressView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(height: 320))
+        }
         let alternatingColors = NSColor.alternatingContentBackgroundColors
         let formats = Array(DefaultArchiveApp.allFormats.enumerated())
-        return VStack(alignment: .leading, spacing: 12) {
-            // Form(.grouped) disables scrolling on any nested Table on macOS even
-            // with .scrollDisabled(false), so we render the table inside a
-            // ScrollView that reliably keeps its vertical scroller.
-            VStack(spacing: 0) {
-                HStack(spacing: 8) {
-                    Color.clear.frame(width: 24, height: 1)
-                    Divider().frame(height: 14)
-                    Text("Format")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Divider().frame(height: 14)
-                    Text("Extensions")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .frame(width: 170, alignment: .leading)
-                }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
-                .background(Color(nsColor: .controlBackgroundColor))
+        return AnyView(
+            VStack(alignment: .leading, spacing: 12) {
+                // Form(.grouped) disables scrolling on any nested Table on macOS even
+                // with .scrollDisabled(false), so we render the table inside a
+                // ScrollView that reliably keeps its vertical scroller.
+                VStack(spacing: 0) {
+                    HStack(spacing: 8) {
+                        Color.clear.frame(width: 24, height: 1)
+                        Divider().frame(height: 14)
+                        Text("Format")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Divider().frame(height: 14)
+                        Text("Extensions")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .frame(width: 170, alignment: .leading)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 6)
+                    .background(Color(nsColor: .controlBackgroundColor))
 
-                Divider()
+                    Divider()
 
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(formats, id: \.element.id) { index, format in
-                            HStack(spacing: 8) {
-                                Toggle(
-                                    format.name,
-                                    isOn: $picked[member: format.id]
-                                )
-                                .labelsHidden()
-                                .disabled(isApplying)
-                                .frame(width: 24, alignment: .center)
+                    ScrollView {
+                        LazyVStack(spacing: 0) {
+                            ForEach(formats, id: \.element.id) { index, format in
+                                HStack(spacing: 8) {
+                                    Toggle(
+                                        format.name,
+                                        isOn: $picked[member: format.id]
+                                    )
+                                    .labelsHidden()
+                                    .disabled(isApplying || !isLoaded)
+                                    .frame(width: 24, alignment: .center)
 
-                                Text(format.name)
-                                    .lineLimit(1)
-                                    .truncationMode(.tail)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .accessibilityHidden(true)
+                                    Text(format.name)
+                                        .lineLimit(1)
+                                        .truncationMode(.tail)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .accessibilityHidden(true)
 
-                                Text(format.extensions)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                    .truncationMode(.tail)
-                                    .frame(width: 170, alignment: .leading)
+                                    Text(format.extensions)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                        .truncationMode(.tail)
+                                        .frame(width: 170, alignment: .leading)
+                                }
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 5)
+                                .background(Color(nsColor: alternatingColors[index % alternatingColors.count]))
                             }
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 5)
-                            .background(Color(nsColor: alternatingColors[index % alternatingColors.count]))
                         }
                     }
+                    .scrollDisabled(false)
+                    .scrollIndicators(.visible)
                 }
-                .scrollDisabled(false)
-                .scrollIndicators(.visible)
-            }
-            .frame(height: 320)
-            .clipShape(containerShape)
-            .overlay {
-                containerShape.stroke(Color(nsColor: .separatorColor), lineWidth: 1)
-            }
-            if let refusal {
-                Label(refusal, systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption)
-                    .symbolRenderingMode(.multicolor)
-            }
-            HStack {
-                Button("Select All") { picked = Set(DefaultArchiveApp.allFormats.map(\.id)) }
-                    .disabled(isApplying)
-                Button("Deselect All") { picked = [] }
-                    .disabled(isApplying)
-                Spacer()
-                Button("Apply") { applyPicked() }
-                    .disabled(picked == alreadyOurs || isApplying)
-            }
-        }
+                .frame(height: 320)
+                .clipShape(containerShape)
+                .overlay {
+                    containerShape.stroke(Color(nsColor: .separatorColor), lineWidth: 1)
+                }
+                if let refusal {
+                    Label(refusal, systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption)
+                        .symbolRenderingMode(.multicolor)
+                }
+                HStack {
+                    Button("Select All") { picked = Set(DefaultArchiveApp.allFormats.map(\.id)) }
+                        .disabled(isApplying || !isLoaded)
+                    Button("Deselect All") { picked = [] }
+                        .disabled(isApplying || !isLoaded)
+                    Spacer()
+                    Button("Apply") { applyPicked() }
+                        .disabled(!isLoaded || picked == alreadyOurs || isApplying)
+                }
+            })
     }
 
     private func applyPicked() {
@@ -206,8 +213,8 @@ struct SettingsGeneralTab: View {
             var refused: [UTType] = []
             for format in take { refused += await DefaultArchiveApp.makeDefault(format) }
             for format in give { refused += await DefaultArchiveApp.release(format) }
-            handlers = Self.currentHandlers()
-            picked = alreadyOurs
+            let updated = await Self.currentHandlers()
+            handlersChanged(updated)
             isApplying = false
             if !refused.isEmpty {
                 let names = refused.map { $0.preferredFilenameExtension.map { ".\($0)" } ?? $0.identifier }

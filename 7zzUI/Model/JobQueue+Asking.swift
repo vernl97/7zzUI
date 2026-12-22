@@ -40,7 +40,7 @@ extension JobQueue {
             return chosen
         }
 
-        if FolderAccess.shared.prepare(suggestion) { return suggestion }
+        if await FolderAccess.shared.prepare(suggestion) { return suggestion }
 
         // Under App Sandbox a dropped file grants access to the file, not to
         // the folder holding it. One panel per folder, then never again.
