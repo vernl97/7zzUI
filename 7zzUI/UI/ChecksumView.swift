@@ -89,6 +89,7 @@ extension FocusedValues {
 struct ChecksumView: View {
     @Bindable var model: ChecksumModel
     var onClose: (() -> Void)?
+    // periphery:ignore - read and written only through the $binding the table and its observer have
     @State private var selection: Set<HashReport.Item.ID> = []
 
     /// In a window of its own the choice of methods and the field to paste
@@ -120,7 +121,9 @@ struct ChecksumView: View {
             )
             .task { if model.report == nil { model.run() } }
             .onChange(of: model.methods) { model.run() }
-            .onChange(of: model.report?.items.count) { selection = [] }
+            // Here rather than on the table: a checksum can be pasted before
+            // there is one, and its match arrives together with the results.
+            .background { ChecksumSelectionObserver(model: model, selection: $selection) }
             .onDisappear { model.cancel() }
     }
 
@@ -140,11 +143,6 @@ struct ChecksumView: View {
     private var results: some View {
         if model.report != nil {
             ChecksumTable(model: model, selection: $selection)
-                // Observe matches in their own tiny view so the table only
-                // re-diffs on report or selection changes, not each keystroke.
-                .background {
-                    ChecksumMatchObserver(model: model, selection: $selection)
-                }
         } else if let problem = model.problem {
             ContentUnavailableView {
                 Label("Could not compute checksums", systemImage: "exclamationmark.triangle")
@@ -167,9 +165,9 @@ struct ChecksumView: View {
     }
 }
 
-/// Watches the compare matches without making the table read them on every
-/// keystroke; a hit selects the row as before.
-private struct ChecksumMatchObserver: View {
+/// Watches the compare matches in a view of its own, so a keystroke does not
+/// rebuild the table's parent. New results clear the selection first.
+private struct ChecksumSelectionObserver: View {
     let model: ChecksumModel
     @Binding var selection: Set<HashReport.Item.ID>
 
@@ -178,6 +176,8 @@ private struct ChecksumMatchObserver: View {
             .frame(width: 0, height: 0)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+            .onChange(of: model.report?.items.count) { selection = [] }
+            // The match is found by selecting it rather than by colouring it.
             .onChange(of: model.matches?.first?.item) { _, item in
                 if let item { selection = [item] }
             }

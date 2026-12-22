@@ -76,7 +76,7 @@ extension ChecksumModel {
         let wanted = Self.normalized(expected)
         guard !wanted.isEmpty, report != nil else {
             cachedMatches = nil
-            matchedMethodsByItem = [:]
+            if !matchedMethodsByItem.isEmpty { matchedMethodsByItem = [:] }
             return
         }
         let found = digestIndex[wanted] ?? []
@@ -86,7 +86,7 @@ extension ChecksumModel {
         for hit in found {
             byItem[hit.item, default: []].insert(hit.method)
         }
-        matchedMethodsByItem = byItem
+        if matchedMethodsByItem != byItem { matchedMethodsByItem = byItem }
     }
 
     /// Where the expected checksum turns up: item and method. `nil` while

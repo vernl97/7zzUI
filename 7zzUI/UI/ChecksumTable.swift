@@ -40,8 +40,8 @@ struct ChecksumTable: View {
             TableColumnForEach(methodColumns, id: \.offset) { position, method in
                 TableColumn(method) { item in
                     DigestCell(
-                        digest: position < item.digests.count ? item.digests[position] : "",
-                        isMatch: model.isMatch(item, method: method))
+                        model: model, item: item, method: method,
+                        digest: position < item.digests.count ? item.digests[position] : "")
                 }
                 .width(min: 80, ideal: method.hasPrefix("CRC") || method == "XXH64" ? 150 : 320)
             }
@@ -83,9 +83,13 @@ struct ChecksumTable: View {
     }
 }
 
+/// Asks for its own match, so a pasted checksum redraws the cells it marks
+/// and not the table.
 private struct DigestCell: View {
+    let model: ChecksumModel
+    let item: HashReport.Item
+    let method: String
     let digest: String
-    let isMatch: Bool
 
     var body: some View {
         HStack(spacing: 4) {
@@ -93,7 +97,7 @@ private struct DigestCell: View {
                 .font(.body.monospaced())
                 .lineLimit(1)
                 .truncationMode(.middle)
-            if isMatch {
+            if model.isMatch(item, method: method) {
                 Image(systemName: "checkmark.seal.fill")
                     .foregroundStyle(.green)
                     .accessibilityLabel("Matches")

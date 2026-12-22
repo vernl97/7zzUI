@@ -59,7 +59,9 @@ final class ChecksumModel: Identifiable {
     /// `matches` reads `expected`/`report` itself for tracking, then returns
     /// these without rescanning every digest on every cell render.
     @ObservationIgnored var cachedMatches: [(item: HashReport.Item.ID, method: String)]?
-    @ObservationIgnored var matchedMethodsByItem: [HashReport.Item.ID: Set<String>] = [:]
+    /// Observed, unlike `cachedMatches`: the table's cells read it, and it is
+    /// only assigned when it changes, so most keystrokes leave them alone.
+    var matchedMethodsByItem: [HashReport.Item.ID: Set<String>] = [:]
     private(set) var isRunning = false
     private(set) var completedBytes: UInt64 = 0
     private(set) var totalBytes: UInt64 = 0
