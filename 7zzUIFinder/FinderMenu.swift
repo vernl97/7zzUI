@@ -27,7 +27,6 @@ final class FinderMenu: FIFinderSync {
 
     override init() {
         super.init()
-        Self.updateDirectories()
         FinderMenuHeartbeat.beat(always: true)
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification] {
@@ -42,6 +41,9 @@ final class FinderMenu: FIFinderSync {
             FinderMenuSettings.changedNotification as CFString,
             nil,
             .deliverImmediately)
+        // After the observer: the menu trusts this copy, so a change made
+        // while it loads has to announce itself.
+        Self.updateDirectories()
     }
 
     private final class SettingsCache: @unchecked Sendable {
@@ -157,7 +159,7 @@ final class FinderMenu: FIFinderSync {
         else { return }
         let appURL = self.appURL
         let log = self.log
-        Task.detached(priority: .utility) {
+        Task.detached(priority: .userInitiated) {
             let request: URL
             do {
                 request = try FinderHandoff.post(action, for: items)

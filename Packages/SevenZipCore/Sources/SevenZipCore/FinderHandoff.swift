@@ -285,12 +285,6 @@ public nonisolated enum FinderMenuHeartbeat {
             last = now
             return true
         }
-
-        var lastBeat: Date? {
-            lock.lock()
-            defer { lock.unlock() }
-            return last
-        }
     }
 
     private static let state = State()
@@ -316,11 +310,14 @@ public nonisolated enum FinderMenuHeartbeat {
         }
     }
 
+    /// What reached the disk, since the reader is another process.
     public static var lastBeat: Date? {
         guard let file else { return nil }
-        let onDisk = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?
-            .contentModificationDate
-        guard let pending = state.lastBeat else { return onDisk }
-        return max(onDisk ?? .distantPast, pending)
+        return (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+    }
+
+    /// Waits until a beat that was asked for is written. Tests only.
+    public static func waitForPendingWrite() {
+        writeQueue.sync {}
     }
 }

@@ -40,6 +40,7 @@ final class PermissionsTests: XCTestCase {
     func testTheHeartbeatIsSeenByTheApp() throws {
         try XCTSkipUnless(hasSignedTeamIdentifier(), "app group container requires a team-signed build")
         FinderMenuHeartbeat.beat(always: true)
+        FinderMenuHeartbeat.waitForPendingWrite()
         let beat = try XCTUnwrap(FinderMenuHeartbeat.lastBeat)
         XCTAssertLessThan(abs(beat.timeIntervalSinceNow), 5)
     }

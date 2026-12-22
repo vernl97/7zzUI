@@ -47,9 +47,9 @@ public nonisolated enum ArchiveExtensions {
             let byte = bytes[index]
             if byte == UInt8(ascii: "/") { return nil }
             if byte == UInt8(ascii: ".") {
-                guard index > bytes.startIndex else { return nil }
-                let before = bytes[bytes.index(before: index)]
-                guard before != UInt8(ascii: "/") else { return nil }
+                // As `pathExtension` has it: `.zip` and `..zip` are names.
+                let stem = bytes[..<index].reversed().prefix { $0 != UInt8(ascii: "/") }
+                guard stem.contains(where: { $0 != UInt8(ascii: ".") }) else { return nil }
                 let suffix = bytes[bytes.index(after: index)...]
                 guard !suffix.isEmpty else { return nil }
                 var lowercase: [UInt8] = []
