@@ -222,6 +222,7 @@ final class DockProgress {
         withObservationTracking {
             _ = queue.jobs
             _ = queue.waitingCount
+            _ = preferences.dockVisibility
             for job in queue.jobs {
                 _ = job.state
                 _ = job.fractionCompleted
@@ -236,7 +237,9 @@ final class DockProgress {
         }
     }
 
-    private func refresh() {
+    /// Also called when a configuration window opens or closes: that can bring
+    /// the Dock icon back, and a paused job never ticks to redraw it.
+    func refresh() {
         guard let app = NSApp else { return }
         let jobs = queue.jobs.map(DockProgressJob.init)
         let metrics = DockProgressMetrics(jobs: jobs, waitingCount: queue.waitingCount)

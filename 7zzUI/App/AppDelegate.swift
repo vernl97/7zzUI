@@ -14,7 +14,6 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let services = ServicesProvider()
     /// Kept for the app's lifetime: the queue observation it holds is weak.
-    // periphery:ignore - never read; the retention above is the point
     private var dockProgress: DockProgress?
     /// Kept for the app's lifetime: it observes the Dock visibility preference.
     // periphery:ignore - never read; the retention above is the point
@@ -31,8 +30,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let controller = DockActivationController(
             application: app, preferences: AppModel.shared.preferences)
         let tracker = ConfigurationWindowTracker.shared
-        tracker.onChange = { [weak controller] count in
+        tracker.onChange = { [weak self, weak controller] count in
             controller?.configurationWindowCount = count
+            self?.dockProgress?.refresh()
         }
         tracker.onConfigurationWindowShown = { [weak self] window in
             self?.revealConfigurationWindowIfNeeded(window)
