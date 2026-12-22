@@ -128,15 +128,14 @@ struct MainList: View {
                 }
             )
         )
-        .onChange(of: StagedInput(archives: model.stagedArchives, items: model.stagedItems), initial: true) {
-            _, _ in
+        .onChange(of: [model.stagedArchives, model.stagedItems], initial: true) { _, _ in
             prewarmStagedMetadata()
             pruneSelection()
         }
         .onChange(of: sortOrder) { _, _ in
             rebuildStagedRows()
         }
-        .onChange(of: model.queue.jobs.count) { _, _ in
+        .onChange(of: model.queue.jobs.map(\.id)) { _, _ in
             pruneSelection()
         }
         .edgeBar(.bottom) {
@@ -202,15 +201,4 @@ struct MainList: View {
         model.queue.jobs.first { $0.id == id }
     }
 
-}
-
-/// One value so a staged change runs the prewarm and prune once, including
-/// on appear when both arrays start empty.
-private struct StagedInput: Equatable {
-    let archives: [URL]
-    let items: [URL]
-
-    static func == (lhs: StagedInput, rhs: StagedInput) -> Bool {
-        lhs.archives == rhs.archives && lhs.items == rhs.items
-    }
 }

@@ -193,12 +193,16 @@ extension ArchiveBrowser {
 
     func progressSink(_ activity: BrowserActivity?) -> ProgressObserver {
         let throttle = ProgressThrottle()
+        let coalescer = ProgressCoalescer { progress in
+            guard let activity else { return }
+            if activity.totalBytes != progress.totalBytes { activity.totalBytes = progress.totalBytes }
+            if activity.completedBytes != progress.completedBytes {
+                activity.completedBytes = progress.completedBytes
+            }
+        }
         return { progress in
             guard throttle.allow() else { return }
-            Task { @MainActor in
-                activity?.totalBytes = progress.totalBytes
-                activity?.completedBytes = progress.completedBytes
-            }
+            coalescer.offer(progress)
         }
     }
 

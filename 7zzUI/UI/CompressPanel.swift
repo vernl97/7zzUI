@@ -92,6 +92,7 @@ final class CompressPanel: NSObject, NSOpenSavePanelDelegate {
     // Nonisolated so deinit can remove it; the notification itself is
     // delivered on the main queue.
     nonisolated(unsafe) private var resizeObserver: NSObjectProtocol?
+    private var expansionTimer: Timer?
 
     init(draft: CompressionDraft, model: AppModel) {
         self.draft = draft
@@ -129,10 +130,16 @@ final class CompressPanel: NSObject, NSOpenSavePanelDelegate {
         // The panel widens the accessory when the browser opens but leaves
         // it wide when it closes, so its width cannot tell the two apart;
         // and `isExpanded` is not observable. The browser toggling resizes
-        // the panel, so that notification says when to look, with no timer
-        // waking the main run loop while the sheet sits open.
+        // the panel, so that says when to look.
         resizeObserver = Self.observeResize(of: panel) { [weak self] in self?.checkExpansion() }
-        checkExpansion()
+        // The panel lives in another process, which sends its size and its
+        // state separately, so a rare look catches a state that comes last.
+        // The tolerance lets the system fold it into another wake-up.
+        let timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.checkExpansion() }
+        }
+        timer.tolerance = 0.5
+        expansionTimer = timer
         panel.beginSheetModal(for: window) { [self] response in
             stopObserving()
             defer { ended() }
@@ -149,6 +156,9 @@ final class CompressPanel: NSObject, NSOpenSavePanelDelegate {
                 atPath: chosen.path(percentEncoded: false))
             model.startCompression(draft)
         }
+        // A panel that opens with its browser showing has its size already
+        // and announces nothing.
+        checkExpansion()
     }
 
     static func observeResize(of panel: NSWindow, onChange: @escaping @MainActor () -> Void) -> NSObjectProtocol {
@@ -162,6 +172,8 @@ final class CompressPanel: NSObject, NSOpenSavePanelDelegate {
     private func stopObserving() {
         if let resizeObserver { NotificationCenter.default.removeObserver(resizeObserver) }
         resizeObserver = nil
+        expansionTimer?.invalidate()
+        expansionTimer = nil
     }
 
     deinit { if let resizeObserver { NotificationCenter.default.removeObserver(resizeObserver) } }
