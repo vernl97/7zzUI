@@ -179,6 +179,29 @@ final class ExtractionQuarantineTests: XCTestCase {
         XCTAssertEqual(eventIdentifier(of: deep), event)
     }
 
+    func testOnlyTheOutermostNewItemsAreWalked() throws {
+        let sub = root.appending(path: "folder/sub")
+        try FileManager.default.createDirectory(at: sub, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: root.appending(path: "folder b"), withIntermediateDirectories: true)
+        // "folder b" and "folder.txt" sort around "folder/": neither is in it.
+        for path in ["folder/sub/deep.txt", "folder/top.txt", "folder b/one.txt", "folder.txt"] {
+            try Data("x".utf8).write(to: root.appending(path: path))
+        }
+        // The folder a link leads to is never walked, so nothing under it is covered.
+        try FileManager.default.createSymbolicLink(at: root.appending(path: "link"), withDestinationURL: sub)
+        let paths = [
+            "folder", "folder/sub", "folder/sub/deep.txt", "folder/top.txt",
+            "folder b", "folder b/one.txt", "folder.txt", "link", "link/deep.txt",
+        ]
+
+        let roots = ExtractionQuarantine.recursiveRoots(of: Set(paths.map { root.appending(path: $0) }))
+
+        XCTAssertEqual(
+            Set(roots),
+            Set(["folder", "folder b", "folder.txt", "link", "link/deep.txt"].map { root.appending(path: $0) }))
+    }
+
     func testSelectionAutoRenameStampsARenamedFolderAndItsContents() async throws {
         let destination = root.appendingPathComponent("destination")
         let original = destination.appendingPathComponent("sub")
