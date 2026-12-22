@@ -27,7 +27,8 @@
 
 #include <cstdio>
 #include <cstring>
-#include <map>
+#include <string_view>
+#include <unordered_map>
 
 #include <sys/sysctl.h>
 
@@ -145,16 +146,15 @@ const char *DescribeOperationResult(Int32 opRes)
     }
 }
 
-Text ReadText(IInArchive *archive, UInt32 index, PROPID propID)
+void ReadText(IInArchive *archive, UInt32 index, PROPID propID, Text &out)
 {
+    out.clear();
     CPropVariant prop;
     if (archive->GetProperty(index, propID, &prop) != S_OK || prop.vt != VT_BSTR
         || !prop.bstrVal) {
-        return {};
+        return;
     }
-    const UINT length = SysStringLen(prop.bstrVal);
-    const auto *first = reinterpret_cast<const std::uint8_t *>(prop.bstrVal);
-    return Text(first, first + static_cast<std::size_t>(length) * sizeof(wchar_t));
+    AssignTextFromWide(out, prop.bstrVal);
 }
 
 /// Half of physical memory: generous for any honest archive, well short of
@@ -480,7 +480,7 @@ std::unique_ptr<Archive> Archive::Finish(std::unique_ptr<Impl> impl, bool header
         // Creation and access times are not read: nothing in the app shows
         // them, and each is a COM query per entry on open.
         entry.hasAttributes = ReadUInt32(inArchive, i, kpidAttrib, entry.attributes);
-        entry.method = ReadText(inArchive, i, kpidMethod);
+        ReadText(inArchive, i, kpidMethod, entry.method);
 
         // 7-Zip stows the POSIX mode in the top 16 bits of the Windows
         // attribute word, flagged by FILE_ATTRIBUTE_UNIX_EXTENSION. That is
@@ -514,6 +514,17 @@ void Archive::ReleaseEntryStorage()
 
 namespace {
 
+/// Archive-relative path bytes (UTF-32LE on disk, matching wchar_t) to size.
+using SizeByPath = std::unordered_map<std::string_view, std::uint64_t>;
+
+std::string_view ViewOfText(const Text &text)
+{
+    if (text.empty()) {
+        return {};
+    }
+    return std::string_view(reinterpret_cast<const char *>(text.data()), text.size());
+}
+
 /// Bridges CArchiveExtractCallback's questions to our std::function handlers.
 ///
 /// CArchiveExtractCallback (3242 lines of upstream) does the actual work:
@@ -540,7 +551,7 @@ public:
     CExtractCallback(const ProgressHandler &progress,
                      const PasswordProvider &password,
                      const OverwriteHandler &overwrite,
-                     const std::map<Text, std::uint64_t> &sizeByPath,
+                     const SizeByPath &sizeByPath,
                      ExtractOutcome &outcome,
                      std::uint64_t archiveSize)
         : progress_(progress), password_(password), overwrite_(overwrite),
@@ -582,7 +593,7 @@ private:
     const ProgressHandler &progress_;
     const PasswordProvider &password_;
     const OverwriteHandler &overwrite_;
-    const std::map<Text, std::uint64_t> &sizeByPath_;
+    const SizeByPath &sizeByPath_;
     ExtractOutcome &outcome_;
 
     Progress state_;
@@ -631,8 +642,8 @@ Z7_COM7F_IMF(CExtractCallback::AskOverwrite(
     }
 
     OverwriteRequest request;
-    request.existingPath = TextFromUString(UString(existName));
-    request.incomingPath = TextFromUString(UString(newName));
+    AssignTextFromWide(request.existingPath, existName);
+    AssignTextFromWide(request.incomingPath, newName);
     if (existSize) { request.hasExistingSize = true; request.existingSize = *existSize; }
     if (newSize)   { request.hasIncomingSize = true; request.incomingSize = *newSize; }
     if (existTime) {
@@ -664,7 +675,11 @@ Z7_COM7F_IMF(CExtractCallback::PrepareOperation(const wchar_t *name, Int32 isFol
     COM_TRY_BEGIN
     UNUSED_VAR(position)
     askMode_ = askExtractMode;
-    state_.currentPath = name ? TextFromUString(UString(name)) : Text();
+    if (name) {
+        AssignTextFromWide(state_.currentPath, name);
+    } else {
+        state_.currentPath.clear();
+    }
     state_.currentIsDirectory = (isFolder != 0);
     return Report();
     COM_TRY_END
@@ -709,7 +724,7 @@ Z7_COM7F_IMF(CExtractCallback::ReportExtractResult(Int32 opRes, Int32 encrypted,
                 outcome_.folders++;
             } else {
                 outcome_.files++;
-                const auto found = sizeByPath_.find(state_.currentPath);
+                const auto found = sizeByPath_.find(ViewOfText(state_.currentPath));
                 if (found != sizeByPath_.end()) {
                     outcome_.bytes += found->second;
                 }
@@ -719,7 +734,11 @@ Z7_COM7F_IMF(CExtractCallback::ReportExtractResult(Int32 opRes, Int32 encrypted,
     }
 
     EntryFailure failure;
-    failure.path = name ? TextFromUString(UString(name)) : state_.currentPath;
+    if (name) {
+        AssignTextFromWide(failure.path, name);
+    } else {
+        failure.path = state_.currentPath;
+    }
     failure.status = StatusFromOperationResult(opRes, encrypted != 0);
     failure.message = DescribeOperationResult(opRes);
     outcome_.failures.push_back(std::move(failure));
@@ -854,23 +873,59 @@ Result Archive::Extract(const std::vector<std::uint32_t> &indices,
     // down.
     CCapturingHash hash;
 
+    // Only a single archive: with a sub-archive in the link (a tar opened
+    // inside gzip) progress counts the inner one, not this file.
+    const std::uint64_t archiveSize = impl_->link.Arcs.Size() == 1 ? arc->FileSize : 0;
+    Progress pollState;
+    pollState.archiveSize = archiveSize;
+    const auto pollCancelled = [&]() {
+        return progress && !progress(pollState);
+    };
+
     // PrepareOperation reports the archive-relative path, so this is enough
     // to total the bytes we write. Entry paths are not retained after boxing,
-    // so ask the engine for them again.
-    std::map<Text, std::uint64_t> sizeByPath;
+    // so ask the engine for them again -- only for the selected entries, and
+    // reading each path once.
+    SizeByPath sizeByPath;
+    std::vector<Text> pathStorage;
+    const std::size_t mapCount = indices.empty() ? entries_.size() : indices.size();
+    sizeByPath.reserve(mapCount);
+    pathStorage.reserve(mapCount);
     UString itemPath;
-    for (std::size_t i = 0; i < entries_.size(); i++) {
-        const EntryInfo &entry = entries_[i];
-        if (entry.hasSize && !entry.isDirectory
-            && arc->GetItem_Path(static_cast<UInt32>(i), itemPath) == S_OK) {
-            sizeByPath[TextFromUString(itemPath)] = entry.size;
+    const auto addSize = [&](std::uint32_t index) {
+        const EntryInfo &entry = entries_[index];
+        if (!entry.hasSize || entry.isDirectory
+            || arc->GetItem_Path(index, itemPath) != S_OK) {
+            return;
+        }
+        Text path = TextFromUString(itemPath);
+        const auto found = sizeByPath.find(ViewOfText(path));
+        if (found != sizeByPath.end()) {
+            found->second = entry.size;  // duplicate path: later entry wins, as before
+            return;
+        }
+        pathStorage.push_back(std::move(path));
+        sizeByPath.emplace(ViewOfText(pathStorage.back()), entry.size);
+    };
+    if (indices.empty()) {
+        for (std::size_t i = 0; i < entries_.size(); i++) {
+            if ((i & 0xFFF) == 0 && pollCancelled()) {
+                result.status = Status::cancelled;
+                return result;
+            }
+            addSize(static_cast<std::uint32_t>(i));
+        }
+    } else {
+        for (std::size_t n = 0; n < indices.size(); n++) {
+            if ((n & 0xFFF) == 0 && pollCancelled()) {
+                result.status = Status::cancelled;
+                return result;
+            }
+            addSize(indices[n]);
         }
     }
 
     CMyComPtr2_Create<IArchiveExtractCallback, CArchiveExtractCallback> extractor;
-    // Only a single archive: with a sub-archive in the link (a tar opened
-    // inside gzip) progress counts the inner one, not this file.
-    const std::uint64_t archiveSize = impl_->link.Arcs.Size() == 1 ? arc->FileSize : 0;
     auto *callbackSpec = new CExtractCallback(progress, password, overwrite, sizeByPath, outcome,
                                               archiveSize);
     CMyComPtr<IFolderArchiveExtractCallback> callback (callbackSpec);
@@ -923,13 +978,18 @@ Result Archive::Extract(const std::vector<std::uint32_t> &indices,
     if (options.relativeToCommonParent && !indices.empty()
         && options.paths == PathPolicy::fullPaths) {
         bool first = true;
-        for (const std::uint32_t index : indices) {
-            CReadArcItem item;
+        CReadArcItem item;
+        for (std::size_t n = 0; n < indices.size(); n++) {
+            if ((n & 0xFFF) == 0 && pollCancelled()) {
+                result.status = Status::cancelled;
+                return result;
+            }
+            const std::uint32_t index = indices[n];
             if (arc->GetItem(index, item) != S_OK) {
                 removePathParts.Clear();
                 break;
             }
-            UStringVector parent = item.PathParts;
+            UStringVector &parent = item.PathParts;
             if (!parent.IsEmpty()) {
                 parent.DeleteBack();
             }
