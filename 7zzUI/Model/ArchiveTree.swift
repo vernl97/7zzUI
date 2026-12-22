@@ -10,8 +10,18 @@ import SevenZipKit
 import UniformTypeIdentifiers
 
 nonisolated struct ArchiveTree: Sendable {
-    /// The top level, in the current sort order.
+    /// The order the folders' child lists are in. Copies of a tree share their
+    /// nodes, so they share this too: a copy kept in the history must not claim
+    /// an order another copy has since changed. It is also the tree's identity.
+    /// Written only by the actor that owns the tree, like `ArchiveNode.children`.
+    final class ChildOrder: @unchecked Sendable {
+        var comparators: [KeyPathComparator<ArchiveNode>] = []
+    }
+
+    /// The top level, in `rootOrder`.
     var roots: [ArchiveNode]
+    var rootOrder: [KeyPathComparator<ArchiveNode>] = []
+    let childOrder = ChildOrder()
     /// Every node, depth first, so each folder's descendants are its `subtreeRange`.
     let allNodes: [ArchiveNode]
 

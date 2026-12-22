@@ -249,7 +249,7 @@ final class ArchiveBrowserTests: XCTestCase {
         ]
         browser.sortOrder = kindOrder
         await browser.waitForPendingWork()
-        XCTAssertEqual(browser.current?.sortOrder, kindOrder)
+        XCTAssertEqual(browser.current?.tree.rootOrder, kindOrder)
 
         browser.searchText = "txt"
         await browser.waitForPendingWork()
@@ -257,6 +257,54 @@ final class ArchiveBrowserTests: XCTestCase {
         XCTAssertEqual(
             descriptions,
             descriptions.sorted { $0.localizedStandardCompare($1) == .orderedDescending })
+        browser.close()
+    }
+
+    /// Node ids repeat from tree to tree, so a row left over from the last
+    /// tree would make a delete or an extract act on the wrong entry.
+    func testMatchesOfAReplacedTreeDisappearAtOnce() async throws {
+        let browser = ArchiveBrowser(
+            url: try await make("tree.zip", from: [fixtures.tree]),
+            preferences: preferences, queue: queue)
+        await browser.open()
+        browser.searchText = "txt"
+        XCTAssertTrue(browser.isSearching)
+        await browser.waitForPendingWork()
+        XCTAssertFalse(browser.isSearching)
+        XCTAssertFalse(browser.matches.isEmpty)
+
+        let archive = try XCTUnwrap(browser.current?.archive)
+        let level = await browser.makeLevel(archive, title: "again", password: nil, isInPlace: true)
+        browser.push(level)
+        XCTAssertTrue(browser.matches.isEmpty)
+        await browser.waitForPendingWork()
+        XCTAssertFalse(browser.matches.isEmpty)
+        XCTAssertTrue(browser.matches.allSatisfy { level.tree.node($0.id) === $0 })
+        browser.close()
+    }
+
+    /// History copies share their folders: going back while a sort is still
+    /// running must not trust the order the copy remembers.
+    func testGoingBackDuringASortStillSortsTheSharedFolders() async throws {
+        let browser = ArchiveBrowser(
+            url: try await make("tree.zip", from: [fixtures.tree]),
+            preferences: preferences, queue: queue)
+        await browser.open()
+        let nameOrder = browser.sortOrder
+        let tree = try XCTUnwrap(browser.roots.first { $0.name == "tree" })
+        browser.enter(tree)
+        let names = browser.roots.map(\.name)
+        browser.sortOrder = [
+            KeyPathComparator(\ArchiveNode.name, comparator: .localizedStandard, order: .reverse)
+        ]
+        await browser.waitForPendingWork()
+        XCTAssertNotEqual(browser.roots.map(\.name), names)
+
+        browser.sortOrder = nameOrder
+        browser.goBackInHistory()
+        await browser.waitForPendingWork()
+        browser.enter(tree)
+        XCTAssertEqual(browser.roots.map(\.name), names)
         browser.close()
     }
 
@@ -278,7 +326,7 @@ final class ArchiveBrowserTests: XCTestCase {
         browser.sortOrder = sizeOrder
         browser.sortOrder = originalOrder
         await browser.waitForPendingWork()
-        XCTAssertEqual(browser.current?.sortOrder, originalOrder)
+        XCTAssertEqual(browser.current?.tree.rootOrder, originalOrder)
         XCTAssertEqual(browser.roots.map(\.name), originalNames)
 
         // A second change while the first is still settling wins.
@@ -288,7 +336,7 @@ final class ArchiveBrowserTests: XCTestCase {
         browser.sortOrder = sizeOrder
         browser.sortOrder = reverseNameOrder
         await browser.waitForPendingWork()
-        XCTAssertEqual(browser.current?.sortOrder, reverseNameOrder)
+        XCTAssertEqual(browser.current?.tree.rootOrder, reverseNameOrder)
         XCTAssertEqual(browser.roots.map(\.name), expectedReverse)
         browser.close()
     }

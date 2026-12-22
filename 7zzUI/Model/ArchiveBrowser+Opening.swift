@@ -45,6 +45,8 @@ extension ArchiveBrowser {
                     password: needsPassword ? password : nil,
                     isInPlace: false)
                 withoutHistory { levels = [level] }
+                // The order or the search may have changed while it opened.
+                resort()
                 phase = .ready
                 if editor == nil { editor = ArchiveEditor(url: url, scratch: scratch) }
                 break
@@ -110,6 +112,6 @@ extension ArchiveBrowser {
         }.value
         return Level(
             archive: archive, tree: tree, title: title, password: password,
-            isInPlace: isInPlace, sortOrder: comparators)
+            isInPlace: isInPlace)
     }
 }

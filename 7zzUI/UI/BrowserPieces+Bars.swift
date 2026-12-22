@@ -63,7 +63,7 @@ struct StatusBar: View {
     private var selectionLine: String {
         guard let tree = browser.current?.tree else { return "" }
         if browser.selection.isEmpty {
-            if browser.isShowingMatches {
+            if browser.isShowingMatches, !(browser.matches.isEmpty && browser.isSearching) {
                 return Display.count(UInt64(browser.matches.count), .match)
             }
             return String(

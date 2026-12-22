@@ -25,7 +25,7 @@ extension ArchiveBrowser {
     func ensureCurrentLevelSorted() {
         guard let position = levels.indices.last else { return }
         let comparators = sortOrder
-        guard levels[position].sortOrder != comparators else {
+        guard !levels[position].tree.isSorted(by: comparators) else {
             // Returning to the order this level already has must also discard
             // any slower sort for the order in between.
             if resortTask != nil {
@@ -42,30 +42,26 @@ extension ArchiveBrowser {
         let generation = resortGeneration
         resortTask = Task.detached(priority: .userInitiated) { [weak self] in
             if Task.isCancelled {
-                await self?.applyResort(nil, levelID: levelID, comparators: comparators, generation: generation)
+                await self?.applyResort(nil, levelID: levelID, generation: generation)
                 return
             }
             let plan = snapshot.sorted(using: comparators)
             guard !Task.isCancelled else {
-                await self?.applyResort(nil, levelID: levelID, comparators: comparators, generation: generation)
+                await self?.applyResort(nil, levelID: levelID, generation: generation)
                 return
             }
             await self?.applyResort(
-                plan, levelID: levelID, comparators: comparators, generation: generation)
+                plan, levelID: levelID, generation: generation)
         }
     }
 
     private func applyResort(
-        _ plan: ArchiveTreeSortPlan?, levelID: Level.ID, comparators: [KeyPathComparator<ArchiveNode>],
-        generation: Int
+        _ plan: ArchiveTreeSortPlan?, levelID: Level.ID, generation: Int
     ) {
         guard generation == resortGeneration else { return }
         resortTask = nil
         guard let plan, let position = levels.firstIndex(where: { $0.id == levelID }) else { return }
-        var tree = levels[position].tree
-        tree.apply(plan)
-        levels[position].tree = tree
-        levels[position].sortOrder = comparators
+        levels[position].tree.apply(plan)
     }
 
     /// Recomputes the stored `isShowingMatches` from the live query and
@@ -104,8 +100,18 @@ extension ArchiveBrowser {
         // there is no work to defer, and an empty result is always current.
         guard isShowingMatches, let tree = current?.tree else {
             if !matches.isEmpty { matches = [] }
+            matchesTree = nil
+            if isSearching { isSearching = false }
             return
         }
+        // Rows of a replaced tree must go at once: their ids now name other
+        // entries, and a delete or an extract would act on the wrong file.
+        let isNewTree = matchesTree !== tree.childOrder
+        if isNewTree {
+            if !matches.isEmpty { matches = [] }
+            matchesTree = tree.childOrder
+        }
+        if !isSearching { isSearching = true }
         let generation = matchesGeneration
         let query = searchText
         let filter = self.filter
@@ -114,7 +120,7 @@ extension ArchiveBrowser {
             // Typing coalesces: only the query that rests for a moment is
             // scanned, and each newer keystroke cancels the wait before it.
             do {
-                try await Task.sleep(for: .milliseconds(120))
+                if !isNewTree { try await Task.sleep(for: .milliseconds(120)) }
             } catch {
                 await self?.applyMatches(nil, generation: generation)
                 return
@@ -136,6 +142,7 @@ extension ArchiveBrowser {
         guard generation == matchesGeneration else { return }
         matchesTask = nil
         if let found { matches = found }
+        isSearching = false
     }
 
     /// Waits until queued sorting and searching have settled. Tests only.
@@ -153,6 +160,7 @@ extension ArchiveBrowser {
         matchesTask?.cancel()
         resortTask = nil
         matchesTask = nil
+        isSearching = false
         resortGeneration += 1
         matchesGeneration += 1
     }

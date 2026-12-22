@@ -10,6 +10,10 @@ nonisolated extension ArchiveTree {
         apply(sortSnapshot().sorted(using: comparators))
     }
 
+    func isSorted(by comparators: [KeyPathComparator<ArchiveNode>]) -> Bool {
+        rootOrder == comparators && childOrder.comparators == comparators
+    }
+
     /// Copies every multi-child child list as a value so sorting never touches
     /// the live nodes off the actor that owns them.
     func sortSnapshot() -> ArchiveTreeSortSnapshot {
@@ -33,6 +37,8 @@ nonisolated extension ArchiveTree {
             node.children = children
         }
         roots = plan.roots
+        rootOrder = plan.comparators
+        childOrder.comparators = plan.comparators
         assert(childTotal == allNodes.count, "ArchiveTree.apply(_:); sorting must never drop a node")
     }
 
@@ -145,12 +151,13 @@ nonisolated struct ArchiveTreeSortSnapshot: Sendable {
             sortedByFolder[id] = sortedChildren(kids)
         }
         return ArchiveTreeSortPlan(
-            roots: sortedChildren(roots), childrenByFolder: sortedByFolder)
+            comparators: comparators, roots: sortedChildren(roots), childrenByFolder: sortedByFolder)
     }
 }
 
 /// The child order a sort produced, ready to apply on the owner's actor.
 nonisolated struct ArchiveTreeSortPlan: Sendable {
+    let comparators: [KeyPathComparator<ArchiveNode>]
     let roots: [ArchiveNode]
     let childrenByFolder: [Int: [ArchiveNode]]
 }

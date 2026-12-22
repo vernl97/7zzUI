@@ -247,7 +247,7 @@ extension ArchiveBrowser {
             selection = []
             previewURL = nil
             discardExtracted()
-            refreshMatches()
+            resort()
         } catch {
             phase = .failed(error.archiveDescription)
         }
