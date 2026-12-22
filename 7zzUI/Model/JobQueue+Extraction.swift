@@ -141,6 +141,7 @@ extension JobQueue {
         _ selection: EntrySelection,
         for job: Job
     ) async throws -> (ArchiveOutcome, URL) {
+        guard let archive = selection.archive else { throw CancellationError() }
         var folder = selection.destination
         if !FolderAccess.shared.prepare(folder) {
             job.note = String(localized: "Waiting for a destination")
@@ -163,7 +164,7 @@ extension JobQueue {
         let target: ArchiveNaming.ExtractionTarget =
             selection.indexes == nil
             ? ArchiveNaming.extractionTarget(
-                entries: selection.archive.entries,
+                entries: archive.entries,
                 archive: URL(filePath: selection.archiveName),
                 in: folder,
                 alwaysIntoSubfolder: preferences.alwaysExtractsIntoSubfolder,
@@ -182,7 +183,7 @@ extension JobQueue {
                         value,
                         destination: destination,
                         relativePaths: ArchiveNaming.selectionRelativePaths(
-                            entries: selection.archive.entries, indexes: indexes),
+                            entries: archive.entries, indexes: indexes),
                         policy: policy)
                 }.value
             } else {
@@ -198,7 +199,7 @@ extension JobQueue {
         while true {
             do {
                 let outcome = try await ExtractionQuarantine.stamping(quarantine) {
-                    try await selection.archive.extract(
+                    try await archive.extract(
                         selection.indexes,
                         to: target.destination,
                         relativeToCommonParent: selection.indexes != nil,

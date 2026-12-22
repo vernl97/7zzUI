@@ -70,7 +70,12 @@ nonisolated extension ArchiveNode {
         let text =
             UTType(filenameExtension: ext)?.localizedDescription
             ?? DisplayDescriptionCache.document
-        DisplayDescriptionCache.byExtension.withLock { $0[ext] = text }
+        DisplayDescriptionCache.byExtension.withLock { cache in
+            // Starting over when full, not refusing: made-up extensions would
+            // otherwise lock the real ones out for as long as the app runs.
+            if cache.count >= DisplayDescriptionCache.extensionLimit { cache.removeAll(keepingCapacity: true) }
+            cache[ext] = text
+        }
         return text
     }
 }
@@ -84,6 +89,7 @@ private nonisolated enum DisplayDescriptionCache {
     static let folder = UTType.folder.localizedDescription ?? String(localized: "Folder")
     static let alias = UTType.symbolicLink.localizedDescription ?? String(localized: "Alias")
     static let document = String(localized: "Document")
+    static let extensionLimit = 2048
     static let byExtension = OSAllocatedUnfairLock<[String: String]>(uncheckedState: [:])
     static let byPercent = OSAllocatedUnfairLock<[Int: String]>(uncheckedState: [:])
     /// The nine permission characters for each value of the low nine bits.

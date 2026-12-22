@@ -19,6 +19,7 @@ extension ArchiveBrowser {
     func openInDefaultApp(_ node: ArchiveNode) async {
         guard !node.isDirectory, let level = current else { return }
         guard let file = await extractForViewing(node, in: level) else { return }
+        rememberOpenedExternally(file)
         _ = NSWorkspace.shared.open(file)
     }
 
@@ -26,6 +27,7 @@ extension ArchiveBrowser {
     func open(_ node: ArchiveNode, withApplicationAt appURL: URL) async {
         guard !node.isDirectory, let level = current else { return }
         guard let file = await extractForViewing(node, in: level) else { return }
+        rememberOpenedExternally(file)
         do {
             _ = try await NSWorkspace.shared.open(
                 [file], withApplicationAt: appURL,
@@ -34,6 +36,12 @@ extension ArchiveBrowser {
             problem = String(
                 localized: "“\(node.name)” could not be opened: \(error.localizedDescription.lowercased()).")
         }
+    }
+
+    /// Remembers a copy another app is now reading, so cache eviction never
+    /// pulls the file out from under it.
+    func rememberOpenedExternally(_ url: URL) {
+        openedExternally.insert(url.standardizedFileURL)
     }
 
     /// Apps that can open `node`, most useful first: Launch Services answers

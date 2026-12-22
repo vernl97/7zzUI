@@ -47,7 +47,7 @@ extension ArchiveBrowser {
                 // The order or the search may have changed while it opened.
                 resort()
                 phase = .ready
-                if editor == nil { editor = ArchiveEditor(url: url, scratch: scratch) }
+                if editor == nil { editor = ArchiveEditor(url: url, scratch: scratch, limits: editorLimits) }
                 break
             } catch  where error.isPasswordProblem {
                 // A saved password the archive refused is stale; drop it so

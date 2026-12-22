@@ -62,11 +62,12 @@ extension ArchiveBrowser {
         while true {
             do {
                 let nested = try await Archive.open(file, password: provider(password))
-                push(
-                    await makeLevel(
-                        nested, title: node.name,
-                        password: nested.hasEncryptedHeader ? password : nil,
-                        isInPlace: false))
+                var level = await makeLevel(
+                    nested, title: node.name,
+                    password: nested.hasEncryptedHeader ? password : nil,
+                    isInPlace: false)
+                level.unpackedFile = file
+                push(level)
                 return
             } catch  where error.isPasswordProblem {
                 guard let answer = await askPassword(for: node.name, incorrect: incorrect) else { return }
