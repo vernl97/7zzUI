@@ -30,8 +30,10 @@ struct ExtractionProgressView: View {
         // One scroll view at every count, sized to its rows up to a cap:
         // switching between a plain list and a fixed-height scroll view
         // shrank the window when a fifth job arrived, and rebuilt the rows.
+        // Not a LazyVStack: it estimates its height from the first row, which
+        // left the window up to 7 pt off once failures and progress mixed.
         ScrollView {
-            LazyVStack(spacing: 0) {
+            VStack(spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, job in
                     if index > 0 {
                         Divider()
