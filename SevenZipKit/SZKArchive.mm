@@ -79,10 +79,6 @@ std::uint32_t ThreadLimitFromInteger(NSInteger threadLimit)
 - (instancetype)initWithArchive:(std::unique_ptr<szk::Archive>)archive url:(NSURL *)url;
 @end
 
-@interface SZKArchiveEntry (SZKMethodInterning)
-- (instancetype)initWithEntry:(const szk::EntryInfo &)entry method:(NSString *)method;
-@end
-
 @implementation SZKArchive {
     std::unique_ptr<szk::Archive> _archive;
 }
@@ -134,7 +130,7 @@ std::uint32_t ThreadLimitFromInteger(NSInteger threadLimit)
         const std::vector<szk::EntryInfo> &entries = _archive->entries();
         NSMutableArray<SZKArchiveEntry *> *boxed =
             [NSMutableArray arrayWithCapacity:entries.size()];
-        NSMutableArray<NSString *> *internedMethods = [NSMutableArray array];
+        // Nearly every entry shares one of a few method names.
         std::map<szk::Text, NSString *> methodCache;
         constexpr std::size_t kBatch = 4096;
         for (std::size_t start = 0; start < entries.size(); start += kBatch) {
@@ -149,7 +145,6 @@ std::uint32_t ThreadLimitFromInteger(NSInteger threadLimit)
                     } else {
                         method = SZKStringFromText(entry.method);
                         methodCache.emplace(entry.method, method);
-                        [internedMethods addObject:method];
                     }
                     [boxed addObject:[[SZKArchiveEntry alloc] initWithEntry:entry method:method]];
                 }

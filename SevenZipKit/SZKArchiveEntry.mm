@@ -22,16 +22,12 @@
         _compressedSize = entry.hasPackedSize ? @(entry.packedSize) : nil;
         _checksum = entry.hasCRC ? @(entry.crc) : nil;
         _modificationDate = SZKDateFromNanoseconds(entry.hasModified, entry.modified);
-        // Creation/access times are not queried on open (see Finish).
+        // Only the permission bits; the file-type bits are already reflected
+        // in isDirectory and isSymbolicLink.
         _posixPermissions = entry.hasPosixMode ? @(entry.posixMode & 07777) : nil;
         _method = method;
     }
     return self;
-}
-
-- (instancetype)initWithEntry:(const szk::EntryInfo &)entry
-{
-    return [self initWithEntry:entry method:SZKStringFromText(entry.method)];
 }
 
 - (NSNumber *)compressionRatio
