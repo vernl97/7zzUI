@@ -8,8 +8,18 @@ struct ArchiveExtensionsTests {
         #expect(ArchiveExtensions.matches("backup.tar.gz"))
         #expect(ArchiveExtensions.matches("split.001"))
         #expect(ArchiveExtensions.matches("site.tgz.aa"))
+        #expect(ArchiveExtensions.matches("data.7Z.AA"))
         #expect(!ArchiveExtensions.matches("notes.aa"))
         #expect(!ArchiveExtensions.matches("readme.txt"))
+    }
+
+    @Test func matchesParsesASCIISuffixesWithoutMatchingNonASCIINames() {
+        #expect(ArchiveExtensions.matches("folder/archive.ZIP"))
+        #expect(ArchiveExtensions.matches("name..zip"))
+        #expect(!ArchiveExtensions.matches(".zip"))
+        #expect(!ArchiveExtensions.matches("archive."))
+        #expect(!ArchiveExtensions.matches("archive.Ä"))
+        #expect(!ArchiveExtensions.matches("archive.zip "))
     }
 
     @Test func joinedNameHandlesOnlyArchiveFirstSplitPiece() {

@@ -44,9 +44,30 @@ final class FinderMenu: FIFinderSync {
             .deliverImmediately)
     }
 
+    private final class SettingsCache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value = FinderMenuSettings.standard
+
+        var settings: FinderMenuSettings {
+            get {
+                lock.lock()
+                defer { lock.unlock() }
+                return value
+            }
+            set {
+                lock.lock()
+                defer { lock.unlock() }
+                value = newValue
+            }
+        }
+    }
+
+    private static let settingsCache = SettingsCache()
+
     // Static so the @Sendable observers above need no non-Sendable `self`.
     fileprivate static func updateDirectories() {
         let settings = FinderMenuSettings.load()
+        Self.settingsCache.settings = settings
         let volumes =
             settings.showsInExternalVolumes
             ? FileManager.default.mountedVolumeURLs(
@@ -64,8 +85,10 @@ final class FinderMenu: FIFinderSync {
         else { return nil }
         FinderMenuHeartbeat.beat()
 
-        let settings = FinderMenuSettings.load()
-        let actions = settings.actions(forArchives: items.allSatisfy(Self.looksLikeArchive))
+        let settings = Self.settingsCache.settings
+        let allArchives =
+            settings.needsArchiveCheck && items.allSatisfy(Self.looksLikeArchive)
+        let actions = settings.actions(forArchives: allArchives)
         guard !actions.isEmpty else { return nil }
 
         // Archive commands first, then the ones that work on anything, with a
@@ -132,24 +155,31 @@ final class FinderMenu: FIFinderSync {
     private func send(_ action: FinderAction) {
         guard let items = FIFinderSyncController.default().selectedItemURLs(), !items.isEmpty
         else { return }
-        let request: URL
-        do {
-            request = try FinderHandoff.post(action, for: items)
-        } catch {
-            log.error("could not leave the request for the app: \(error.localizedDescription, privacy: .public)")
-            return
-        }
-        // Not the files themselves: this process cannot read them, and Launch
-        // Services will not pass on what the sender has no access to.
-        let configuration = NSWorkspace.OpenConfiguration()
-        configuration.activates = true
-        NSWorkspace.shared.open(
-            [request], withApplicationAt: appURL,
-            configuration: configuration
-        ) { [log] _, error in
-            if let error {
-                FinderHandoff.discard(request)
-                log.error("could not open 7zzUI: \(error.localizedDescription, privacy: .public)")
+        let appURL = self.appURL
+        let log = self.log
+        Task.detached(priority: .utility) {
+            let request: URL
+            do {
+                request = try FinderHandoff.post(action, for: items)
+            } catch {
+                log.error("could not leave the request for the app: \(error.localizedDescription, privacy: .public)")
+                return
+            }
+            // The note must be fully on disk before the app is asked to read it.
+            await MainActor.run {
+                // Not the files themselves: this process cannot read them, and Launch
+                // Services will not pass on what the sender has no access to.
+                let configuration = NSWorkspace.OpenConfiguration()
+                configuration.activates = true
+                NSWorkspace.shared.open(
+                    [request], withApplicationAt: appURL,
+                    configuration: configuration
+                ) { _, error in
+                    if let error {
+                        FinderHandoff.discard(request)
+                        log.error("could not open 7zzUI: \(error.localizedDescription, privacy: .public)")
+                    }
+                }
             }
         }
     }
