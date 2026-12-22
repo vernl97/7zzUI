@@ -126,6 +126,31 @@ final class ArchiveTreeTests: XCTestCase {
         XCTAssertEqual(tree.roots.map(\.name), ["folder", "medium.bin", "big.bin"])
     }
 
+    func testKindSortMatchesTheColumnComparator() {
+        let records = [
+            EntryRecord(index: 0, path: "photo.png", size: 1),
+            EntryRecord(index: 1, path: "notes.txt", size: 1),
+            EntryRecord(index: 2, path: "bundle.zip", size: 1),
+            EntryRecord(index: 3, path: "clip.mp4", size: 1),
+            EntryRecord(index: 4, path: "script.swift", size: 1),
+            EntryRecord(index: 5, path: "folder/inside.txt", size: 1),
+        ]
+        let orders = [
+            KeyPathComparator(\ArchiveNode.kindDescription, comparator: .localizedStandard),
+            KeyPathComparator(\ArchiveNode.kindDescription, comparator: .localizedStandard, order: .reverse),
+        ]
+        for comparator in orders {
+            var tree = ArchiveTree(records: records)
+            let expected = tree.roots
+                .filter { !$0.isDirectory }
+                .sorted(using: [comparator])
+                .map(\.id)
+            tree.sort(using: [comparator])
+            XCTAssertEqual(tree.roots.first?.isDirectory, true, "folders still come first")
+            XCTAssertEqual(tree.roots.filter { !$0.isDirectory }.map(\.id), expected)
+        }
+    }
+
     func testNamesSortTheWayTheFinderSortsThem() {
         var tree = ArchiveTree(records: [
             EntryRecord(index: 0, path: "file10.txt"),

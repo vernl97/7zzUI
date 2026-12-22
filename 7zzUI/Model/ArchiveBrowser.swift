@@ -36,6 +36,9 @@ final class ArchiveBrowser {
         /// The folder being looked at, by path — ids do not survive an
         /// edit, paths mostly do. Empty for the top of the archive.
         var folderPath = ""
+        /// The comparators `tree` was last sorted with. Parents can lag
+        /// behind a sort change and are brought up to date when shown.
+        var sortOrder: [KeyPathComparator<ArchiveNode>] = []
     }
 
     enum Phase: Equatable {
@@ -170,4 +173,11 @@ final class ArchiveBrowser {
     /// level's `folderPath` or tree) changes, rather than splitting and
     /// joining the path on every breadcrumb render.
     var folderTrail: [ArchiveNode] = []
+
+    /// Cancellable background work, versioned so a late result can never
+    /// overwrite a newer one.
+    @ObservationIgnored var resortTask: Task<Void, Never>?
+    @ObservationIgnored var resortGeneration = 0
+    @ObservationIgnored var matchesTask: Task<Void, Never>?
+    @ObservationIgnored var matchesGeneration = 0
 }

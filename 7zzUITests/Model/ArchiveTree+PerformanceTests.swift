@@ -57,6 +57,18 @@ final class PerformanceBenchmarkTests: XCTestCase {
         printBench("tree_sort_name", sortElapsed)
         XCTAssertEqual(tree.roots.first?.name, "project_0")
 
+        // MARK: - tree_sort_kind
+
+        let kindSortStart = clock.now
+        tree.sort(using: [KeyPathComparator(\ArchiveNode.kindDescription, comparator: .localizedStandard)])
+        let kindSortElapsed = clock.now - kindSortStart
+        printBench("tree_sort_kind", kindSortElapsed)
+        let sampleKinds = tree.roots.first?.children.map(\.kindDescription) ?? []
+        XCTAssertEqual(
+            sampleKinds,
+            sampleKinds.sorted { $0.localizedStandardCompare($1) == .orderedAscending },
+            "the fast kind comparator keeps the column order")
+
         // MARK: - tree_search_filter
 
         let searchStart = clock.now
@@ -69,6 +81,16 @@ final class PerformanceBenchmarkTests: XCTestCase {
         XCTAssertFalse(imageHits.isEmpty)
         XCTAssertTrue(imageHits.allSatisfy { $0.name.lowercased().hasSuffix(".png") })
         XCTAssertFalse(plainHits.isEmpty)
+
+        // MARK: - tree_search_one_char
+
+        let oneCharStart = clock.now
+        let oneCharHits = tree.matches(
+            "i", filter: .everything,
+            comparators: [KeyPathComparator(\ArchiveNode.name, comparator: .localizedStandard)])
+        let oneCharElapsed = clock.now - oneCharStart
+        printBench("tree_search_one_char", oneCharElapsed)
+        XCTAssertGreaterThan(oneCharHits.count, 20_000)
 
         // MARK: - tree_summary_root
 

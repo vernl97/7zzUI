@@ -15,10 +15,57 @@ extension ArchiveBrowser {
     // MARK: - Plumbing
 
     func resort() {
-        for position in levels.indices {
-            levels[position].tree.sort(using: sortOrder)
-        }
+        ensureCurrentLevelSorted()
         refreshMatches()
+    }
+
+    /// Sorts the visible level off the main actor unless it already carries
+    /// the current order. Hidden parents are left stale until they are popped
+    /// back to, so changing the column sort only pays for what is on screen.
+    func ensureCurrentLevelSorted() {
+        guard let position = levels.indices.last else { return }
+        let comparators = sortOrder
+        guard levels[position].sortOrder != comparators else {
+            // Returning to the order this level already has must also discard
+            // any slower sort for the order in between.
+            if resortTask != nil {
+                resortTask?.cancel()
+                resortTask = nil
+                resortGeneration += 1
+            }
+            return
+        }
+        let levelID = levels[position].id
+        let snapshot = levels[position].tree.sortSnapshot()
+        resortTask?.cancel()
+        resortGeneration += 1
+        let generation = resortGeneration
+        resortTask = Task.detached(priority: .userInitiated) { [weak self] in
+            if Task.isCancelled {
+                await self?.applyResort(nil, levelID: levelID, comparators: comparators, generation: generation)
+                return
+            }
+            let plan = snapshot.sorted(using: comparators)
+            guard !Task.isCancelled else {
+                await self?.applyResort(nil, levelID: levelID, comparators: comparators, generation: generation)
+                return
+            }
+            await self?.applyResort(
+                plan, levelID: levelID, comparators: comparators, generation: generation)
+        }
+    }
+
+    private func applyResort(
+        _ plan: ArchiveTreeSortPlan?, levelID: Level.ID, comparators: [KeyPathComparator<ArchiveNode>],
+        generation: Int
+    ) {
+        guard generation == resortGeneration else { return }
+        resortTask = nil
+        guard let plan, let position = levels.firstIndex(where: { $0.id == levelID }) else { return }
+        var tree = levels[position].tree
+        tree.apply(plan)
+        levels[position].tree = tree
+        levels[position].sortOrder = comparators
     }
 
     /// Recomputes the stored `isShowingMatches` from the live query and
@@ -50,14 +97,64 @@ extension ArchiveBrowser {
     }
 
     func refreshMatches() {
+        matchesTask?.cancel()
+        matchesTask = nil
+        matchesGeneration += 1
         // Empty query with the everything filter clears synchronously:
-        // callers (and tests) read `matches` straight after setting
-        // `searchText`, so this must never be debounced or deferred.
+        // there is no work to defer, and an empty result is always current.
         guard isShowingMatches, let tree = current?.tree else {
             if !matches.isEmpty { matches = [] }
             return
         }
-        matches = tree.matches(searchText, filter: filter, comparators: sortOrder)
+        let generation = matchesGeneration
+        let query = searchText
+        let filter = self.filter
+        let comparators = sortOrder
+        matchesTask = Task.detached(priority: .userInitiated) { [weak self] in
+            // Typing coalesces: only the query that rests for a moment is
+            // scanned, and each newer keystroke cancels the wait before it.
+            do {
+                try await Task.sleep(for: .milliseconds(120))
+            } catch {
+                await self?.applyMatches(nil, generation: generation)
+                return
+            }
+            guard !Task.isCancelled else {
+                await self?.applyMatches(nil, generation: generation)
+                return
+            }
+            let found = tree.matches(query, filter: filter, comparators: comparators)
+            guard !Task.isCancelled else {
+                await self?.applyMatches(nil, generation: generation)
+                return
+            }
+            await self?.applyMatches(found, generation: generation)
+        }
+    }
+
+    private func applyMatches(_ found: [ArchiveNode]?, generation: Int) {
+        guard generation == matchesGeneration else { return }
+        matchesTask = nil
+        if let found { matches = found }
+    }
+
+    /// Waits until queued sorting and searching have settled. Tests only.
+    func waitForPendingWork() async {
+        while resortTask != nil || matchesTask != nil {
+            let resort = resortTask
+            let matches = matchesTask
+            await resort?.value
+            await matches?.value
+        }
+    }
+
+    func cancelPendingWork() {
+        resortTask?.cancel()
+        matchesTask?.cancel()
+        resortTask = nil
+        matchesTask = nil
+        resortGeneration += 1
+        matchesGeneration += 1
     }
 
     func remember(_ password: String?, for level: Level) {

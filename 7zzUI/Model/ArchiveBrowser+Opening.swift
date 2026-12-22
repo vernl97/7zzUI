@@ -110,6 +110,6 @@ extension ArchiveBrowser {
         }.value
         return Level(
             archive: archive, tree: tree, title: title, password: password,
-            isInPlace: isInPlace)
+            isInPlace: isInPlace, sortOrder: comparators)
     }
 }

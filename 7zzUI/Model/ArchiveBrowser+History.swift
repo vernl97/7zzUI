@@ -39,7 +39,10 @@ extension ArchiveBrowser {
         }
         withoutHistory { levels = stack }
         selection = []
-        resort()
+        // Only the visible level is checked; its hidden parents re-sort when
+        // they are popped back to if their stored order is stale.
+        ensureCurrentLevelSorted()
+        refreshMatches()
     }
 
     func recordVisit(leaving old: [Level]) {

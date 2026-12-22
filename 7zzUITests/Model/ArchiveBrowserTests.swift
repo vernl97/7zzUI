@@ -206,15 +206,90 @@ final class ArchiveBrowserTests: XCTestCase {
         XCTAssertFalse(browser.isShowingMatches)
 
         browser.searchText = "NESTED"
+        await browser.waitForPendingWork()
         XCTAssertEqual(browser.matches.map(\.path), ["tree/sub/nested.txt"])
 
         browser.searchText = ""
         browser.filter = .documents
+        await browser.waitForPendingWork()
         XCTAssertEqual(
             Set(browser.matches.map(\.name)),
             ["hello.txt", "nested.txt", "unicode-é☃.txt"])
         browser.filter = .everything
         XCTAssertTrue(browser.matches.isEmpty)
+        await browser.waitForPendingWork()
+        browser.close()
+    }
+
+    func testLateSearchResultsNeverOverwriteNewerOnes() async throws {
+        let browser = ArchiveBrowser(
+            url: try await make("tree.zip", from: [fixtures.tree]),
+            preferences: preferences, queue: queue)
+        await browser.open()
+
+        browser.searchText = "nested"
+        browser.searchText = "hello"
+        await browser.waitForPendingWork()
+        XCTAssertEqual(browser.matches.map(\.name), ["hello.txt"])
+
+        browser.searchText = "NESTED"
+        browser.searchText = ""
+        await browser.waitForPendingWork()
+        XCTAssertTrue(browser.matches.isEmpty)
+        browser.close()
+    }
+
+    func testChangingSortOrderResortsOffMainAndLaterMatchesIt() async throws {
+        let browser = ArchiveBrowser(
+            url: try await make("tree.zip", from: [fixtures.tree]),
+            preferences: preferences, queue: queue)
+        await browser.open()
+        let kindOrder = [
+            KeyPathComparator(\ArchiveNode.kindDescription, comparator: .localizedStandard, order: .reverse)
+        ]
+        browser.sortOrder = kindOrder
+        await browser.waitForPendingWork()
+        XCTAssertEqual(browser.current?.sortOrder, kindOrder)
+
+        browser.searchText = "txt"
+        await browser.waitForPendingWork()
+        let descriptions = browser.matches.map(\.kindDescription)
+        XCTAssertEqual(
+            descriptions,
+            descriptions.sorted { $0.localizedStandardCompare($1) == .orderedDescending })
+        browser.close()
+    }
+
+    func testRapidSortChangesKeepOnlyTheNewestOrder() async throws {
+        let browser = ArchiveBrowser(
+            url: try await make("tree.zip", from: [fixtures.tree]),
+            preferences: preferences, queue: queue)
+        await browser.open()
+        let tree = try XCTUnwrap(browser.roots.first { $0.name == "tree" })
+        browser.enter(tree)
+        let originalOrder = browser.sortOrder
+        let originalNames = browser.roots.map(\.name)
+        let sizeOrder = [KeyPathComparator(\ArchiveNode.sortSize)]
+        let reverseNameOrder = [
+            KeyPathComparator(\ArchiveNode.name, comparator: .localizedStandard, order: .reverse)
+        ]
+
+        // Changing away and back cancels the abandoned sort before it lands.
+        browser.sortOrder = sizeOrder
+        browser.sortOrder = originalOrder
+        await browser.waitForPendingWork()
+        XCTAssertEqual(browser.current?.sortOrder, originalOrder)
+        XCTAssertEqual(browser.roots.map(\.name), originalNames)
+
+        // A second change while the first is still settling wins.
+        let sortedFiles = browser.roots.filter { !$0.isDirectory }.map(\.name)
+            .sorted { $0.localizedStandardCompare($1) == .orderedDescending }
+        let expectedReverse = browser.roots.filter(\.isDirectory).map(\.name) + sortedFiles
+        browser.sortOrder = sizeOrder
+        browser.sortOrder = reverseNameOrder
+        await browser.waitForPendingWork()
+        XCTAssertEqual(browser.current?.sortOrder, reverseNameOrder)
+        XCTAssertEqual(browser.roots.map(\.name), expectedReverse)
         browser.close()
     }
 
