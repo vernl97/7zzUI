@@ -192,4 +192,46 @@ final class ExtractionWindowRoutingTests: XCTestCase {
         model.show(.main)
         XCTAssertFalse(model.shouldTerminateAfterProgress)
     }
+
+    func testProgressJobsFollowsTrackedIDsAndIgnoresUnknownOnes() {
+        let first = Job(.extract(archive: URL(filePath: "/nowhere/first.zip")))
+        let second = Job(.extract(archive: URL(filePath: "/nowhere/second.zip")))
+        let untracked = Job(.extract(archive: URL(filePath: "/nowhere/third.zip")))
+        model.seedProgressPreview([first, second, untracked])
+
+        model.progressJobIDs = [second.id, UUID(), first.id]
+
+        XCTAssertEqual(model.progressJobs.map(\.id), [second.id, first.id])
+        model.progressJobIDs = []
+        XCTAssertTrue(model.progressJobs.isEmpty)
+    }
+
+    func testHasActiveProgressJobsChecksOnlyTrackedUnfinishedJobs() {
+        let waiting = Job(.extract(archive: URL(filePath: "/nowhere/waiting.zip")))
+        let running = Job(.extract(archive: URL(filePath: "/nowhere/running.zip")))
+        let paused = Job(.extract(archive: URL(filePath: "/nowhere/paused.zip")))
+        let finished = Job(.extract(archive: URL(filePath: "/nowhere/finished.zip")))
+        let failed = Job(.extract(archive: URL(filePath: "/nowhere/failed.zip")))
+        running.begin()
+        paused.begin()
+        paused.pause()
+        finished.begin()
+        finished.finish(ArchiveOutcome(), at: URL(filePath: "/nowhere/out"))
+        failed.begin()
+        failed.fail(NSError(domain: NSCocoaErrorDomain, code: 1))
+        model.seedProgressPreview([waiting, running, paused, finished, failed])
+
+        for job in [waiting, running, paused] {
+            model.progressJobIDs = [job.id]
+            XCTAssertTrue(model.hasActiveProgressJobs, "\(job.title) is still active")
+        }
+        for job in [finished, failed] {
+            model.progressJobIDs = [job.id]
+            XCTAssertFalse(model.hasActiveProgressJobs, "\(job.title) has finished")
+        }
+        model.progressJobIDs = [finished.id, UUID()]
+        XCTAssertFalse(model.hasActiveProgressJobs)
+        model.progressJobIDs = []
+        XCTAssertFalse(model.hasActiveProgressJobs)
+    }
 }

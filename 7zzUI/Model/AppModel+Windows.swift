@@ -103,6 +103,7 @@ extension AppModel {
     }
 
     var progressJobs: [Job] {
+        guard !progressJobIDs.isEmpty else { return [] }
         let jobsByID = Dictionary(queue.jobs.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return progressJobIDs.compactMap { jobsByID[$0] }
     }
@@ -126,7 +127,10 @@ extension AppModel {
     }
 
     var hasActiveProgressJobs: Bool {
-        progressJobs.contains { !$0.isFinished }
+        guard !progressJobIDs.isEmpty else { return false }
+        return queue.jobs.contains { job in
+            progressJobIDs.contains(job.id) && !job.isFinished
+        }
     }
 
     var hasProgressProblems: Bool {
