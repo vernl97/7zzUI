@@ -95,6 +95,11 @@ final class DragOutController: NSObject, NSDraggingSource {
     /// Fulfils this drag's promises; shared code, see `ArchivePromiseDelegate`.
     private let promises = ArchivePromiseDelegate()
 
+    /// How many rows of a drag get their own name-and-icon image. A flock of
+    /// thousands draws only a readable stack; every item still carries its
+    /// promise, and an ordinary drag is far below the cap.
+    static let maxIndividualDragImages = 32
+
     /// Watches `event` until it is either a click — `false`, deliver it as
     /// usual — or a drag of one or more rows, which this starts: `true`.
     func dragIfNeeded(_ event: NSEvent, in window: NSWindow?) -> Bool {
@@ -132,16 +137,43 @@ final class DragOutController: NSObject, NSDraggingSource {
         }
 
         let cell = table.frameOfCell(atColumn: 0, row: row)
-        let items = nodes.enumerated().map { position, node in
-            let provider = ArchivePromiseDelegate.provider(for: node, from: level.id, delegate: promises)
-            let item = NSDraggingItem(pasteboardWriter: provider)
-            let image = Self.dragImage(for: node)
-            let origin = NSPoint(x: cell.minX, y: cell.minY + CGFloat(position) * table.rowHeight)
-            item.setDraggingFrame(NSRect(origin: origin, size: image.size), contents: image)
-            return item
-        }
+        let items = Self.draggingItems(
+            for: nodes, level: level.id, cell: cell, rowHeight: table.rowHeight, delegate: promises)
         table.beginDraggingSession(with: items, event: event, source: self)
         return true
+    }
+
+    /// Builds the drag items without rasterizing every row: each item gets
+    /// its image lazily from `imageComponentsProvider`, and only the first
+    /// few rows are described at all.
+    static func draggingItems(
+        for nodes: [ArchiveNode], level: ArchiveBrowser.Level.ID, cell: NSRect, rowHeight: CGFloat,
+        delegate: ArchivePromiseDelegate
+    ) -> [NSDraggingItem] {
+        var items: [NSDraggingItem] = []
+        items.reserveCapacity(nodes.count)
+        var fallbackSize = NSSize(width: 320, height: max(18, ceil(rowHeight)))
+        for (position, node) in nodes.enumerated() {
+            let provider = ArchivePromiseDelegate.provider(for: node, from: level, delegate: delegate)
+            let item = NSDraggingItem(pasteboardWriter: provider)
+            let origin = NSPoint(x: cell.minX, y: cell.minY + CGFloat(position) * rowHeight)
+            if position < maxIndividualDragImages {
+                let description = dragImageDescription(for: node)
+                if position == 0 { fallbackSize = description.size }
+                item.draggingFrame = NSRect(origin: origin, size: description.size)
+                item.imageComponentsProvider = {
+                    let image = dragImage(from: description)
+                    let component = NSDraggingImageComponent(key: .icon)
+                    component.contents = image
+                    component.frame = NSRect(origin: .zero, size: description.size)
+                    return [component]
+                }
+            } else {
+                item.draggingFrame = NSRect(origin: origin, size: fallbackSize)
+            }
+            items.append(item)
+        }
+        return items
     }
 
     // MARK: NSDraggingSource
@@ -208,8 +240,15 @@ final class DragOutController: NSObject, NSDraggingSource {
         }
     }
 
+    private struct DragImageDescription {
+        let icon: NSImage
+        let name: NSAttributedString
+        let textSize: NSSize
+        let size: NSSize
+    }
+
     /// Icon and name, as the Finder draws a dragged file.
-    private static func dragImage(for node: ArchiveNode) -> NSImage {
+    private static func dragImageDescription(for node: ArchiveNode) -> DragImageDescription {
         let icon = FileIcons.icon(for: node)
         let name = NSAttributedString(
             string: node.name,
@@ -219,12 +258,16 @@ final class DragOutController: NSObject, NSDraggingSource {
             ])
         let textSize = name.size()
         let size = NSSize(width: min(20 + ceil(textSize.width), 320), height: max(18, ceil(textSize.height)))
-        return NSImage(size: size, flipped: false) { rect in
-            icon.draw(in: NSRect(x: 0, y: (rect.height - 16) / 2, width: 16, height: 16))
-            name.draw(
+        return DragImageDescription(icon: icon, name: name, textSize: textSize, size: size)
+    }
+
+    private static func dragImage(from description: DragImageDescription) -> NSImage {
+        NSImage(size: description.size, flipped: false) { rect in
+            description.icon.draw(in: NSRect(x: 0, y: (rect.height - 16) / 2, width: 16, height: 16))
+            description.name.draw(
                 with: NSRect(
-                    x: 20, y: (rect.height - textSize.height) / 2,
-                    width: rect.width - 20, height: textSize.height),
+                    x: 20, y: (rect.height - description.textSize.height) / 2,
+                    width: rect.width - 20, height: description.textSize.height),
                 options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
             return true
         }

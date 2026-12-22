@@ -28,18 +28,20 @@ extension Job {
         // finish() or fail() and would put a stale file name or "time
         // remaining" back on a row that is done.
         guard state == .running else { return }
-        totalBytes = progress.totalBytes
-        completedBytes = progress.completedBytes
-        currentPath = progress.currentPath
-        archiveBytesRead = progress.archiveBytesRead
-        archiveSize = progress.archiveSize
+        if totalBytes != progress.totalBytes { totalBytes = progress.totalBytes }
+        if completedBytes != progress.completedBytes { completedBytes = progress.completedBytes }
+        if currentPath != progress.currentPath { currentPath = progress.currentPath }
+        if archiveBytesRead != progress.archiveBytesRead { archiveBytesRead = progress.archiveBytesRead }
+        if archiveSize != progress.archiveSize { archiveSize = progress.archiveSize }
         rate.record(progress.completedBytes)
         archiveRate.record(progress.archiveBytesRead)
-        bytesPerSecond = rate.bytesPerSecond
-        secondsRemaining =
-            totalBytes > 0
-            ? rate.secondsRemaining(completed: completedBytes, total: totalBytes)
-            : archiveRate.secondsRemaining(completed: archiveBytesRead, total: archiveSize)
+        if bytesPerSecond != rate.bytesPerSecond { bytesPerSecond = rate.bytesPerSecond }
+        let remaining =
+            progress.totalBytes > 0
+            ? rate.secondsRemaining(completed: progress.completedBytes, total: progress.totalBytes)
+            : archiveRate.secondsRemaining(
+                completed: progress.archiveBytesRead, total: progress.archiveSize)
+        if secondsRemaining != remaining { secondsRemaining = remaining }
     }
 
     /// A retry — after a wrong password, say — starts the measurement over.

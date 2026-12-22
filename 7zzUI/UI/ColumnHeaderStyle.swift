@@ -45,11 +45,16 @@ struct ColumnHeaderStyler: NSViewRepresentable {
 final class StylerView: NSView {
     var iconSize: CGFloat?
     private var appliedIconSize: CGFloat?
+    private(set) weak var cachedTable: NSTableView?
+    private var restyleScheduled = false
+    private(set) var restyleCount = 0
+    private var appliedSortDescriptors: [NSSortDescriptor]?
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        cachedTable = nil
         scheduleRestyle()
         removeMonitor()
         if window != nil { installMonitor() }
@@ -113,36 +118,57 @@ final class StylerView: NSView {
     }
 
     func scheduleRestyle() {
+        guard !restyleScheduled else { return }
+        restyleScheduled = true
         // After SwiftUI has finished updating the table's columns.
-        Task { @MainActor [weak self] in self?.restyle() }
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            self.restyleScheduled = false
+            self.restyle()
+        }
     }
 
     // The last visible column has no neighbour to its right, so Finder gives
     // it no resize handle on that edge; otherwise the empty strip after it
     // reads (and drags) like one more column. It still follows the window
     // width through autoresizing.
-    private func lockLastColumnEdge(_ table: NSTableView) {
+    @discardableResult
+    private func lockLastColumnEdge(_ table: NSTableView) -> Bool {
         let visible = table.tableColumns.filter { !$0.isHidden }
+        var changed = false
         for column in visible {
             let mask: NSTableColumn.ResizingOptions =
                 column === visible.last
                 ? .autoresizingMask : [.autoresizingMask, .userResizingMask]
-            if column.resizingMask != mask { column.resizingMask = mask }
+            if column.resizingMask != mask {
+                column.resizingMask = mask
+                changed = true
+            }
         }
-        if let header = table.headerView { header.window?.invalidateCursorRects(for: header) }
+        if changed, let header = table.headerView {
+            header.window?.invalidateCursorRects(for: header)
+        }
+        return changed
     }
 
     private func restyle() {
+        restyleCount += 1
         guard let table = nearestTable() else { return }
-        lockLastColumnEdge(table)
+        var changed = lockLastColumnEdge(table)
         for column in table.tableColumns where !(column.headerCell is FinderHeaderCell) {
             let old = column.headerCell
             let cell = FinderHeaderCell(textCell: old.stringValue)
             cell.alignment = old.alignment
             cell.font = old.font
             column.headerCell = cell
+            changed = true
         }
-        table.headerView?.needsDisplay = true
+        let descriptors = table.sortDescriptors
+        if appliedSortDescriptors != descriptors {
+            appliedSortDescriptors = descriptors
+            changed = true
+        }
+        if changed { table.headerView?.needsDisplay = true }
 
         if let iconSize, appliedIconSize != iconSize {
             appliedIconSize = iconSize
@@ -156,13 +182,19 @@ final class StylerView: NSView {
     }
 
     private func nearestTable() -> NSTableView? {
+        if let cachedTable, cachedTable.window === window { return cachedTable }
         var ancestor = superview
         while let view = ancestor {
-            if let found = Self.table(in: view) { return found }
+            if let found = Self.table(in: view) {
+                cachedTable = found
+                return found
+            }
             ancestor = view.superview
         }
         guard let root = window?.contentView else { return nil }
-        return Self.table(in: root)
+        guard let found = Self.table(in: root) else { return nil }
+        cachedTable = found
+        return found
     }
 
     private static func table(in view: NSView) -> NSTableView? {

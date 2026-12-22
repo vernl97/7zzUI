@@ -31,6 +31,7 @@ struct MainList: View {
     @State private var stagedRowsGeneration = 0
 
     var body: some View {
+        let selectedFiles = files(in: selection)
         Table(
             of: MainRow.self, selection: $selection,
             sortOrder: $sortOrder, columnCustomization: $columns
@@ -87,13 +88,15 @@ struct MainList: View {
         .finderTableStyle()
         .accessibilityIdentifier(AccessibilityID.Main.jobList)
         .contextMenu(forSelectionType: MainRow.ID.self) { ids in
+            let selectedFiles = files(in: ids)
+            let selectedJobs = jobs(in: ids)
             MainListMenu(
                 model: model,
                 ids: ids,
-                files: files(in: ids),
-                jobs: jobs(in: ids),
-                canOpen: canOpen(ids),
-                canReveal: !revealableURLs(in: ids).isEmpty,
+                files: selectedFiles,
+                jobs: selectedJobs,
+                canOpen: canOpen(ids, fileURLs: selectedFiles, jobs: selectedJobs),
+                canReveal: !selectedFiles.isEmpty || selectedJobs.contains { $0.resultURL != nil },
                 onOpen: { open(ids) },
                 onQuickLook: { file in quickLook(file, of: ids) },
                 onReveal: { reveal(ids) },
@@ -116,7 +119,7 @@ struct MainList: View {
         .focusedSceneValue(
             \.mainListActions,
             MainListActions(
-                canOpen: canOpen(selection),
+                canOpen: canOpen(selection, fileURLs: selectedFiles),
                 canClear: !stagedURLs.isEmpty,
                 open: { open(selection) },
                 clear: {
@@ -125,17 +128,16 @@ struct MainList: View {
                 }
             )
         )
-        .onChange(of: model.stagedArchives, initial: true) { _, _ in
+        .onChange(of: StagedInput(archives: model.stagedArchives, items: model.stagedItems), initial: true) {
+            _, _ in
             prewarmStagedMetadata()
-        }
-        .onChange(of: model.stagedItems, initial: true) { _, _ in
-            prewarmStagedMetadata()
+            pruneSelection()
         }
         .onChange(of: sortOrder) { _, _ in
             rebuildStagedRows()
         }
-        .onChange(of: validIDs) { _, ids in
-            selection.formIntersection(ids)
+        .onChange(of: model.queue.jobs.count) { _, _ in
+            pruneSelection()
         }
         .edgeBar(.bottom) {
             ActionBar()
@@ -186,20 +188,29 @@ struct MainList: View {
         model.stagedArchives + model.stagedItems
     }
 
-    private var validIDs: Set<MainRow.ID> {
-        Set(
-            model.stagedArchives.map { .archive($0) }
-                + model.stagedItems.map { .item($0) }
-                + model.queue.jobs.map { .job($0.id) })
-    }
-
-    /// Selected files and folders, in list order, for Quick Look.
-    private var selectedFiles: [URL] {
-        files(in: selection)
+    /// Keeps the selection to rows that still exist. Called from the staged
+    /// and job observers, so selection changes never rebuild the valid set.
+    private func pruneSelection() {
+        guard !selection.isEmpty else { return }
+        let valid = Self.validIDs(
+            archives: model.stagedArchives, items: model.stagedItems, jobs: model.queue.jobs)
+        let remaining = selection.intersection(valid)
+        if remaining != selection { selection = remaining }
     }
 
     func job(_ id: UUID) -> Job? {
         model.queue.jobs.first { $0.id == id }
     }
 
+}
+
+/// One value so a staged change runs the prewarm and prune once, including
+/// on appear when both arrays start empty.
+private struct StagedInput: Equatable {
+    let archives: [URL]
+    let items: [URL]
+
+    static func == (lhs: StagedInput, rhs: StagedInput) -> Bool {
+        lhs.archives == rhs.archives && lhs.items == rhs.items
+    }
 }

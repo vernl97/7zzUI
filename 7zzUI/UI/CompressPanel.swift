@@ -89,7 +89,9 @@ final class CompressPanel: NSObject, NSOpenSavePanelDelegate {
     private let panel = NSSavePanel()
     private let layout = PanelLayout()
     private var options: NSView?
-    private var expansionTimer: Timer?
+    // Nonisolated so deinit can remove it; the notification itself is
+    // delivered on the main queue.
+    nonisolated(unsafe) private var resizeObserver: NSObjectProtocol?
 
     init(draft: CompressionDraft, model: AppModel) {
         self.draft = draft
@@ -126,14 +128,13 @@ final class CompressPanel: NSObject, NSOpenSavePanelDelegate {
     func begin(on window: NSWindow, ended: @escaping () -> Void) {
         // The panel widens the accessory when the browser opens but leaves
         // it wide when it closes, so its width cannot tell the two apart;
-        // and `isExpanded` is not observable. Asking a few times a second
-        // while the panel is up is cheap.
-        expansionTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.checkExpansion() }
-        }
+        // and `isExpanded` is not observable. The browser toggling resizes
+        // the panel, so that notification says when to look, with no timer
+        // waking the main run loop while the sheet sits open.
+        resizeObserver = Self.observeResize(of: panel) { [weak self] in self?.checkExpansion() }
+        checkExpansion()
         panel.beginSheetModal(for: window) { [self] response in
-            expansionTimer?.invalidate()
-            expansionTimer = nil
+            stopObserving()
             defer { ended() }
             guard response == .OK, let chosen = panel.url else {
                 model.compressionDraft = nil
@@ -149,6 +150,21 @@ final class CompressPanel: NSObject, NSOpenSavePanelDelegate {
             model.startCompression(draft)
         }
     }
+
+    static func observeResize(of panel: NSWindow, onChange: @escaping @MainActor () -> Void) -> NSObjectProtocol {
+        NotificationCenter.default.addObserver(
+            forName: NSWindow.didResizeNotification, object: panel, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated { onChange() }
+        }
+    }
+
+    private func stopObserving() {
+        if let resizeObserver { NotificationCenter.default.removeObserver(resizeObserver) }
+        resizeObserver = nil
+    }
+
+    deinit { if let resizeObserver { NotificationCenter.default.removeObserver(resizeObserver) } }
 
     private func checkExpansion() {
         let expanded = panel.isExpanded
