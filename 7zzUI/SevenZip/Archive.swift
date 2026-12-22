@@ -112,11 +112,16 @@ nonisolated public struct HashReport: Sendable {
 
     init(_ report: SZKHashReport) {
         methods = report.methods
-        items = report.items.enumerated().map { position, item in
-            Item(
-                id: position, path: item.path, isDirectory: item.isDirectory,
-                size: item.size, digests: item.digests)
+        let reportItems = report.items
+        var converted: [Item] = []
+        converted.reserveCapacity(reportItems.count)
+        for (position, item) in reportItems.enumerated() {
+            converted.append(
+                Item(
+                    id: position, path: item.path, isDirectory: item.isDirectory,
+                    size: item.size, digests: item.digests))
         }
+        items = converted
         dataSums = report.dataSums
         files = report.fileCount
         bytes = report.byteCount

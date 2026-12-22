@@ -148,11 +148,13 @@ const char *DescribeOperationResult(Int32 opRes)
 Text ReadText(IInArchive *archive, UInt32 index, PROPID propID)
 {
     CPropVariant prop;
-    if (archive->GetProperty(index, propID, &prop) != S_OK || prop.vt != VT_BSTR) {
+    if (archive->GetProperty(index, propID, &prop) != S_OK || prop.vt != VT_BSTR
+        || !prop.bstrVal) {
         return {};
     }
-    const UString value (prop.bstrVal);
-    return TextFromUString(value);
+    const UINT length = SysStringLen(prop.bstrVal);
+    const auto *first = reinterpret_cast<const std::uint8_t *>(prop.bstrVal);
+    return Text(first, first + static_cast<std::size_t>(length) * sizeof(wchar_t));
 }
 
 /// Half of physical memory: generous for any honest archive, well short of
@@ -455,6 +457,7 @@ std::unique_ptr<Archive> Archive::Finish(std::unique_ptr<Impl> impl, bool header
     // past a sane head start instead.
     constexpr UInt32 kMaxReserve = 1u << 20;
     archive->entries_.reserve(std::min(count, kMaxReserve));
+    UString itemPath;
     for (UInt32 i = 0; i < count; i++) {
         if (progress && (i & 0xFFF) == 0 && !progress(i, count)) {
             result.status = Status::cancelled;
@@ -463,7 +466,6 @@ std::unique_ptr<Archive> Archive::Finish(std::unique_ptr<Impl> impl, bool header
         EntryInfo entry;
         entry.index = i;
 
-        UString itemPath;
         if (arc->GetItem_Path(i, itemPath) == S_OK) {
             entry.path = TextFromUString(itemPath);
         }
@@ -475,8 +477,8 @@ std::unique_ptr<Archive> Archive::Finish(std::unique_ptr<Impl> impl, bool header
         entry.hasPackedSize = ReadUInt64(inArchive, i, kpidPackSize, entry.packedSize);
         entry.hasCRC = ReadUInt32(inArchive, i, kpidCRC, entry.crc);
         entry.hasModified = ReadTime(inArchive, i, kpidMTime, entry.modified);
-        entry.hasCreated = ReadTime(inArchive, i, kpidCTime, entry.created);
-        entry.hasAccessed = ReadTime(inArchive, i, kpidATime, entry.accessed);
+        // Creation and access times are not read: nothing in the app shows
+        // them, and each is a COM query per entry on open.
         entry.hasAttributes = ReadUInt32(inArchive, i, kpidAttrib, entry.attributes);
         entry.method = ReadText(inArchive, i, kpidMethod);
 
@@ -496,6 +498,14 @@ std::unique_ptr<Archive> Archive::Finish(std::unique_ptr<Impl> impl, bool header
     }
 
     return archive;
+}
+
+void Archive::ReleaseEntryStorage()
+{
+    for (EntryInfo &entry : entries_) {
+        Text().swap(entry.path);
+        Text().swap(entry.method);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -844,12 +854,16 @@ Result Archive::Extract(const std::vector<std::uint32_t> &indices,
     // down.
     CCapturingHash hash;
 
-    // PrepareOperation reports the archive-relative path, the same string
-    // entries() carries, so this is enough to total the bytes we write.
+    // PrepareOperation reports the archive-relative path, so this is enough
+    // to total the bytes we write. Entry paths are not retained after boxing,
+    // so ask the engine for them again.
     std::map<Text, std::uint64_t> sizeByPath;
-    for (const EntryInfo &entry : entries_) {
-        if (entry.hasSize && !entry.isDirectory) {
-            sizeByPath[entry.path] = entry.size;
+    UString itemPath;
+    for (std::size_t i = 0; i < entries_.size(); i++) {
+        const EntryInfo &entry = entries_[i];
+        if (entry.hasSize && !entry.isDirectory
+            && arc->GetItem_Path(static_cast<UInt32>(i), itemPath) == S_OK) {
+            sizeByPath[TextFromUString(itemPath)] = entry.size;
         }
     }
 
@@ -945,6 +959,7 @@ Result Archive::Extract(const std::vector<std::uint32_t> &indices,
             return result;
         }
         extractor->SetHashMethods(&hash);
+        hash.Items.reserve(indices.empty() ? entries_.size() : indices.size());
     }
 
     extractor->Init(ntOptions, nullptr /* no wildcard filter: we select by index */,

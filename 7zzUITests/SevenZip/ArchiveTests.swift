@@ -114,6 +114,7 @@ final class ArchiveTests: XCTestCase {
         XCTAssertFalse(hello.isDirectory)
         XCTAssertFalse(hello.isEncrypted)
         XCTAssertEqual(hello.posixPermissions?.intValue, 0o644)
+        XCTAssertFalse(hello.method.isEmpty, "the compression method is kept for display")
 
         XCTAssertTrue(archive.entries.contains { $0.isDirectory })
         XCTAssertTrue(

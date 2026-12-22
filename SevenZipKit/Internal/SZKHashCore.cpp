@@ -42,6 +42,7 @@ void CCapturingHash::Final(bool isDir, bool isAltStream, const UString &path)
         // Final() has just put this file's digest in slot 0 and restarted
         // the hasher; the digest stays there until the next file's Final.
         char buffer[k_HashCalc_DigestSize_Max * 2 + 32];
+        item.digests.reserve(Bundle.Hashers.Size());
         FOR_VECTOR (i, Bundle.Hashers) {
             Bundle.Hashers[i].WriteToString(k_HashCalc_Index_Current, buffer);
             item.digests.emplace_back(buffer);
@@ -117,6 +118,7 @@ private:
     static std::vector<std::string> Digests(const CHashBundle &hb, unsigned group)
     {
         std::vector<std::string> digests;
+        digests.reserve(hb.Hashers.Size());
         char buffer[k_HashCalc_DigestSize_Max * 2 + 32];
         FOR_VECTOR (i, hb.Hashers) {
             hb.Hashers[i].WriteToString(group, buffer);
@@ -180,7 +182,13 @@ HRESULT CHashFilesCallback::ScanError(const FString &path, DWORD systemError)
 }
 HRESULT CHashFilesCallback::StartScanning() { return S_OK; }
 HRESULT CHashFilesCallback::FinishScanning(const CDirItemsStat &) { return S_OK; }
-HRESULT CHashFilesCallback::SetNumFiles(UInt64) { return S_OK; }
+HRESULT CHashFilesCallback::SetNumFiles(UInt64 numFiles)
+{
+    if (numFiles > 0) {
+        outcome_.items.reserve(static_cast<std::size_t>(numFiles));
+    }
+    return S_OK;
+}
 HRESULT CHashFilesCallback::SetTotal(UInt64 size)
 {
     state_.totalBytes = size;

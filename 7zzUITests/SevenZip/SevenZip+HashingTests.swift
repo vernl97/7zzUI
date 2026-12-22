@@ -75,6 +75,7 @@ final class SevenZipHashingTests: XCTestCase {
         let report = try await archive.hash(methods: ["CRC32", "SHA256"])
         let hello = try XCTUnwrap(report.items.first { $0.path == "tree/hello.txt" })
         XCTAssertEqual(hello.digests, [helloCRC32, helloSHA256])
+        XCTAssertEqual(report.items.map(\.id), Array(report.items.indices))
         XCTAssertTrue(report.failures.isEmpty)
     }
 

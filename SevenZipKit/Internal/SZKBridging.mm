@@ -32,7 +32,7 @@ NSDate *SZKDateFromNanoseconds(bool has, int64_t nanoseconds)
     if (!has) {
         return nil;
     }
-    return [NSDate dateWithTimeIntervalSince1970:(NSTimeInterval)nanoseconds / 1e9];
+    return [[NSDate alloc] initWithTimeIntervalSince1970:(NSTimeInterval)nanoseconds / 1e9];
 }
 
 #pragma mark - Errors
@@ -213,7 +213,7 @@ static NSArray<NSError *> *SZKErrorsFromFailures(const std::vector<szk::EntryFai
     for (const szk::EntryFailure &failure : failures) {
         [errors addObject:SZKErrorFromEntryFailure(failure)];
     }
-    return errors;
+    return [errors copy];
 }
 
 - (instancetype)initWithExtractOutcome:(const szk::ExtractOutcome &)outcome

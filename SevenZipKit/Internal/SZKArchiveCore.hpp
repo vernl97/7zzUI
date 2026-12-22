@@ -61,10 +61,6 @@ struct EntryInfo {
     /// Nanoseconds since 1970. Negative means before 1970, which is legal.
     bool hasModified = false;
     std::int64_t modified = 0;
-    bool hasCreated = false;
-    std::int64_t created = 0;
-    bool hasAccessed = false;
-    std::int64_t accessed = 0;
 
     /// Windows attribute word. 7-Zip stores POSIX mode in its high 16 bits
     /// when FILE_ATTRIBUTE_UNIX_EXTENSION is set; `posixMode` unpacks that.
@@ -242,6 +238,11 @@ public:
 
     /// Every entry, in the archive's own order. Read once on open.
     const std::vector<EntryInfo> &entries() const { return entries_; }
+
+    /// Drops the per-entry path and method strings once the Objective-C layer
+    /// has copied them. Sizes and flags remain for extraction totals and
+    /// update pair counts; extraction re-reads paths from the engine.
+    void ReleaseEntryStorage();
 
     /// Extracts `indices`, or everything when `indices` is empty. Indices are
     /// positions in `entries()`.
