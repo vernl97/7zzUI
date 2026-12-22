@@ -80,6 +80,7 @@ szk::OpenProgressHandler SZKMakeOpenCancellation(SZKCancellationCheck _Nullable 
 
 @interface SZKProgress ()
 - (instancetype)initWithState:(const szk::Progress &)state;
+- (instancetype)initWithControlCheck;
 @end
 
 @interface SZKOverwriteRequest ()

@@ -19,8 +19,7 @@ extension ArchiveBrowser {
     /// the engine, but a person double-clicking one wants to look at it.
     func looksLikeArchive(_ node: ArchiveNode) -> Bool {
         !node.isDirectory
-            && ArchiveNaming.droppedArchiveExtensions.contains(
-                (node.name as NSString).pathExtension.lowercased())
+            && ArchiveNaming.droppedArchiveExtensions.contains(node.lowercasedFileExtension)
     }
 
     /// Opens `node` as an archive and pushes it onto the stack.
@@ -63,11 +62,12 @@ extension ArchiveBrowser {
         while true {
             do {
                 let nested = try await Archive.open(file, password: provider(password))
-                push(
-                    await makeLevel(
-                        nested, title: node.name,
-                        password: nested.hasEncryptedHeader ? password : nil,
-                        isInPlace: false))
+                var level = await makeLevel(
+                    nested, title: node.name,
+                    password: nested.hasEncryptedHeader ? password : nil,
+                    isInPlace: false)
+                level.unpackedFile = file
+                push(level)
                 return
             } catch  where error.isPasswordProblem {
                 guard let answer = await askPassword(for: node.name, incorrect: incorrect) else { return }

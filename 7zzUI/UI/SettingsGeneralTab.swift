@@ -7,26 +7,27 @@
 //
 
 import AppKit
+import SevenZipCore
 import SwiftUI
 import UniformTypeIdentifiers
 
 struct SettingsGeneralTab: View {
     @Bindable var preferences: Preferences
     @Binding var picked: Set<String>
-    @Binding var handlers: [String: Handler]
+    let handlers: [String: Handler]
     @Binding var isApplying: Bool
+    /// False until the system has said which formats are ours.
+    let isLoaded: Bool
+    let handlersChanged: ([String: Handler]) -> Void
     @State private var refusal: String?
     @Bindable private var updater = Updater.shared
 
-    struct Handler {
+    struct Handler: Sendable {
         let isOurs: Bool
     }
 
-    static func currentHandlers() -> [String: Handler] {
-        Dictionary(
-            uniqueKeysWithValues: DefaultArchiveApp.allFormats.map {
-                ($0.id, Handler(isOurs: DefaultArchiveApp.isDefault($0)))
-            })
+    static func currentHandlers() async -> [String: Handler] {
+        await DefaultArchiveApp.defaultFlags().mapValues { Handler(isOurs: $0) }
     }
 
     /// Formats 7zzUI opens now. The table starts from these and the person
@@ -59,7 +60,11 @@ struct SettingsGeneralTab: View {
             }
 
             Section {
-                formatsTable
+                if isLoaded {
+                    formatsTable
+                } else {
+                    ProgressView().frame(maxWidth: .infinity, minHeight: 320)
+                }
             } header: {
                 Text("Open archives with")
             } footer: {
@@ -205,8 +210,7 @@ struct SettingsGeneralTab: View {
             var refused: [UTType] = []
             for format in take { refused += await DefaultArchiveApp.makeDefault(format) }
             for format in give { refused += await DefaultArchiveApp.release(format) }
-            handlers = Self.currentHandlers()
-            picked = alreadyOurs
+            handlersChanged(await Self.currentHandlers())
             isApplying = false
             if !refused.isEmpty {
                 let names = refused.map { $0.preferredFilenameExtension.map { ".\($0)" } ?? $0.identifier }

@@ -23,33 +23,19 @@ jobs:
         with:
           xcode-version: '27'
 
-      - name: Static checks
-        run: |
-          xcrun swift-format lint --strict --recursive --parallel --configuration .swift-format 7zzUI 7zzUIFinder 7zzUIPreview 7zzUIThumbnail 7zzUITests
-          Scripts/check-architecture.sh
-          python3 Scripts/check-localization.py
+      - name: Install Periphery
+        run: brew install periphery
 
-      - name: Run unit tests
-        run: |
-          set -o pipefail  # keep xcodebuild's status through tee
-          # GitHub runners have no Mac Development certificate; ad-hoc signing lets
-          # the sandboxed test host build and run (app-group tests skip without a team ID).
-          xcodebuild -project 7zzUI.xcodeproj \
-            -scheme 7zzUI \
-            -configuration Debug \
-            -derivedDataPath "$RUNNER_TEMP/dd" \
-            CODE_SIGN_IDENTITY="-" \
-            CODE_SIGN_STYLE=Manual \
-            PROVISIONING_PROFILE_SPECIFIER="" \
-            test 2>&1 | tee "$RUNNER_TEMP/test.log"
-          # -warnings-as-errors misses warnings that come through @preconcurrency
-          # imports (XCTest), so fail on any Swift warning in our sources.
-          if grep -E '\.swift:[0-9]+:[0-9]+: warning: ' "$RUNNER_TEMP/test.log" | grep -F "$GITHUB_WORKSPACE/"; then
-            echo "::error::Swift warnings in the sources (listed above)"; exit 1
-          fi
+      - name: Full verification gate
+        # Includes strict swift-format (incl. Packages/SevenZipCore), architecture
+        # checks (incl. CODEBASE_MAP freshness), localization, SevenZipCore SPM tests,
+        # ad-hoc signed xcodebuild test (zero-warning check), and strict Periphery.
+        env:
+          DERIVED_DATA_PATH: ${{ runner.temp }}/dd
+          SEVENZZUI_ADHOC: "1"
+        run: Scripts/check-full.sh
 
-      - name: Unused code (Periphery)
+      - name: Holdouts & factory tests
         run: |
-          # Reads the index the test build just wrote, so nothing is built twice.
-          brew install periphery
-          periphery scan --strict --skip-build --index-store-path "$RUNNER_TEMP/dd/Index.noindex/DataStore"
+          factory/holdouts/run-holdouts.sh
+          python3 -m unittest discover -s factory/tests

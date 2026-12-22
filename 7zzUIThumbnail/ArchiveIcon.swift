@@ -21,16 +21,23 @@ struct ArchiveIcon {
 
     // MARK: - Cached rendering
 
-    /// Rendered icons, keyed by label, colour and integral pixel size.
-    /// `NSCache` is thread-safe and self-evicting under memory pressure;
-    /// Swift 6 cannot prove that (`nonisolated(unsafe)`), which is the only
-    /// reason for the attribute.
-    nonisolated(unsafe) private static let imageCache: NSCache<NSString, NSImage> = {
-        let cache = NSCache<NSString, NSImage>()
+    /// Rendered icons, keyed by label, colour, integral pixel size and scale.
+    /// `CGImage` is immutable and `NSCache` is thread-safe; Swift 6 cannot
+    /// prove the latter (`nonisolated(unsafe)`), the only reason for it.
+    nonisolated(unsafe) private static let imageCache: NSCache<NSString, CGImage> = {
+        let cache = NSCache<NSString, CGImage>()
         cache.countLimit = 128
-        cache.totalCostLimit = 32 * 1024 * 1024
+        cache.totalCostLimit = 12 * 1024 * 1024
         return cache
     }()
+
+    /// Serialises cold renders so concurrent requests for the same icon do
+    /// not all draw and store it; cache hits stay on the lock-free path.
+    nonisolated private static let renderLock = NSLock()
+
+    /// Larger icons draw straight into Quick Look's context: a 1024 pt
+    /// offscreen bitmap would cost tens of megabytes and evict hot icons.
+    nonisolated private static let maximumCachedDimension = 512
 
     /// Packed red/green/blue per colour, so a cache lookup does not build
     /// a converted colour just to make its key. Keyed by colour value;
@@ -42,44 +49,56 @@ struct ArchiveIcon {
     }()
 
     /// Label fonts by size, so repeated renders at the same icon size do
-    /// not redo the system-font descriptor match for every sizing step.
+    /// not redo the system-font descriptor match for every fitting step.
     nonisolated(unsafe) private static let fontCache: NSCache<NSNumber, NSFont> = {
         let cache = NSCache<NSNumber, NSFont>()
         cache.countLimit = 256
         return cache
     }()
 
-    /// The icon rendered at an integral pixel size, or the cached render of
-    /// it. Finder asks for the same format at the same size for every file
-    /// in a folder, so after the first request this is a cache hit instead
-    /// of gradients, shadows and a font-sizing loop for every file.
-    /// Rendering offscreen and drawing the result back produces the same
-    /// pixels as drawing the vector directly.
-    func cachedImage(pixelWidth: Int, pixelHeight: Int, scale: CGFloat) -> NSImage? {
-        guard pixelWidth > 0, pixelHeight > 0, scale > 0 else { return nil }
+    /// The icon rendered at an integral pixel size as an immutable image,
+    /// or nil when the size is too large to cache. Finder asks for the same
+    /// format at the same size for every file in a folder, so after the first
+    /// request this is a cache hit instead of gradients, shadows and text
+    /// fitting for every file. Rendering offscreen and drawing the result
+    /// back produces the same pixels as drawing the vector directly.
+    func cachedImage(pixelWidth: Int, pixelHeight: Int, scale: CGFloat) -> CGImage? {
+        guard
+            pixelWidth > 0, pixelHeight > 0, scale > 0,
+            pixelWidth <= Self.maximumCachedDimension,
+            pixelHeight <= Self.maximumCachedDimension
+        else { return nil }
         let key = cacheKey(pixelWidth: pixelWidth, pixelHeight: pixelHeight, scale: scale) as NSString
         if let cached = Self.imageCache.object(forKey: key) {
             return cached
         }
-        let pointSize = CGSize(width: CGFloat(pixelWidth) / scale, height: CGFloat(pixelHeight) / scale)
-        guard
-            let rep = NSBitmapImageRep(
-                bitmapDataPlanes: nil, pixelsWide: pixelWidth, pixelsHigh: pixelHeight,
-                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
-        else { return nil }
-        rep.size = pointSize
-        guard let context = NSGraphicsContext(bitmapImageRep: rep) else { return nil }
-        // The current context is per-thread: draw offscreen, then put back
-        // whatever was current (QuickLook's, when called from its block).
-        let previous = NSGraphicsContext.current
-        NSGraphicsContext.current = context
-        draw(in: CGRect(origin: .zero, size: pointSize))
-        NSGraphicsContext.current = previous
-        let image = NSImage(size: pointSize)
-        image.addRepresentation(rep)
+        Self.renderLock.lock()
+        defer { Self.renderLock.unlock() }
+        if let cached = Self.imageCache.object(forKey: key) {
+            return cached
+        }
+        guard let image = renderImage(pixelWidth: pixelWidth, pixelHeight: pixelHeight, scale: scale) else {
+            return nil
+        }
         Self.imageCache.setObject(image, forKey: key, cost: pixelWidth * pixelHeight * 4)
         return image
+    }
+
+    /// Draws the icon into a fresh bitmap and returns its immutable image.
+    private func renderImage(pixelWidth: Int, pixelHeight: Int, scale: CGFloat) -> CGImage? {
+        guard
+            let context = CGContext(
+                data: nil, width: pixelWidth, height: pixelHeight, bitsPerComponent: 8,
+                bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        // In points: what is left off small icons, and the smallest label,
+        // go by the size on screen, not by how many pixels the display has.
+        context.scaleBy(x: scale, y: scale)
+        draw(
+            in: CGRect(x: 0, y: 0, width: CGFloat(pixelWidth) / scale, height: CGFloat(pixelHeight) / scale),
+            context: context, shadowScale: scale)
+        return context.makeImage()
     }
 
     private func cacheKey(pixelWidth: Int, pixelHeight: Int, scale: CGFloat) -> String {
@@ -105,7 +124,9 @@ struct ArchiveIcon {
         return packed
     }
 
-    func draw(in bounds: CGRect) {
+    /// Core Graphics leaves shadows out of `scaleBy`, so a context scaled
+    /// that way passes the same factor as `shadowScale`.
+    func draw(in bounds: CGRect, context: CGContext, shadowScale: CGFloat) {
         // A page, a little taller than wide, centred in whatever we are given.
         let height = bounds.height * 0.96
         let width = min(bounds.width * 0.96, height * 0.78)
@@ -115,14 +136,20 @@ struct ArchiveIcon {
         let corner = width * 0.08
         let fold = width * 0.26
 
-        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        // AppKit text drawing reads the per-thread current context; set it
+        // for this draw and put back whatever was current (Quick Look's,
+        // when called from its block).
+        let previous = NSGraphicsContext.current
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+        defer { NSGraphicsContext.current = previous }
+
         let outline = Self.pageOutline(page, corner: corner, fold: fold)
 
         // Body: the format's colour, a shade lighter at the top.
         context.saveGState()
         context.setShadow(
-            offset: CGSize(width: 0, height: -width * 0.01),
-            blur: width * 0.03, color: NSColor(white: 0, alpha: 0.25).cgColor)
+            offset: CGSize(width: 0, height: -width * 0.01 * shadowScale),
+            blur: width * 0.03 * shadowScale, color: NSColor(white: 0, alpha: 0.25).cgColor)
         context.addPath(outline)
         context.setFillColor(color.cgColor)
         context.fillPath()
@@ -204,21 +231,24 @@ struct ArchiveIcon {
     private func drawLabel(in page: CGRect) {
         let available = page.width * 0.8
         var size = page.width * 0.3
-        var text: NSAttributedString
-        var measured: CGSize = .zero
-        repeat {
-            text = NSAttributedString(
-                string: label,
-                attributes: [
-                    .font: Self.labelFont(size: size),
-                    .foregroundColor: NSColor.white,
-                    .kern: size * 0.02,
-                ])
-            // Measured once per step and reused for the final placement,
-            // instead of measuring the accepted text a second time.
+        var text = attributedLabel(size: size)
+        var measured = text.size()
+        if measured.width > available {
+            // The label shrinks in steps of 0.92. Its width nearly scales
+            // with the font size, so one measurement says how many steps to
+            // skip; the last one or two are measured, as small sizes are
+            // spaced wider. Steps that would pass 3 pt are never taken.
+            let toFit = floor(log(available / measured.width) / log(0.92))
+            let toSmallest = max(0, ceil(log(3 / size) / log(0.92)) - 1)
+            size *= pow(0.92, min(toFit, toSmallest))
+            text = attributedLabel(size: size)
             measured = text.size()
-            size *= 0.92
-        } while measured.width > available && size > 3
+            while measured.width > available, size * 0.92 > 3 {
+                size *= 0.92
+                text = attributedLabel(size: size)
+                measured = text.size()
+            }
+        }
         let band = CGRect(
             x: page.minX, y: page.minY + page.height * 0.12,
             width: page.width, height: page.height * 0.36)
@@ -228,9 +258,19 @@ struct ArchiveIcon {
                 y: band.midY - measured.height / 2))
     }
 
+    private func attributedLabel(size: CGFloat) -> NSAttributedString {
+        NSAttributedString(
+            string: label,
+            attributes: [
+                .font: Self.labelFont(size: size),
+                .foregroundColor: NSColor.white,
+                .kern: size * 0.02,
+            ])
+    }
+
     private static func labelFont(size: CGFloat) -> NSFont {
-        // Keyed by the size's bit pattern, so the sizes the sizing loop
-        // steps through at a given icon size hit exactly, with no rounding.
+        // Keyed by the size's bit pattern, so the sizes the fitting steps
+        // produce at a given icon size hit exactly, with no rounding.
         let key = NSNumber(value: UInt64(size.bitPattern))
         if let cached = Self.fontCache.object(forKey: key) {
             return cached

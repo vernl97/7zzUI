@@ -9,6 +9,7 @@
 import AppKit
 import Foundation
 import Observation
+import SevenZipCore
 import SevenZipKit
 
 extension ArchiveBrowser {
@@ -37,15 +38,16 @@ extension ArchiveBrowser {
                 // kept when nothing is encrypted, or an add would encrypt
                 // new entries with a stale one.
                 let needsPassword =
-                    archive.hasEncryptedHeader
-                    || archive.entries.contains(where: \.isEncrypted)
+                    archive.hasEncryptedHeader || archive.hasEncryptedEntries
                 let level = await makeLevel(
                     archive, title: url.lastPathComponent,
                     password: needsPassword ? password : nil,
                     isInPlace: false)
                 withoutHistory { levels = [level] }
+                // The order or the search may have changed while it opened.
+                resort()
                 phase = .ready
-                if editor == nil { editor = ArchiveEditor(url: url, scratch: scratch) }
+                if editor == nil { editor = ArchiveEditor(url: url, scratch: scratch, limits: editorLimits) }
                 break
             } catch  where error.isPasswordProblem {
                 // A saved password the archive refused is stale; drop it so

@@ -7,6 +7,7 @@
 
 import AppKit
 import QuickLook
+import SevenZipCore
 import SwiftUI
 
 /// A gathered file's icon and name, or a job's row: one Name cell.

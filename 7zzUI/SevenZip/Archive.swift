@@ -112,11 +112,16 @@ nonisolated public struct HashReport: Sendable {
 
     init(_ report: SZKHashReport) {
         methods = report.methods
-        items = report.items.enumerated().map { position, item in
-            Item(
-                id: position, path: item.path, isDirectory: item.isDirectory,
-                size: item.size, digests: item.digests)
+        let reportItems = report.items
+        var converted: [Item] = []
+        converted.reserveCapacity(reportItems.count)
+        for (position, item) in reportItems.enumerated() {
+            converted.append(
+                Item(
+                    id: position, path: item.path, isDirectory: item.isDirectory,
+                    size: item.size, digests: item.digests))
         }
+        items = converted
         dataSums = report.dataSums
         files = report.fileCount
         bytes = report.byteCount
@@ -139,6 +144,9 @@ nonisolated public final class Archive: @unchecked Sendable {
     public let volumeCount: Int
     public let additionalVolumeURLs: [URL]
     public let entries: [SZKArchiveEntry]
+    /// Whether any entry needs a password. Worked out here, off the main
+    /// actor: every operation asks before it starts.
+    public let hasEncryptedEntries: Bool
     /// For an archive read in place out of another: that archive, which this
     /// one reads through and therefore keeps alive.
     public let parent: Archive?
@@ -168,5 +176,12 @@ nonisolated public final class Archive: @unchecked Sendable {
         volumeCount = Int(archive.volumeCount)
         additionalVolumeURLs = archive.additionalVolumeURLs
         entries = archive.entries
+        hasEncryptedEntries = entries.contains(where: \.isEncrypted)
+    }
+
+    /// Whether any entry at `indexes` needs a password; `nil` is all of them.
+    func hasEncryptedEntries(at indexes: IndexSet?) -> Bool {
+        guard hasEncryptedEntries, let indexes else { return hasEncryptedEntries }
+        return indexes.contains { entries.indices.contains($0) && entries[$0].isEncrypted }
     }
 }

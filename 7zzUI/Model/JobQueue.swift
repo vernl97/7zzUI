@@ -10,7 +10,6 @@
 //  priority order.
 //
 
-import AppKit
 import Foundation
 import Observation
 import SevenZipKit
@@ -39,12 +38,17 @@ final class JobQueue {
     @ObservationIgnored var onIdle: (() -> Void)?
     /// Opens the destination folder for the conditional action; tests replace
     /// this so they do not launch Finder windows.
-    @ObservationIgnored var openDestination: (URL) -> Void = { NSWorkspace.shared.open($0) }
+    @ObservationIgnored var openDestination: (URL) -> Void = { SystemWorkspaceClient.shared.open($0) }
     /// Moves an extracted archive to the Trash; tests replace this so they do
-    /// not fill the real one.
-    @ObservationIgnored var trashItem: (URL) throws -> Void = {
+    /// not fill the real one. Called off the main actor.
+    @ObservationIgnored var trashItem: @Sendable (URL) throws -> Void = {
         try FileManager.default.trashItem(at: $0, resultingItemURL: nil)
     }
+    /// Security-scoped starts/stops; tests replace this to count them.
+    @ObservationIgnored var securityScope = SecurityScope.live
+    /// Canonical archive paths whose source is being trashed right now.
+    /// Main-actor owned, so two jobs finishing together move it only once.
+    @ObservationIgnored var trashingArchives: Set<String> = []
     /// Called when a compression or extraction actually starts running, so
     /// the app can come to the front. Tests replace it.
     @ObservationIgnored var activateForTaskStart: ((Job) -> Void)?
@@ -216,7 +220,7 @@ final class JobQueue {
             // revealed, since opening it would launch whatever app
             // claims it.
             if let result = job.resultURL, ArchiveNaming.isDirectory(result) {
-                NSWorkspace.shared.open(result)
+                SystemWorkspaceClient.shared.open(result)
             } else {
                 job.revealResult()
             }

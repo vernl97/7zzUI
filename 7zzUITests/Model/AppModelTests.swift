@@ -192,4 +192,64 @@ final class ExtractionWindowRoutingTests: XCTestCase {
         model.show(.main)
         XCTAssertFalse(model.shouldTerminateAfterProgress)
     }
+
+    /// Its folder is recorded before a compression starts, and by then the
+    /// person may have the next sheet open.
+    func testStartingACompressionLeavesANewerSheetOpen() throws {
+        let output = fixtures.path("old.7z")
+        let older = CompressionDraft(sources: [fixtures.tree], preferences: model.preferences)
+        older.output = output
+        let newer = CompressionDraft(sources: [fixtures.tree], preferences: model.preferences)
+        model.compressionDraft = newer
+
+        model.startCompression(older)
+
+        XCTAssertTrue(model.compressionDraft === newer)
+        XCTAssertEqual(model.queue.jobs.count, 1)
+        model.startCompression(newer)
+        XCTAssertNil(model.compressionDraft)
+        model.queue.cancelAll()
+    }
+
+    func testProgressJobsFollowsTrackedIDsAndIgnoresUnknownOnes() {
+        let first = Job(.extract(archive: URL(filePath: "/nowhere/first.zip")))
+        let second = Job(.extract(archive: URL(filePath: "/nowhere/second.zip")))
+        let untracked = Job(.extract(archive: URL(filePath: "/nowhere/third.zip")))
+        model.seedProgressPreview([first, second, untracked])
+
+        model.progressJobIDs = [second.id, UUID(), first.id]
+
+        XCTAssertEqual(model.progressJobs.map(\.id), [second.id, first.id])
+        model.progressJobIDs = []
+        XCTAssertTrue(model.progressJobs.isEmpty)
+    }
+
+    func testHasActiveProgressJobsChecksOnlyTrackedUnfinishedJobs() {
+        let waiting = Job(.extract(archive: URL(filePath: "/nowhere/waiting.zip")))
+        let running = Job(.extract(archive: URL(filePath: "/nowhere/running.zip")))
+        let paused = Job(.extract(archive: URL(filePath: "/nowhere/paused.zip")))
+        let finished = Job(.extract(archive: URL(filePath: "/nowhere/finished.zip")))
+        let failed = Job(.extract(archive: URL(filePath: "/nowhere/failed.zip")))
+        running.begin()
+        paused.begin()
+        paused.pause()
+        finished.begin()
+        finished.finish(ArchiveOutcome(), at: URL(filePath: "/nowhere/out"))
+        failed.begin()
+        failed.fail(NSError(domain: NSCocoaErrorDomain, code: 1))
+        model.seedProgressPreview([waiting, running, paused, finished, failed])
+
+        for job in [waiting, running, paused] {
+            model.progressJobIDs = [job.id]
+            XCTAssertTrue(model.hasActiveProgressJobs, "\(job.title) is still active")
+        }
+        for job in [finished, failed] {
+            model.progressJobIDs = [job.id]
+            XCTAssertFalse(model.hasActiveProgressJobs, "\(job.title) has finished")
+        }
+        model.progressJobIDs = [finished.id, UUID()]
+        XCTAssertFalse(model.hasActiveProgressJobs)
+        model.progressJobIDs = []
+        XCTAssertFalse(model.hasActiveProgressJobs)
+    }
 }

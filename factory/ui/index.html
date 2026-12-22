@@ -1,0 +1,1574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Software Factory</title>
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #13161c;
+    --surface-2: #191d25;
+    --surface-3: #20252f;
+    --line: rgba(255, 255, 255, 0.06);
+    --line-2: rgba(255, 255, 255, 0.11);
+    --text: #e6e8ec;
+    --muted: #949bab;
+    --faint: #646c7b;
+    --accent: #6aa8ff;
+    --accent-soft: rgba(106, 168, 255, 0.13);
+    --ok: #4ccf91;
+    --ok-soft: rgba(76, 207, 145, 0.13);
+    --warn: #efb44e;
+    --warn-soft: rgba(239, 180, 78, 0.14);
+    --err: #f0726c;
+    --err-soft: rgba(240, 114, 108, 0.14);
+    --done: #a493f5;
+    --radius: 10px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 13px/1.5 var(--sans);
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  code { font-family: var(--mono); font-size: 0.92em; color: var(--text); }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 99px; border: 2px solid transparent; background-clip: padding-box; }
+  ::-webkit-scrollbar-track { background: transparent; }
+
+  /* Buttons */
+  button {
+    font: 500 12.5px/1 var(--sans);
+    color: var(--text);
+    background: var(--surface-2);
+    border: 1px solid var(--line-2);
+    border-radius: 7px;
+    padding: 8px 12px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+  }
+  button:hover { background: var(--surface-3); border-color: rgba(255, 255, 255, 0.18); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+  button.ghost:hover { background: var(--surface-2); color: var(--text); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #0b1220; font-weight: 600; }
+  button.primary:hover { background: #86b8ff; border-color: #86b8ff; }
+  button.ok { background: var(--ok-soft); border-color: rgba(76, 207, 145, 0.3); color: var(--ok); }
+  button.ok:hover { background: rgba(76, 207, 145, 0.22); }
+  button.warn { background: var(--warn-soft); border-color: rgba(239, 180, 78, 0.3); color: var(--warn); }
+  button.warn:hover { background: rgba(239, 180, 78, 0.22); }
+  button.danger { background: var(--err-soft); border-color: rgba(240, 114, 108, 0.3); color: var(--err); }
+  button.danger:hover { background: rgba(240, 114, 108, 0.22); }
+  button.icon { padding: 6px 8px; font-size: 16px; line-height: 1; }
+  button.sm { padding: 5px 9px; font-size: 11.5px; }
+  .split { display: inline-flex; }
+  .split button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .split button:last-child { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left-color: rgba(11, 18, 32, 0.3); padding-left: 10px; padding-right: 10px; }
+
+  /* Status + tags */
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+  .pulse { animation: pulse 1.6s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+  .status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--faint); }
+  .status.live { color: var(--ok); }
+  .status.running { color: var(--accent); }
+  .status.err { color: var(--err); }
+  .tag, .chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    font: 500 11px/1 var(--sans);
+    padding: 4px 7px; border-radius: 99px;
+    background: var(--surface-3); color: var(--muted);
+    white-space: nowrap;
+  }
+  .tag.ok, .chip.ok { background: var(--ok-soft); color: var(--ok); }
+  .tag.warn, .chip.warn { background: var(--warn-soft); color: var(--warn); }
+  .tag.err, .chip.err { background: var(--err-soft); color: var(--err); }
+  .tag.accent, .chip.accent { background: var(--accent-soft); color: var(--accent); }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+
+  /* Top bar */
+  .topbar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px;
+    padding: 12px 24px;
+    border-bottom: 1px solid var(--line);
+    flex-shrink: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-mark {
+    width: 22px; height: 22px; border-radius: 6px;
+    background: linear-gradient(135deg, var(--accent), var(--done));
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
+  }
+  .brand h1 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -0.1px; }
+  .topmeta { display: flex; align-items: center; gap: 14px; font-size: 12px; color: var(--faint); }
+  .topmeta .kv { display: inline-flex; gap: 5px; }
+  .topmeta .kv b { font-weight: 400; font-family: var(--mono); color: var(--muted); }
+  .divider { width: 1px; height: 14px; background: var(--line-2); }
+  .spacer { flex: 1; }
+  .actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+  /* Main */
+  .main {
+    flex: 1; min-height: 0;
+    display: flex; flex-direction: column; gap: 14px;
+    padding: 16px 24px 20px;
+  }
+
+  /* Live swarm */
+  #swarm-strip { display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; }
+  .swarm {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    flex-shrink: 0;
+  }
+  .swarm-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+  .swarm-title { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; }
+  .swarm-title code { color: var(--muted); font-weight: 400; }
+  .swarm-bar { flex: 1; min-width: 120px; height: 4px; background: var(--surface-3); border-radius: 99px; overflow: hidden; }
+  .swarm-bar > div { height: 100%; background: var(--accent); border-radius: 99px; transition: width 0.3s; }
+  .swarm-stats { display: flex; gap: 14px; font: 12px var(--mono); color: var(--muted); }
+  .workers {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px;
+    margin-top: 12px; max-height: 150px; overflow-y: auto;
+  }
+  .worker {
+    background: var(--surface-2); border: 1px solid transparent; border-radius: 8px;
+    padding: 8px 10px; cursor: pointer; transition: border-color 0.12s;
+  }
+  .worker:hover { border-color: var(--line-2); }
+  .worker-top { display: flex; align-items: center; gap: 8px; }
+  .worker-name { flex: 1; font: 600 12px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .worker-sub { font: 11px var(--mono); color: var(--faint); margin-top: 4px; }
+  .worker-line { font: 11px var(--mono); color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Board */
+  .board { flex: 1; min-height: 0; display: flex; gap: 12px; overflow-x: auto; }
+  .lane {
+    --lane-color: var(--muted);
+    flex: 1 1 0; min-width: 200px;
+    display: flex; flex-direction: column; min-height: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  .lane.is-empty { flex: 0.6 1 0; min-width: 140px; }
+  .lane[data-lane="in-progress"] { --lane-color: var(--accent); }
+  .lane[data-lane="ready"] { --lane-color: var(--ok); }
+  .lane[data-lane="blocked"] { --lane-color: var(--err); }
+  .lane[data-lane="done"] { --lane-color: var(--done); }
+  .lane-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px 10px; font-size: 12.5px; font-weight: 600; }
+  .lane-head .dot { width: 8px; height: 8px; background: var(--lane-color); }
+  .lane-head .count { margin-left: auto; font: 500 12px var(--mono); color: var(--faint); }
+  .lane-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 8px; display: flex; flex-direction: column; gap: 6px; }
+  .lane-empty { color: var(--faint); font-size: 12px; padding: 20px 6px; text-align: center; }
+
+  .card {
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 11px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: border-color 0.12s, background 0.12s;
+  }
+  .card:hover { border-color: var(--line-2); background: var(--surface-3); }
+  .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .card-title {
+    font-size: 12.5px; line-height: 1.42; color: var(--text);
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .card-ref { font: 600 11.5px var(--mono); color: var(--lane-color); margin-right: 4px; }
+  .card-meta { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; font: 11px var(--mono); color: var(--faint); }
+  .card-flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .card-reason {
+    margin-top: 8px; font-size: 11.5px; color: var(--err);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+
+  /* Overlay */
+  .backdrop {
+    position: fixed; inset: 0; z-index: 40;
+    background: rgba(5, 7, 10, 0.6); backdrop-filter: blur(2px);
+    opacity: 0; pointer-events: none; transition: opacity 0.18s;
+  }
+  .backdrop.open { opacity: 1; pointer-events: auto; }
+
+  /* Drawer */
+  .drawer {
+    position: fixed; top: 0; right: 0; height: 100vh; width: min(780px, 96vw);
+    background: var(--surface); border-left: 1px solid var(--line-2);
+    box-shadow: -24px 0 60px rgba(0, 0, 0, 0.45);
+    z-index: 50; display: flex; flex-direction: column;
+    transform: translateX(100%); transition: transform 0.22s ease;
+  }
+  .drawer.open { transform: translateX(0); }
+  .drawer-head { padding: 18px 22px 14px; display: flex; align-items: flex-start; gap: 14px; }
+  .drawer-head > div { flex: 1; min-width: 0; }
+  .drawer-head h2 { margin: 0 0 8px; font-size: 16px; font-weight: 600; line-height: 1.35; }
+  .drawer-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font: 12px var(--mono); color: var(--muted); word-break: break-all; }
+  .tabs { display: flex; gap: 20px; padding: 0 22px; border-bottom: 1px solid var(--line); }
+  .tab {
+    background: none; border: none; border-bottom: 2px solid transparent; border-radius: 0;
+    padding: 10px 0 9px; color: var(--muted); font-weight: 500;
+  }
+  .tab:hover { background: none; color: var(--text); }
+  .tab.active { color: var(--text); border-bottom-color: var(--accent); }
+  .drawer-body { padding: 20px 22px; overflow-y: auto; flex: 1; }
+  .drawer-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 12px 22px; border-top: 1px solid var(--line); }
+  .drawer-actions:empty { display: none; }
+  .drawer-actions .lead { margin-right: auto; }
+
+  .facts {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 18px;
+    margin: 0 0 20px; padding: 14px 16px;
+    background: var(--surface-2); border-radius: var(--radius);
+  }
+  .facts dt { font-size: 11.5px; color: var(--faint); margin-bottom: 3px; }
+  .facts dd { margin: 0; font: 12.5px var(--mono); word-break: break-all; }
+
+  .section { margin-bottom: 20px; }
+  .section h3 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .muted { color: var(--muted); }
+  pre, .codebox {
+    background: #0a0c10; border: 1px solid var(--line); border-radius: 8px;
+    padding: 12px 14px; font: 11.5px/1.55 var(--mono);
+    overflow-x: auto; white-space: pre-wrap; word-break: break-word; margin: 0;
+  }
+  .diff-line { display: block; padding: 0 4px; }
+  .diff-add { background: rgba(76, 207, 145, 0.1); color: #8be3b8; }
+  .diff-del { background: rgba(240, 114, 108, 0.1); color: #f5a5a1; }
+  .diff-hunk { color: var(--accent); background: rgba(106, 168, 255, 0.07); }
+  .diff-hdr { color: var(--done); font-weight: 600; }
+
+  .wave-row { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; }
+  .wave-col { min-width: 240px; flex: 1; }
+  .wave-title { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
+  .task-box { background: var(--surface-2); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+  .task-id { font: 600 12px var(--mono); }
+  .task-files { font: 11px/1.6 var(--mono); color: var(--muted); margin-top: 6px; }
+  .task-verify { font: 11px var(--mono); color: var(--ok); margin-top: 6px; word-break: break-word; }
+  .task-box .chips { margin-top: 6px; }
+  .task-box details { margin-top: 8px; }
+  .task-box summary { cursor: pointer; color: var(--muted); font-size: 11.5px; }
+  .task-box details pre { margin-top: 6px; }
+  .task-accept { margin: 6px 0; font-size: 12px; color: var(--muted); }
+
+  .review-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .review-items li { display: flex; gap: 10px; align-items: baseline; font-size: 12.5px; }
+  .review-items .tag { flex-shrink: 0; }
+  .t4-box { background: var(--surface-2); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 20px; }
+  .t4-box .t4-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 12.5px; font-weight: 600; }
+  .t4-box .t4-meta { font: 11.5px var(--mono); color: var(--faint); margin-left: auto; font-weight: 400; }
+  .accept-opts { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin-right: auto; cursor: pointer; }
+  .accept-opts input { accent-color: var(--accent); }
+  .checklist label { display: flex; gap: 10px; align-items: flex-start; padding: 5px 0; cursor: pointer; }
+  .checklist input { margin-top: 3px; accent-color: var(--ok); }
+  .alert { padding: 10px 12px; border-radius: 8px; border: 1px solid; margin-bottom: 14px; font-size: 12.5px; }
+  .alert.err { background: var(--err-soft); border-color: rgba(240, 114, 108, 0.25); color: #f8c3c0; }
+  .alert.warn { background: var(--warn-soft); border-color: rgba(239, 180, 78, 0.25); color: #f7dca9; }
+  .alert.ok { background: var(--ok-soft); border-color: rgba(76, 207, 145, 0.25); color: #b5ecd0; }
+  .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+
+  /* Modal */
+  .modal {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: min(760px, 94vw); max-height: 88vh; display: none; flex-direction: column;
+    background: var(--surface); border: 1px solid var(--line-2); border-radius: 14px;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55); z-index: 60;
+  }
+  .modal.open { display: flex; }
+  .modal-head { display: flex; align-items: center; gap: 12px; padding: 16px 20px 14px; border-bottom: 1px solid var(--line); }
+  .modal-head h3 { margin: 0; font-size: 15px; font-weight: 600; flex: 1; }
+  .modal-body { padding: 18px 20px; overflow-y: auto; flex: 1; }
+  .modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line); }
+
+  /* Forms */
+  input[type="text"], input[type="number"], textarea, select {
+    width: 100%;
+    background: var(--bg); color: var(--text);
+    border: 1px solid var(--line-2); border-radius: 7px;
+    padding: 8px 10px; font: 13px/1.45 var(--sans);
+    transition: border-color 0.12s, box-shadow 0.12s;
+  }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  input::placeholder, textarea::placeholder { color: var(--faint); }
+  select { width: auto; cursor: pointer; font-size: 12.5px; padding: 7px 10px; }
+  .field select { width: 100%; }
+  .mono, input.mono, textarea.mono { font-family: var(--mono); font-size: 12px; }
+  textarea { min-height: 80px; resize: vertical; }
+  textarea.tall { min-height: 120px; }
+  #new-ticket-json { min-height: 380px; font-family: var(--mono); font-size: 12px; }
+  .field { margin-bottom: 16px; }
+  .field:last-child { margin-bottom: 0; }
+  .flabel { display: block; font-size: 12px; font-weight: 500; color: var(--muted); margin-bottom: 6px; }
+  .req { color: var(--accent); }
+  .hint { font-size: 11.5px; color: var(--faint); margin-top: 5px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+  .grid-2 > .field, .grid-3 > .field { margin-bottom: 0; }
+  .field-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .field-head .flabel { margin-bottom: 0; }
+  .seg-group { display: inline-flex; background: var(--bg); border: 1px solid var(--line-2); border-radius: 8px; padding: 2px; gap: 2px; }
+  .seg-btn { border: none; background: transparent; color: var(--muted); padding: 6px 10px; border-radius: 6px; font-size: 12px; }
+  .seg-btn:hover { background: var(--surface-2); border: none; color: var(--text); }
+  .seg-btn.active { background: var(--surface-3); color: var(--text); }
+  .prio-row { display: flex; gap: 8px; align-items: center; }
+  .prio-row input { width: 70px; }
+  .check-inline { display: flex; gap: 8px; align-items: center; cursor: pointer; font-size: 12.5px; padding: 8px 0 0; }
+  .check-inline input { accent-color: var(--accent); }
+  .wo-task-card { background: var(--surface-2); border-radius: var(--radius); padding: 14px; margin-bottom: 10px; }
+  .wo-task-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 12.5px; font-weight: 600; }
+  .wo-task-card input[type="text"], .wo-task-card textarea, .wo-task-card select { background: var(--surface); }
+  .deps-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .deps-row label {
+    display: inline-flex; align-items: center; gap: 6px; font: 11.5px var(--mono);
+    background: var(--surface); border: 1px solid var(--line-2); border-radius: 6px; padding: 4px 8px; cursor: pointer;
+  }
+  .wo-details { margin-top: 4px; border-top: 1px solid var(--line); padding-top: 14px; }
+  .wo-details summary { cursor: pointer; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+  .wo-details summary:hover { color: var(--text); }
+  .wo-details[open] summary { margin-bottom: 14px; color: var(--text); }
+
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 80;
+    display: none; align-items: center; gap: 10px;
+    background: var(--surface-3); border: 1px solid var(--line-2); color: var(--text);
+    padding: 10px 14px; border-radius: 9px; max-width: min(520px, 92vw);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5); font-size: 12.5px;
+  }
+  .toast::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+  .toast.open { display: flex; }
+  .toast.ok::before { background: var(--ok); }
+  .toast.err::before { background: var(--err); }
+
+  @media (max-width: 1320px) { .topmeta .kv { display: none; } .topmeta .kv + .divider, #lock-pill + .divider { display: none; } }
+  @media (max-width: 900px) {
+    .topbar, .main { padding-left: 14px; padding-right: 14px; }
+    .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <h1 id="brand-title">Software Factory</h1>
+    </div>
+    <div class="topmeta">
+      <span id="conn-pill" class="status"><span class="dot"></span>Connecting</span>
+      <span class="divider"></span>
+      <span id="lock-pill" class="status">Idle</span>
+      <span class="divider"></span>
+      <span class="kv">model <b id="model-pill">deepseek-v4.1-flash</b></span>
+      <span class="kv">base <b id="branch-pill">develop</b></span>
+    </div>
+    <div class="spacer"></div>
+    <div class="actions">
+      <button class="ghost" onclick="validateQueue()">Validate</button>
+      <button class="ghost" onclick="openReportsModal()">Reports</button>
+      <button onclick="openNewTicketModal()">New work order</button>
+      <div class="split">
+        <button class="primary" onclick="runQueue(false)">Run queue</button>
+        <button class="primary" onclick="runQueue(true)" title="Run only the next ticket">Once</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+    <section id="swarm-strip" class="swarm" style="display:none;"></section>
+    <section id="board" class="board"></section>
+  </main>
+
+  <div id="backdrop" class="backdrop" onclick="closeAll()"></div>
+
+  <aside id="drawer" class="drawer" aria-label="Ticket details">
+    <div class="drawer-head">
+      <div>
+        <h2 id="drawer-title">Ticket</h2>
+        <div id="drawer-subtitle" class="drawer-sub"></div>
+      </div>
+      <button class="ghost icon" onclick="closeAll()" aria-label="Close">&times;</button>
+    </div>
+    <div class="tabs">
+      <button class="tab active" data-tab="packet" onclick="switchTab('packet')">Overview</button>
+      <button class="tab" data-tab="dag" onclick="switchTab('dag')">Spec &amp; waves</button>
+      <button class="tab" data-tab="diff" onclick="switchTab('diff')">Diff</button>
+      <button class="tab" data-tab="logs" onclick="switchTab('logs')">Logs</button>
+    </div>
+    <div id="drawer-body" class="drawer-body"></div>
+    <div id="drawer-actions" class="drawer-actions"></div>
+  </aside>
+
+  <div id="new-modal" class="modal" role="dialog" aria-label="New work order">
+    <div class="modal-head">
+      <h3>New work order</h3>
+      <div class="seg-group">
+        <button id="wo-tab-form" class="seg-btn active" onclick="switchWoTab('form')">Form</button>
+        <button id="wo-tab-json" class="seg-btn" onclick="switchWoTab('json')">JSON</button>
+      </div>
+      <button class="ghost icon" onclick="closeAll()" aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div id="new-validation-msg"></div>
+
+      <div id="wo-form-pane">
+        <div class="grid-2">
+          <div class="field">
+            <label class="flabel" for="wo-title">Title <span class="req">*</span></label>
+            <input id="wo-title" type="text" placeholder="Validate custom rest timer presets" oninput="onWoTitleInput()" />
+          </div>
+          <div class="field">
+            <label class="flabel" for="wo-id">Ticket ID <span class="req">*</span></label>
+            <input id="wo-id" class="mono" type="text" placeholder="validate-rest-presets" oninput="onWoIdInput()" />
+            <div class="hint">Letters, digits, <code>-</code> <code>_</code> <code>.</code> &middot; branch <code>factory/&lt;id&gt;</code></div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="flabel" for="wo-brief">Brief <span class="req">*</span></label>
+          <textarea id="wo-brief" class="tall" placeholder="What should be built, the constraints, and what done looks like. In auto-plan mode the planner reads this to split the work into waves."></textarea>
+        </div>
+
+        <div class="grid-3">
+          <div class="field">
+            <label class="flabel" for="wo-priority">Priority <span class="muted" style="font-weight:400;">(lower runs first)</span></label>
+            <div class="prio-row">
+              <div class="seg-group">
+                <button type="button" class="seg-btn prio-btn" data-prio="10" onclick="setWoPriority(10)">High</button>
+                <button type="button" class="seg-btn prio-btn active" data-prio="50" onclick="setWoPriority(50)">Normal</button>
+                <button type="button" class="seg-btn prio-btn" data-prio="100" onclick="setWoPriority(100)">Low</button>
+              </div>
+              <input id="wo-priority" class="mono" type="number" value="50" oninput="syncPrioButtons()" />
+            </div>
+          </div>
+          <div class="field">
+            <label class="flabel" for="wo-gate">Verification gate</label>
+            <select id="wo-gate"></select>
+          </div>
+          <div class="field">
+            <span class="flabel">Guarded paths</span>
+            <label class="check-inline" title="SchemaV1 / Shared / LoadoutApp / RootTabView">
+              <input id="wo-allow-guarded" type="checkbox" />
+              <span>Allow edits <span class="muted">(SchemaV1, Shared, RootTabView)</span></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-head">
+            <span class="flabel">Execution</span>
+            <div class="seg-group">
+              <button type="button" id="wo-mode-auto" class="seg-btn active" onclick="setWoExecMode('auto')">Auto</button>
+              <button type="button" id="wo-mode-plan" class="seg-btn" onclick="setWoExecMode('plan')">Planner</button>
+              <button type="button" id="wo-mode-tasks" class="seg-btn" onclick="setWoExecMode('tasks')">Manual tasks</button>
+            </div>
+          </div>
+          <div id="wo-plan-hint" class="hint" style="margin-top:0;">
+            Small fixes whose brief lists up to 4 files under <code>**Location:**</code> run as one task; anything bigger goes through the planner. Title and brief are all it needs.
+          </div>
+          <div id="wo-tasks-pane" style="display:none;">
+            <div id="wo-tasks-list"></div>
+            <button type="button" class="sm" onclick="addWoTask()">+ Add task</button>
+          </div>
+        </div>
+
+        <details class="wo-details">
+          <summary>Advanced: review checks, holdouts, budgets</summary>
+          <div class="field">
+            <label class="flabel" for="wo-t4-checks">T4 review checks <span class="muted" style="font-weight:400;">(one per line)</span></label>
+            <textarea id="wo-t4-checks" placeholder="Render touched SwiftUI previews in light/dark mode&#10;Confirm layering and additive-only schema invariants"></textarea>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label class="flabel" for="wo-holdout-patch">Holdout patch</label>
+              <input id="wo-holdout-patch" class="mono" type="text" placeholder="factory/holdouts/my-feature.patch" />
+            </div>
+            <div class="field">
+              <label class="flabel" for="wo-holdout-verify">Holdout verify command</label>
+              <input id="wo-holdout-verify" class="mono" type="text" placeholder="cd Packages/TrainingCore && swift test --filter Holdout" />
+            </div>
+          </div>
+          <div class="grid-3" style="margin-bottom:0;">
+            <div class="field">
+              <label class="flabel" for="wo-budget-workers">Max workers</label>
+              <input id="wo-budget-workers" class="mono" type="number" placeholder="default" />
+            </div>
+            <div class="field">
+              <label class="flabel" for="wo-budget-tokens">Max total tokens</label>
+              <input id="wo-budget-tokens" class="mono" type="number" placeholder="default" />
+            </div>
+            <div class="field">
+              <label class="flabel" for="wo-budget-seconds">Max run seconds</label>
+              <input id="wo-budget-seconds" class="mono" type="number" placeholder="default" />
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <div id="wo-json-pane" style="display:none;">
+        <textarea id="new-ticket-json" spellcheck="false"></textarea>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="ghost" onclick="validateNewTicket()">Validate</button>
+      <button class="primary" onclick="submitNewTicket()">Add to queue</button>
+    </div>
+  </div>
+
+  <div id="reports-modal" class="modal" role="dialog" aria-label="Morning reports">
+    <div class="modal-head">
+      <h3>Morning reports</h3>
+      <button class="ghost icon" onclick="closeAll()" aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="toolbar">
+        <select id="report-select" style="width:100%;" onchange="loadSelectedReport()"></select>
+      </div>
+      <pre id="report-content">No morning reports yet.</pre>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+<script>
+const LANES = [
+  { key: 'queue', label: 'Queue' },
+  { key: 'in-progress', label: 'In progress' },
+  { key: 'ready', label: 'Ready for review' },
+  { key: 'blocked', label: 'Blocked' },
+  { key: 'done', label: 'Done' },
+];
+const LANE_LABEL = Object.fromEntries(LANES.map((l) => [l.key, l.label]));
+
+const SAMPLE_WORK_ORDER = {
+  id: 'my-feature-slug',
+  title: 'Short descriptive title',
+  priority: 50,
+  brief: 'Full requirement and acceptance criteria for the workers and reviewer.',
+  gate: 'fast',
+  allow_guarded: false,
+  t4_checks: [
+    'Render touched SwiftUI previews in light/dark mode',
+    'Confirm layering and additive-only schema invariants'
+  ],
+  tasks: [
+    {
+      id: 'core',
+      files: ['Packages/TrainingCore/Sources/TrainingCore'],
+      verify: 'cd Packages/TrainingCore && swift test --filter YourTests',
+      acceptance: ['Pure Foundation-only logic with Swift Testing coverage'],
+      prompt: 'Describe the exact change for wave 1.'
+    }
+  ]
+};
+
+let appState = null;
+let currentDetail = null;
+let currentTab = 'packet';
+let selectedLogPath = '';
+let toastTimer = null;
+
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+function fmtNum(n) {
+  if (n == null) return '—';
+  return Number(n).toLocaleString();
+}
+
+function fmtCompact(n) {
+  if (n == null) return '—';
+  const v = Number(n);
+  if (v >= 1e6) return `${(v / 1e6).toFixed(1)}M`;
+  if (v >= 1e3) return `${Math.round(v / 1e3)}k`;
+  return String(v);
+}
+
+function fmtDur(s) {
+  if (s == null) return '—';
+  const sec = Number(s);
+  if (sec < 90) return `${sec.toFixed(1)}s`;
+  return `${(sec / 60).toFixed(1)}m`;
+}
+
+// "GH #23: Title" -> { ref: '#23', title: 'Title' }
+function splitTitle(title) {
+  const m = /^GH\s*#(\d+):\s*(.*)$/s.exec(String(title || ''));
+  return m ? { ref: `#${m[1]}`, title: m[2] } : { ref: '', title: String(title || '') };
+}
+
+function showToast(msg, kind = 'ok') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = `toast open ${kind}`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = 'toast'; }, 4200);
+}
+
+async function api(url, opts = {}) {
+  const headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+  const res = await fetch(url, Object.assign({}, opts, { headers }));
+  let data = {};
+  try { data = await res.json(); } catch (_e) {}
+  if (!res.ok) {
+    const err = data.error || (data.errors ? data.errors.join('; ') : `HTTP ${res.status}`);
+    const e = new Error(err);
+    e.data = data;
+    e.status = res.status;
+    throw e;
+  }
+  return data;
+}
+
+function renderHeader(state) {
+  const cfg = state.config || {};
+  const brandName = cfg.name ? `${cfg.name} Software Factory` : 'Software Factory';
+  document.title = brandName;
+  const brandEl = document.getElementById('brand-title');
+  if (brandEl) brandEl.textContent = brandName;
+  document.getElementById('model-pill').textContent = (cfg.default_model || 'deepseek-v4.1-flash').split('/').pop();
+  document.getElementById('branch-pill').textContent = cfg.base_branch || 'develop';
+  const lockPill = document.getElementById('lock-pill');
+  if (state.lock && state.lock.active) {
+    lockPill.className = 'status running';
+    lockPill.innerHTML = `<span class="dot pulse"></span>Running &middot; PID ${esc(state.lock.info.pid)}`;
+  } else {
+    lockPill.className = 'status';
+    lockPill.innerHTML = '<span class="dot"></span>Idle';
+  }
+}
+
+function workerChipClass(status) {
+  if (status === 'ok') return 'ok';
+  if (status === 'running') return 'accent';
+  if (status === 'warning' || status === 'timeout') return 'warn';
+  if (status === 'error' || status === 'stalled') return 'err';
+  return '';
+}
+
+function renderSwarmStrip(state) {
+  const el = document.getElementById('swarm-strip');
+  const swarms = (state.swarms && state.swarms.length) ? state.swarms : (state.swarm ? [state.swarm] : []);
+  const blocks = swarms.map(renderSwarmBlock).filter(Boolean);
+  el.style.display = blocks.length ? 'flex' : 'none';
+  el.innerHTML = blocks.join('');
+}
+
+function renderSwarmBlock(sw) {
+  if (!sw || !sw.workers) return '';
+  const workers = Array.isArray(sw.workers)
+    ? sw.workers
+    : Object.values(sw.workers).sort((a, b) => (a.order || 0) - (b.order || 0));
+  if (!workers.length) return '';
+  const doneCount = workers.filter((w) => ['ok','warning','error','timeout','stalled','skipped'].includes(w.status)).length;
+  const pct = Math.round((doneCount / workers.length) * 100);
+  const elapsed = sw.finished_at
+    ? (sw.finished_at - sw.started_at)
+    : ((Date.now() / 1000) - (sw.started_at || (Date.now() / 1000)));
+  const ticket = swarmTicket(sw);
+  return `<div class="swarm">
+    <div class="swarm-head">
+      <div class="swarm-title">
+        ${ticket ? esc(ticket) : 'Swarm'} <code>${esc(sw.run_id || 'run')}</code>
+        ${sw.stale ? '<span class="tag warn">Stale</span>' : ''}
+        ${sw.finished_at ? '<span class="tag ok">Finished</span>' : ''}
+      </div>
+      <div class="swarm-bar"><div style="width:${pct}%"></div></div>
+      <div class="swarm-stats">
+        <span>${doneCount}/${workers.length} done</span>
+        <span>${fmtDur(Math.max(0, elapsed))}</span>
+        <span>${fmtCompact(sw.total_tokens)} tok</span>
+      </div>
+    </div>
+    <div class="workers">
+      ${workers.map((w) => {
+        const tok = (w.tokens && ((w.tokens.input || 0) + (w.tokens.output || 0) + (w.tokens.reasoning || 0))) || 0;
+        const safeLog = sw.log_dir ? `${sw.log_dir}/${w.id}.live.log` : '';
+        return `<div class="worker" onclick="openWorkerLog('${esc(safeLog)}')" title="Open live log">
+          <div class="worker-top">
+            <span class="worker-name">${esc(w.id)}</span>
+            <span class="tag ${workerChipClass(w.status)}">${esc(w.status)}</span>
+          </div>
+          <div class="worker-sub">step ${esc(w.steps || 0)} · try ${esc(w.attempt || 1)} · ${fmtCompact(tok)} tok</div>
+          <div class="worker-line">${esc(w.last_line || w.error || '—')}</div>
+        </div>`;
+      }).join('')}
+    </div>
+  </div>`;
+}
+
+// runs/<batch>/<ticket-id>/swarm/<run-id> -> "#23" or the ticket id
+function swarmTicket(sw) {
+  const m = /\/runs\/[^/]+\/([^/]+)\/swarm\//.exec(String(sw.log_dir || ''));
+  if (!m) return '';
+  const gh = /^gh-0*(\d+)-/.exec(m[1]);
+  return gh ? `#${gh[1]}` : m[1];
+}
+
+function renderBoard(state) {
+  const board = document.getElementById('board');
+  const scroll = {};
+  board.querySelectorAll('.lane').forEach((l) => { scroll[l.dataset.lane] = l.querySelector('.lane-body').scrollTop; });
+  board.innerHTML = LANES.map((lane) => {
+    const items = (state.lanes && state.lanes[lane.key]) || [];
+    return `<div class="lane${items.length ? '' : ' is-empty'}" data-lane="${esc(lane.key)}">
+      <div class="lane-head">
+        <span class="dot"></span>
+        <span>${esc(lane.label)}</span>
+        <span class="count">${items.length}</span>
+      </div>
+      <div class="lane-body">
+        ${items.length ? items.map((t) => renderCard(t)).join('') : '<div class="lane-empty">Nothing here</div>'}
+      </div>
+    </div>`;
+  }).join('');
+  board.querySelectorAll('.lane').forEach((l) => {
+    if (scroll[l.dataset.lane]) l.querySelector('.lane-body').scrollTop = scroll[l.dataset.lane];
+  });
+}
+
+function renderCard(t) {
+  const meta = [];
+  if (t.lane === 'queue') meta.push(`P${esc(t.priority)}`);
+  if (t.plan) meta.push(t.plan_mode === 'auto' ? 'auto' : 'planner');
+  else if (t.task_count) meta.push(`${t.task_count} task${t.task_count === 1 ? '' : 's'} · ${t.wave_count || 1}w`);
+  if (t.gate) meta.push(esc(t.gate));
+  if (t.total_tokens) meta.push(`${fmtCompact(t.total_tokens)} tok`);
+  if (t.duration_seconds) meta.push(fmtDur(t.duration_seconds));
+
+  const flags = [];
+  if (t.requires_head_review || (t.guarded_touched && t.guarded_touched.length)) {
+    flags.push('<span class="tag warn">Guarded</span>');
+  }
+  if (t.validation_errors && t.validation_errors.length) {
+    flags.push(`<span class="tag err">${t.validation_errors.length} invalid</span>`);
+  }
+  if (t.interrupted) flags.push('<span class="tag warn">Interrupted</span>');
+  if (t.lane === 'ready') {
+    const running = ((appState && appState.t4_running) || []).includes(t.id);
+    if (running) flags.push('<span class="tag accent">T4 running</span>');
+    else if (t.t4_auto) flags.push(t.t4_auto.ok ? '<span class="tag ok">T4 passed</span>' : '<span class="tag err">T4 failed</span>');
+  }
+  const reason = (t.failure_reasons && t.failure_reasons[0]) || (t.validation_errors && t.validation_errors[0]) || '';
+  const { ref, title } = splitTitle(t.title);
+  return `<div class="card" tabindex="0" title="${esc(t.id)}"
+      onclick="openTicket('${esc(t.lane)}', '${esc(t.id)}')"
+      onkeydown="if(event.key==='Enter')openTicket('${esc(t.lane)}', '${esc(t.id)}')">
+    <div class="card-title">${ref ? `<span class="card-ref">${esc(ref)}</span>` : ''}${esc(title)}</div>
+    <div class="card-meta">${meta.map((m) => `<span>${m}</span>`).join('')}</div>
+    ${flags.length ? `<div class="card-flags">${flags.join('')}</div>` : ''}
+    ${reason ? `<div class="card-reason" title="${esc(reason)}">${esc(reason)}</div>` : ''}
+  </div>`;
+}
+
+function renderState(state) {
+  appState = state;
+  renderHeader(state);
+  renderSwarmStrip(state);
+  renderBoard(state);
+}
+
+// "Layering compliance: no forbidden ..." -> "Layering compliance"; long items are cut at a word.
+function checklistLabel(item, index) {
+  if (!item) return `Item ${index}`;
+  let label = item.split(/[:(]/)[0].trim();
+  if (label.length > 32) {
+    const words = label.split(/\s+/);
+    label = '';
+    for (const w of words) {
+      if ((label + ' ' + w).trim().length > 28) break;
+      label = (label + ' ' + w).trim();
+    }
+    label += '…';
+  }
+  return label;
+}
+
+function laneTag(lane) {
+  const cls = { 'in-progress': 'accent', ready: 'ok', blocked: 'err' }[lane] || '';
+  return `<span class="tag ${cls}">${esc(LANE_LABEL[lane] || lane)}</span>`;
+}
+
+async function openTicket(lane, id) {
+  try {
+    const detail = await api(`/api/tickets/${encodeURIComponent(lane)}/${encodeURIComponent(id)}`);
+    currentDetail = detail;
+    currentTab = 'packet';
+    selectedLogPath = (detail.logs && detail.logs[0] && detail.logs[0].path) || '';
+    document.getElementById('drawer-title').textContent = (detail.ticket && detail.ticket.title) || id;
+    document.getElementById('drawer-subtitle').innerHTML = `${laneTag(lane)}<span>${esc(id)}</span>`;
+    document.getElementById('backdrop').classList.add('open');
+    document.getElementById('drawer').classList.add('open');
+    renderDrawerActions();
+    switchTab('packet');
+  } catch (e) {
+    showToast(e.message, 'err');
+  }
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('#drawer .tab').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.tab === tab);
+  });
+  if (tab === 'packet') renderPacketTab();
+  else if (tab === 'dag') renderDagTab();
+  else if (tab === 'diff') renderDiffTab();
+  else if (tab === 'logs') renderLogsTab();
+}
+
+function renderDrawerActions() {
+  const box = document.getElementById('drawer-actions');
+  if (!currentDetail) { box.innerHTML = ''; return; }
+  const { lane, id, branch, base_branch } = currentDetail;
+  const btns = [];
+  if (lane === 'queue') {
+    btns.push(`<button class="danger lead" onclick="deleteQueueTicket('${esc(id)}')">Delete</button>`);
+    btns.push(`<button class="primary" onclick="runSingle('${esc(id)}')">Run ticket</button>`);
+  } else if (lane === 'ready') {
+    const isGh = /^gh-\d+-/.test(id);
+    if (isGh) {
+      btns.push(`<label class="accept-opts" title="Comments on and closes the GitHub issue when you accept"><input type="checkbox" id="accept-close-issue" /> Close GitHub issue</label>`);
+    } else {
+      btns.push('<span class="lead"></span>');
+    }
+    btns.push(`<button class="ghost" onclick="copyText('git merge --no-ff ${esc(branch)}')">Copy merge command</button>`);
+    btns.push(`<button onclick="runT4('${esc(id)}')">Run T4 checks</button>`);
+    btns.push(`<button class="warn" onclick="acceptTicket('${esc(id)}', true)">Force accept</button>`);
+    btns.push(`<button class="ok" onclick="acceptTicket('${esc(id)}', false)">Accept</button>`);
+  } else if (lane === 'blocked') {
+    btns.push(`<button class="ghost lead" onclick="copyText('git diff ${esc(base_branch)}..${esc(branch)}')">Copy diff command</button>`);
+    btns.push(`<button class="warn" onclick="requeueTicket('${esc(id)}', true)">Requeue + reset branch</button>`);
+    btns.push(`<button class="primary" onclick="requeueTicket('${esc(id)}', false)">Requeue</button>`);
+  }
+  box.innerHTML = btns.join('');
+}
+
+function renderPacketTab() {
+  const body = document.getElementById('drawer-body');
+  const d = currentDetail;
+  const p = d.packet;
+  const parts = [];
+  if (d.validation_errors && d.validation_errors.length) {
+    parts.push(`<div class="alert err"><strong>Validation errors</strong><br>${d.validation_errors.map(esc).join('<br>')}</div>`);
+  }
+  if (p) {
+    const fact = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
+    parts.push(`<dl class="facts">
+      ${fact('Status', esc(p.status))}
+      ${fact('Duration', fmtDur(p.duration_seconds))}
+      ${fact('Tokens', fmtNum(p.total_tokens))}
+      ${fact('Branch', esc(p.branch))}
+      ${fact('Commit', esc((p.commit || 'none').slice(0, 10)))}
+      ${fact('Guarded review', p.requires_head_review ? '<span style="color:var(--warn)">required</span>' : 'no')}
+    </dl>`);
+    if (p.failure_reasons && p.failure_reasons.length) {
+      parts.push(`<div class="alert err"><strong>Escalation reasons</strong><br>${p.failure_reasons.map((r) => `• ${esc(r)}`).join('<br>')}</div>`);
+    }
+    if (p.guarded_touched && p.guarded_touched.length) {
+      parts.push(`<div class="alert warn"><strong>Guarded paths touched:</strong> ${p.guarded_touched.map(esc).join(', ')}</div>`);
+    }
+    if (p.t4_auto) {
+      const t = p.t4_auto;
+      const head = t.error
+        ? `<span class="tag err">Error</span> ${esc(t.error)}`
+        : `${t.ok ? '<span class="tag ok">Passed</span>' : '<span class="tag err">Failed</span>'} Automated T4 checks
+           <span class="t4-meta">${esc(t.gate || '')} · ${fmtDur(t.duration_seconds)} · ${esc(String(t.commit || '').slice(0, 10))}</span>`;
+      parts.push(`<div class="t4-box"><div class="t4-head">${head}</div>${t.tail ? `<pre>${esc(String(t.tail).slice(-1500))}</pre>` : ''}</div>`);
+    }
+    if (p.review_items && p.review_items.length) {
+      const checklist = ((appState && appState.config && appState.config.review_checklist) || []);
+      parts.push(`<div class="section"><h3>Reviewer verdicts</h3><ul class="review-items">
+        ${p.review_items.map((it) => {
+          const label = checklistLabel(checklist[it.index - 1], it.index);
+          return `<li><span class="tag ${it.status === 'PASS' ? 'ok' : 'err'}">${esc(it.status === 'PASS' ? 'Pass' : 'Fail')}</span>
+            <span><strong>${esc(label)}</strong> <span class="muted">${esc(it.text)}</span></span></li>`;
+        }).join('')}
+      </ul></div>`);
+    }
+    if (p.status === 'ready') {
+      const checks = (p.t4_checks && p.t4_checks.length) ? p.t4_checks : [
+        'Run full swift test in both packages',
+        'Run scripts/check-unused.sh',
+        'Verify previews/simulator via Xcode MCP',
+        'Audit guarded/SchemaV1 changes if touched',
+      ];
+      parts.push(`<div class="section checklist"><h3>Review checklist</h3>
+        ${checks.map((c) => `<label><input type="checkbox" /> <span>${esc(c)}</span></label>`).join('')}
+      </div>`);
+    }
+    if (p.triage_diagnosis) {
+      parts.push(`<div class="section"><h3>Triage diagnosis</h3><pre>${esc(p.triage_diagnosis)}</pre></div>`);
+    }
+    if (p.review_issues && p.review_issues.length) {
+      parts.push(`<div class="section"><h3>Review issues</h3><pre>${p.review_issues.map((i) => `- ${esc(i)}`).join('\n')}</pre></div>`);
+    }
+    if (p.verify_tail) {
+      parts.push(`<div class="section"><h3>Verify output</h3><pre>${esc(p.verify_tail)}</pre></div>`);
+    }
+    if (p.holdout_tail) {
+      parts.push(`<div class="section"><h3>Holdout output</h3><pre>${esc(p.holdout_tail)}</pre></div>`);
+    }
+    if (d.packet_md) {
+      parts.push(`<details class="section"><summary class="muted" style="cursor:pointer;font-size:12px;font-weight:600;margin-bottom:8px;">Full packet</summary><pre>${esc(d.packet_md)}</pre></details>`);
+    }
+  } else {
+    if (d.ticket && d.ticket.plan === 'auto') {
+      parts.push('<div class="alert ok">Auto work order: small fixes run as one task straight from the brief; larger ones go through the planner.</div>');
+    } else if (d.ticket && d.ticket.plan) {
+      parts.push('<div class="alert ok">Planner work order: the planner splits it into waves when it runs.</div>');
+    }
+    if (d.ticket && d.ticket._interrupted) {
+      parts.push('<div class="alert warn">A previous batch was stopped while this ticket ran. The next run backs up the old branch and starts fresh.</div>');
+    }
+    parts.push(`<div class="section"><h3>Brief</h3><pre>${esc((d.ticket && d.ticket.brief) || '(no brief)')}</pre></div>`);
+  }
+  body.innerHTML = parts.join('');
+}
+
+function renderDagTab() {
+  const body = document.getElementById('drawer-body');
+  const d = currentDetail;
+  if (d.wave_error) {
+    body.innerHTML = `<div class="alert err">${esc(d.wave_error)}</div>`;
+    return;
+  }
+  if (!d.waves || !d.waves.length) {
+    body.innerHTML = `<div class="section"><h3>Specification</h3><pre>${esc(JSON.stringify(d.ticket || {}, null, 2))}</pre></div>`;
+    return;
+  }
+  body.innerHTML = `<div class="section"><h3>${d.waves.length} execution wave${d.waves.length === 1 ? '' : 's'}</h3>
+    <div class="wave-row">
+      ${d.waves.map((wave, idx) => `<div class="wave-col">
+        <div class="wave-title">Wave ${idx + 1} <span class="muted" style="font-weight:400;">· ${wave.length} task${wave.length === 1 ? '' : 's'}</span></div>
+        ${wave.map((t) => `<div class="task-box">
+          <div class="task-id">${esc(t.id)}</div>
+          ${t.depends_on.length ? `<div class="chips">${t.depends_on.map((dep) => `<span class="tag accent">after ${esc(dep)}</span>`).join('')}</div>` : ''}
+          ${t.files.length ? `<div class="task-files">${t.files.map(esc).join('<br>')}</div>` : ''}
+          ${t.verify ? `<div class="task-verify">$ ${esc(t.verify)}</div>` : ''}
+          <details><summary>Prompt &amp; acceptance</summary>
+            ${t.acceptance.length ? `<div class="task-accept">${t.acceptance.map((a) => `• ${esc(a)}`).join('<br>')}</div>` : ''}
+            <pre>${esc(t.prompt)}</pre>
+          </details>
+        </div>`).join('')}
+      </div>`).join('')}
+    </div>
+  </div>`;
+}
+
+function colorizeDiff(diff) {
+  return diff.split('\n').map((line) => {
+    let cls = 'diff-line';
+    if (line.startsWith('diff --git') || line.startsWith('index ') || line.startsWith('--- ') || line.startsWith('+++ ')) cls += ' diff-hdr';
+    else if (line.startsWith('@@')) cls += ' diff-hunk';
+    else if (line.startsWith('+')) cls += ' diff-add';
+    else if (line.startsWith('-')) cls += ' diff-del';
+    return `<span class="${cls}">${esc(line)}</span>`;
+  }).join('');
+}
+
+async function renderDiffTab() {
+  const body = document.getElementById('drawer-body');
+  body.innerHTML = '<div class="muted">Loading diff…</div>';
+  try {
+    const data = await api(`/api/tickets/${encodeURIComponent(currentDetail.lane)}/${encodeURIComponent(currentDetail.id)}/diff`);
+    if (!data.exists) {
+      body.innerHTML = `<div class="alert warn">Branch <code>${esc(data.branch)}</code> does not exist yet.</div>`;
+      return;
+    }
+    body.innerHTML = `
+      <div class="section"><h3>Files changed <span style="font-weight:400;font-family:var(--mono);">${esc(data.base_branch)}..${esc(data.branch)}</span></h3>
+        <pre>${esc(data.diffstat || '(no diff)')}</pre>
+      </div>
+      ${data.truncated ? '<div class="alert warn">Diff truncated to 200 KB.</div>' : ''}
+      <div class="section"><h3>Diff</h3>
+        <div class="codebox">${colorizeDiff(data.diff || '')}</div>
+      </div>`;
+  } catch (e) {
+    body.innerHTML = `<div class="alert err">${esc(e.message)}</div>`;
+  }
+}
+
+async function renderLogsTab() {
+  const body = document.getElementById('drawer-body');
+  const logs = currentDetail.logs || [];
+  if (!logs.length) {
+    body.innerHTML = '<div class="muted">No log files recorded for this ticket yet.</div>';
+    return;
+  }
+  if (!selectedLogPath || !logs.some((l) => l.path === selectedLogPath)) {
+    selectedLogPath = logs[0].path;
+  }
+  body.innerHTML = `
+    <div class="toolbar">
+      <select id="log-select" style="flex:1;" onchange="selectedLogPath=this.value;fetchSelectedLog();">
+        ${logs.map((l) => `<option value="${esc(l.path)}" ${l.path === selectedLogPath ? 'selected' : ''}>${esc(l.name)} (${fmtNum(l.size)} B)</option>`).join('')}
+      </select>
+      <button onclick="fetchSelectedLog()">Refresh</button>
+    </div>
+    <pre id="log-output">Loading…</pre>`;
+  fetchSelectedLog();
+}
+
+async function fetchSelectedLog() {
+  const out = document.getElementById('log-output');
+  if (!out || !selectedLogPath) return;
+  try {
+    const data = await api(`/api/logs?path=${encodeURIComponent(selectedLogPath)}&tail=250`);
+    out.textContent = (data.truncated ? `… (${data.total_lines} total lines, showing last 250)\n` : '') + data.lines.join('\n');
+    out.scrollTop = out.scrollHeight;
+  } catch (e) {
+    out.textContent = `Error loading log: ${e.message}`;
+  }
+}
+
+async function openWorkerLog(logPath) {
+  if (!logPath) return;
+  document.getElementById('drawer-title').textContent = 'Live worker log';
+  document.getElementById('drawer-subtitle').innerHTML = `<span>${esc(logPath.split('/').pop())}</span>`;
+  document.getElementById('drawer-actions').innerHTML = '';
+  currentDetail = { logs: [{ name: logPath.split('/').pop(), path: logPath, size: 0 }] };
+  selectedLogPath = logPath;
+  document.getElementById('backdrop').classList.add('open');
+  document.getElementById('drawer').classList.add('open');
+  switchTab('logs');
+}
+
+function closeAll() {
+  document.getElementById('backdrop').classList.remove('open');
+  document.getElementById('drawer').classList.remove('open');
+  document.getElementById('new-modal').classList.remove('open');
+  document.getElementById('reports-modal').classList.remove('open');
+}
+
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(); });
+
+const LAYER_PRESETS = {
+  custom: { label: 'Custom', files: '', verify: '' },
+  core: {
+    label: 'TrainingCore',
+    files: 'Packages/TrainingCore/Sources/TrainingCore\nPackages/TrainingCore/Tests/TrainingCoreTests',
+    verify: 'cd Packages/TrainingCore && swift test --filter YourTests',
+  },
+  persistence: {
+    label: 'LoadoutPersistence',
+    files: 'Packages/LoadoutPersistence/Sources/LoadoutPersistence\nPackages/LoadoutPersistence/Tests/LoadoutPersistenceTests',
+    verify: 'cd Packages/LoadoutPersistence && swift test --filter YourTests',
+  },
+  feature: {
+    label: 'Loadout Feature UI',
+    files: 'Loadout/Features/YourFeature',
+    verify: '',
+  },
+  widgets: {
+    label: 'LoadoutWidgets / Shared',
+    files: 'Shared\nLoadoutWidgets',
+    verify: '',
+  },
+  uitests: {
+    label: 'LoadoutUITests',
+    files: 'LoadoutUITests',
+    verify: '',
+  },
+};
+
+let woTab = 'form';
+let woExecMode = 'auto';
+let woIdEdited = false;
+let draftTasks = [];
+
+function slugifyTitle(title) {
+  return String(title || '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+}
+
+function linesToList(text) {
+  return String(text || '').split('\n').map((s) => s.trim()).filter(Boolean);
+}
+
+function populateGateOptions(selectedGate) {
+  const sel = document.getElementById('wo-gate');
+  const cfg = (appState && appState.config) || {};
+  const gates = Object.keys(cfg.gates || {});
+  const options = gates.length ? gates : ['fast', 'full', 'boundaries'];
+  const defaultGate = selectedGate || cfg.default_gate || options[0];
+  sel.innerHTML = options.map((g) => `<option value="${esc(g)}" ${g === defaultGate ? 'selected' : ''}>${esc(g)}</option>`).join('');
+}
+
+function syncPrioButtons() {
+  const val = Number(document.getElementById('wo-priority').value || 50);
+  document.querySelectorAll('.prio-btn').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.prio) === val);
+  });
+}
+
+function setWoPriority(val) {
+  document.getElementById('wo-priority').value = String(val);
+  syncPrioButtons();
+}
+
+function onWoTitleInput() {
+  if (!woIdEdited) {
+    document.getElementById('wo-id').value = slugifyTitle(document.getElementById('wo-title').value);
+  }
+}
+
+function onWoIdInput() {
+  woIdEdited = Boolean(document.getElementById('wo-id').value.trim());
+}
+
+function setWoExecMode(mode) {
+  woExecMode = mode;
+  document.getElementById('wo-mode-auto').classList.toggle('active', mode === 'auto');
+  document.getElementById('wo-mode-plan').classList.toggle('active', mode === 'plan');
+  document.getElementById('wo-mode-tasks').classList.toggle('active', mode === 'tasks');
+  const hint = document.getElementById('wo-plan-hint');
+  hint.style.display = mode === 'tasks' ? 'none' : 'block';
+  hint.innerHTML = mode === 'auto'
+    ? 'Small fixes whose brief lists up to 4 files under <code>**Location:**</code> run as one task; anything bigger goes through the planner. Title and brief are all it needs.'
+    : 'The read-only planner always splits the brief into parallel waves first.';
+  document.getElementById('wo-tasks-pane').style.display = mode === 'tasks' ? 'block' : 'none';
+  if (mode === 'tasks' && !draftTasks.length) {
+    draftTasks.push({ id: 'core', layer: 'core', depends_on: [], files: LAYER_PRESETS.core.files, verify: LAYER_PRESETS.core.verify, acceptance: '', prompt: '' });
+    renderWoTasks();
+  }
+}
+
+function updateDraftTask(index, field, value) {
+  if (!draftTasks[index]) return;
+  draftTasks[index][field] = value;
+  if (field === 'id') {
+    renderWoTasks();
+  }
+}
+
+function applyLayerPreset(index, presetKey) {
+  if (!draftTasks[index] || !LAYER_PRESETS[presetKey]) return;
+  draftTasks[index].layer = presetKey;
+  if (presetKey !== 'custom') {
+    draftTasks[index].files = LAYER_PRESETS[presetKey].files;
+    draftTasks[index].verify = LAYER_PRESETS[presetKey].verify;
+  }
+  renderWoTasks();
+}
+
+function toggleTaskDep(index, depId, checked) {
+  if (!draftTasks[index]) return;
+  const deps = new Set(draftTasks[index].depends_on || []);
+  if (checked) deps.add(depId);
+  else deps.delete(depId);
+  draftTasks[index].depends_on = Array.from(deps);
+}
+
+function addWoTask() {
+  const nextIdx = draftTasks.length + 1;
+  const prevId = draftTasks.length ? draftTasks[draftTasks.length - 1].id : '';
+  draftTasks.push({
+    id: `task-${nextIdx}`,
+    layer: 'custom',
+    depends_on: prevId ? [prevId] : [],
+    files: '',
+    verify: '',
+    acceptance: '',
+    prompt: '',
+  });
+  renderWoTasks();
+}
+
+function removeWoTask(index) {
+  const removed = draftTasks[index] && draftTasks[index].id;
+  draftTasks.splice(index, 1);
+  if (removed) {
+    draftTasks.forEach((t) => {
+      t.depends_on = (t.depends_on || []).filter((d) => d !== removed);
+    });
+  }
+  renderWoTasks();
+}
+
+function renderWoTasks() {
+  const list = document.getElementById('wo-tasks-list');
+  if (!draftTasks.length) {
+    list.innerHTML = '<div class="hint" style="margin:0 0 10px;">No tasks yet.</div>';
+    return;
+  }
+  list.innerHTML = draftTasks.map((t, idx) => {
+    const otherIds = draftTasks.filter((o, i) => i !== idx && (o.id || '').trim()).map((o) => o.id.trim());
+    const presetOpts = Object.entries(LAYER_PRESETS)
+      .map(([k, v]) => `<option value="${esc(k)}" ${t.layer === k ? 'selected' : ''}>${esc(v.label)}</option>`)
+      .join('');
+    const depsHtml = otherIds.length
+      ? otherIds.map((did) => `<label><input type="checkbox" ${(t.depends_on || []).includes(did) ? 'checked' : ''} onchange="toggleTaskDep(${idx}, '${esc(did)}', this.checked)" /> ${esc(did)}</label>`).join('')
+      : '<span class="hint" style="margin:0;">Add another task to set dependencies</span>';
+    return `<div class="wo-task-card">
+      <div class="wo-task-head">
+        <span>Task ${idx + 1}</span>
+        <button type="button" class="ghost sm" onclick="removeWoTask(${idx})">Remove</button>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label class="flabel">Task ID <span class="req">*</span></label>
+          <input type="text" class="mono" value="${esc(t.id)}" placeholder="core" onchange="updateDraftTask(${idx}, 'id', this.value.trim())" />
+        </div>
+        <div class="field">
+          <label class="flabel">Layer preset</label>
+          <select onchange="applyLayerPreset(${idx}, this.value)">${presetOpts}</select>
+        </div>
+      </div>
+      <div class="field">
+        <label class="flabel">Depends on</label>
+        <div class="deps-row">${depsHtml}</div>
+      </div>
+      <div class="field">
+        <label class="flabel">Files and directories <span class="muted" style="font-weight:400;">(one per line)</span></label>
+        <textarea class="mono" oninput="updateDraftTask(${idx}, 'files', this.value)">${esc(t.files)}</textarea>
+      </div>
+      <div class="field">
+        <label class="flabel">Verify command <span class="muted" style="font-weight:400;">(optional)</span></label>
+        <input type="text" class="mono" value="${esc(t.verify)}" placeholder="cd Packages/TrainingCore && swift test --filter Suite" oninput="updateDraftTask(${idx}, 'verify', this.value)" />
+      </div>
+      <div class="field">
+        <label class="flabel">Acceptance criteria <span class="muted" style="font-weight:400;">(one per line)</span></label>
+        <textarea oninput="updateDraftTask(${idx}, 'acceptance', this.value)">${esc(t.acceptance)}</textarea>
+      </div>
+      <div class="field">
+        <label class="flabel">Worker prompt <span class="req">*</span></label>
+        <textarea oninput="updateDraftTask(${idx}, 'prompt', this.value)" placeholder="Exact goal, constraints, and targeted test command.">${esc(t.prompt)}</textarea>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function buildWorkOrderFromForm() {
+  const title = document.getElementById('wo-title').value.trim();
+  const id = document.getElementById('wo-id').value.trim();
+  const priorityRaw = document.getElementById('wo-priority').value;
+  const priority = priorityRaw === '' ? 50 : Number(priorityRaw);
+  const gate = document.getElementById('wo-gate').value;
+  const allowGuarded = document.getElementById('wo-allow-guarded').checked;
+  const brief = document.getElementById('wo-brief').value.trim();
+
+  const wo = { id, title, priority, brief, gate, allow_guarded: allowGuarded };
+
+  const t4Checks = linesToList(document.getElementById('wo-t4-checks').value);
+  if (t4Checks.length) wo.t4_checks = t4Checks;
+
+  const holdoutPatch = document.getElementById('wo-holdout-patch').value.trim();
+  if (holdoutPatch) wo.holdout_patch = holdoutPatch;
+  const holdoutVerify = document.getElementById('wo-holdout-verify').value.trim();
+  if (holdoutVerify) wo.holdout_verify = holdoutVerify;
+
+  const budgets = {};
+  const bw = document.getElementById('wo-budget-workers').value.trim();
+  const bt = document.getElementById('wo-budget-tokens').value.trim();
+  const bs = document.getElementById('wo-budget-seconds').value.trim();
+  if (bw !== '') budgets.max_workers = Number(bw);
+  if (bt !== '') budgets.max_total_tokens = Number(bt);
+  if (bs !== '') budgets.max_run_seconds = Number(bs);
+  if (Object.keys(budgets).length) wo.budgets = budgets;
+
+  if (woExecMode === 'auto') {
+    wo.plan = 'auto';
+  } else if (woExecMode === 'plan') {
+    wo.plan = true;
+  } else {
+    wo.tasks = draftTasks.map((t) => {
+      const obj = { id: (t.id || '').trim(), prompt: (t.prompt || '').trim() };
+      const files = linesToList(t.files);
+      if (files.length) obj.files = files;
+      const deps = (t.depends_on || []).filter(Boolean);
+      if (deps.length) obj.depends_on = deps;
+      const verify = (t.verify || '').trim();
+      if (verify) obj.verify = verify;
+      const acceptance = linesToList(t.acceptance);
+      if (acceptance.length) obj.acceptance = acceptance;
+      return obj;
+    });
+  }
+  return wo;
+}
+
+function hydrateFormFromWorkOrder(wo) {
+  document.getElementById('wo-title').value = wo.title || '';
+  document.getElementById('wo-id').value = wo.id || '';
+  woIdEdited = Boolean(wo.id);
+  document.getElementById('wo-priority').value = wo.priority != null ? String(wo.priority) : '50';
+  syncPrioButtons();
+  populateGateOptions(wo.gate);
+  document.getElementById('wo-allow-guarded').checked = Boolean(wo.allow_guarded);
+  document.getElementById('wo-brief').value = wo.brief || '';
+  document.getElementById('wo-t4-checks').value = Array.isArray(wo.t4_checks) ? wo.t4_checks.join('\n') : '';
+  document.getElementById('wo-holdout-patch').value = wo.holdout_patch || '';
+  document.getElementById('wo-holdout-verify').value = wo.holdout_verify || '';
+  const b = wo.budgets || {};
+  document.getElementById('wo-budget-workers').value = b.max_workers != null ? String(b.max_workers) : '';
+  document.getElementById('wo-budget-tokens').value = b.max_total_tokens != null ? String(b.max_total_tokens) : '';
+  document.getElementById('wo-budget-seconds').value = b.max_run_seconds != null ? String(b.max_run_seconds) : '';
+  if (Array.isArray(wo.tasks)) {
+    draftTasks = wo.tasks.map((t) => ({
+      id: t.id || '',
+      layer: 'custom',
+      depends_on: Array.isArray(t.depends_on) ? [...t.depends_on] : [],
+      files: Array.isArray(t.files) ? t.files.join('\n') : '',
+      verify: t.verify || '',
+      acceptance: Array.isArray(t.acceptance) ? t.acceptance.join('\n') : (typeof t.acceptance === 'string' ? t.acceptance : ''),
+      prompt: t.prompt || '',
+    }));
+    setWoExecMode('tasks');
+    renderWoTasks();
+  } else {
+    draftTasks = [];
+    setWoExecMode(wo.plan === true ? 'plan' : 'auto');
+  }
+}
+
+function switchWoTab(tab) {
+  const msg = document.getElementById('new-validation-msg');
+  msg.innerHTML = '';
+  if (tab === 'json' && woTab === 'form') {
+    document.getElementById('new-ticket-json').value = JSON.stringify(buildWorkOrderFromForm(), null, 2);
+  } else if (tab === 'form' && woTab === 'json') {
+    try {
+      const parsed = JSON.parse(document.getElementById('new-ticket-json').value);
+      hydrateFormFromWorkOrder(parsed);
+    } catch (e) {
+      msg.innerHTML = `<div class="alert err">Fix invalid JSON before switching to Form Builder: ${esc(e.message)}</div>`;
+      return;
+    }
+  }
+  woTab = tab;
+  document.getElementById('wo-tab-form').classList.toggle('active', tab === 'form');
+  document.getElementById('wo-tab-json').classList.toggle('active', tab === 'json');
+  document.getElementById('wo-form-pane').style.display = tab === 'form' ? 'block' : 'none';
+  document.getElementById('wo-json-pane').style.display = tab === 'json' ? 'block' : 'none';
+}
+
+function getActiveWorkOrderPayload() {
+  if (woTab === 'json') {
+    return JSON.parse(document.getElementById('new-ticket-json').value);
+  }
+  return buildWorkOrderFromForm();
+}
+
+function openNewTicketModal() {
+  document.getElementById('new-validation-msg').innerHTML = '';
+  woTab = 'form';
+  woIdEdited = false;
+  draftTasks = [];
+  document.getElementById('wo-tab-form').classList.add('active');
+  document.getElementById('wo-tab-json').classList.remove('active');
+  document.getElementById('wo-form-pane').style.display = 'block';
+  document.getElementById('wo-json-pane').style.display = 'none';
+  document.getElementById('wo-title').value = '';
+  document.getElementById('wo-id').value = '';
+  document.getElementById('wo-priority').value = '50';
+  syncPrioButtons();
+  populateGateOptions();
+  document.getElementById('wo-allow-guarded').checked = false;
+  document.getElementById('wo-brief').value = '';
+  document.getElementById('wo-t4-checks').value = '';
+  document.getElementById('wo-holdout-patch').value = '';
+  document.getElementById('wo-holdout-verify').value = '';
+  document.getElementById('wo-budget-workers').value = '';
+  document.getElementById('wo-budget-tokens').value = '';
+  document.getElementById('wo-budget-seconds').value = '';
+  setWoExecMode('auto');
+  document.getElementById('backdrop').classList.add('open');
+  document.getElementById('new-modal').classList.add('open');
+  setTimeout(() => document.getElementById('wo-title').focus(), 50);
+}
+
+async function validateNewTicket() {
+  const msg = document.getElementById('new-validation-msg');
+  let parsed;
+  try {
+    parsed = getActiveWorkOrderPayload();
+  } catch (e) {
+    msg.innerHTML = `<div class="alert err">Invalid JSON: ${esc(e.message)}</div>`;
+    return;
+  }
+  try {
+    const res = await api('/api/actions/validate', { method: 'POST', body: JSON.stringify({ ticket: parsed }) });
+    if (res.ok) msg.innerHTML = '<div class="alert ok">Work order is valid.</div>';
+    else msg.innerHTML = `<div class="alert err">${res.results[0].errors.map(esc).join('<br>')}</div>`;
+  } catch (e) {
+    msg.innerHTML = `<div class="alert err">${esc(e.message)}</div>`;
+  }
+}
+
+async function submitNewTicket() {
+  const msg = document.getElementById('new-validation-msg');
+  let parsed;
+  try {
+    parsed = getActiveWorkOrderPayload();
+  } catch (e) {
+    msg.innerHTML = `<div class="alert err">Invalid JSON: ${esc(e.message)}</div>`;
+    return;
+  }
+  try {
+    const res = await api('/api/tickets', { method: 'POST', body: JSON.stringify(parsed) });
+    showToast(`Queued ticket '${res.id}'`, 'ok');
+    closeAll();
+    refreshState();
+  } catch (e) {
+    msg.innerHTML = `<div class="alert err">${esc(e.message)}</div>`;
+  }
+}
+
+async function openReportsModal() {
+  const sel = document.getElementById('report-select');
+  const reports = (appState && appState.reports) || [];
+  if (!reports.length) {
+    sel.innerHTML = '<option value="">(no reports)</option>';
+    document.getElementById('report-content').textContent = 'No morning reports generated yet.';
+  } else {
+    sel.innerHTML = reports.map((r) => `<option value="${esc(r.batch_id)}">${esc(r.batch_id)} — ${esc(r.summary_line)}</option>`).join('');
+    loadSelectedReport();
+  }
+  document.getElementById('backdrop').classList.add('open');
+  document.getElementById('reports-modal').classList.add('open');
+}
+
+async function loadSelectedReport() {
+  const id = document.getElementById('report-select').value;
+  if (!id) return;
+  try {
+    const data = await api(`/api/reports/${encodeURIComponent(id)}`);
+    document.getElementById('report-content').textContent = data.markdown;
+  } catch (e) {
+    document.getElementById('report-content').textContent = `Error: ${e.message}`;
+  }
+}
+
+async function validateQueue() {
+  try {
+    const res = await api('/api/actions/validate', { method: 'POST', body: '{}' });
+    if (res.ok) showToast(`All ${res.results.length} queued work order(s) are valid.`, 'ok');
+    else showToast(`${res.results.filter((r) => !r.ok).length} invalid work order(s).`, 'err');
+    refreshState();
+  } catch (e) {
+    showToast(e.message, 'err');
+  }
+}
+
+async function runQueue(once) {
+  try {
+    const res = await api('/api/actions/run', { method: 'POST', body: JSON.stringify({ once }) });
+    showToast(`Factory started (PID ${res.pid})`, 'ok');
+    refreshState();
+  } catch (e) {
+    showToast(e.message, 'err');
+  }
+}
+
+async function runSingle(id) {
+  try {
+    const res = await api('/api/actions/run', { method: 'POST', body: JSON.stringify({ ticket: id, once: true }) });
+    showToast(`Started '${id}' (PID ${res.pid})`, 'ok');
+    refreshState();
+  } catch (e) {
+    showToast(e.message, 'err');
+  }
+}
+
+async function deleteQueueTicket(id) {
+  if (!confirm(`Delete queued ticket '${id}'?`)) return;
+  try {
+    await api(`/api/tickets/queue/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    showToast(`Deleted '${id}'`, 'ok');
+    closeAll();
+    refreshState();
+  } catch (e) {
+    showToast(e.message, 'err');
+  }
+}
+
+async function requeueTicket(id, resetBranch) {
+  try {
+    await api('/api/actions/requeue', { method: 'POST', body: JSON.stringify({ ticket_id: id, reset_branch: resetBranch }) });
+    showToast(`Requeued '${id}'${resetBranch ? ' (branch reset)' : ''}`, 'ok');
+    closeAll();
+    refreshState();
+  } catch (e) {
+    showToast(e.message, 'err');
+  }
+}
+
+async function runT4(id) {
+  try {
+    await api('/api/actions/t4', { method: 'POST', body: JSON.stringify({ ticket_id: id }) });
+    showToast(`T4 checks started for '${id}' (full gate, several minutes)`, 'ok');
+    refreshState();
+  } catch (e) {
+    showToast(e.message, 'err');
+  }
+}
+
+async function acceptTicket(id, force) {
+  const closeBox = document.getElementById('accept-close-issue');
+  const closeIssue = Boolean(closeBox && closeBox.checked);
+  try {
+    const res = await api('/api/actions/accept', { method: 'POST', body: JSON.stringify({ ticket_id: id, force, close_issue: closeIssue }) });
+    showToast(closeIssue ? `Accepted '${id}' · ${res.message.split('\n')[0]}` : `Accepted '${id}'`, 'ok');
+    closeAll();
+    refreshState();
+  } catch (e) {
+    showToast(e.message, 'err');
+  }
+}
+
+function copyText(txt) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(() => showToast(`Copied: ${txt}`, 'ok'));
+  } else {
+    showToast(txt, 'ok');
+  }
+}
+
+async function refreshState() {
+  try {
+    renderState(await api('/api/state'));
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+function connectStream() {
+  const pill = document.getElementById('conn-pill');
+  const es = new EventSource('/api/stream');
+  es.addEventListener('state', (evt) => {
+    pill.className = 'status live';
+    pill.innerHTML = '<span class="dot pulse"></span>Live';
+    try { renderState(JSON.parse(evt.data)); } catch (_e) {}
+  });
+  es.onerror = () => {
+    pill.className = 'status err';
+    pill.innerHTML = '<span class="dot"></span>Offline';
+  };
+}
+
+refreshState();
+connectStream();
+</script>
+</body>
+</html>

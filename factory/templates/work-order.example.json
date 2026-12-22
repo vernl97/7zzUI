@@ -1,0 +1,38 @@
+{
+  "id": "example-archive-extensions",
+  "title": "Add edge-case check for split archive stem stripping",
+  "priority": 50,
+  "brief": "Ensure ArchiveExtensions.stem preserves version dots and handles split archive extensions cleanly in SevenZipCore with Swift Testing coverage.",
+  "gate": "fast",
+  "allow_guarded": true,
+  "t4_checks": [
+    "Verify SevenZipCore remains Foundation-only",
+    "Run factory/holdouts/run-holdouts.sh",
+    "Run SEVENZZUI_ADHOC=1 Scripts/check-full.sh"
+  ],
+  "budgets": {
+    "max_workers": 2,
+    "worker_timeout": 300,
+    "worker_max_time": 900,
+    "verify_timeout": 600,
+    "repair_rounds": 1,
+    "max_total_tokens": 1000000,
+    "max_run_seconds": 1800
+  },
+  "tasks": [
+    {
+      "id": "core-stem-edge-case",
+      "files": [
+        "Packages/SevenZipCore/Sources/SevenZipCore/ArchiveExtensions.swift",
+        "Packages/SevenZipCore/Tests/SevenZipCoreTests/ArchiveExtensionsTests.swift"
+      ],
+      "verify": "swift test --package-path Packages/SevenZipCore --filter ArchiveExtensionsTests",
+      "acceptance": [
+        "Pure Foundation logic in SevenZipCore",
+        "Swift Testing tests cover edge cases",
+        "All targeted tests pass with zero warnings"
+      ],
+      "prompt": "Update ArchiveExtensions.swift and ArchiveExtensionsTests.swift for the requested edge case. Keep files <= 300 lines and run `swift test --package-path Packages/SevenZipCore --filter ArchiveExtensionsTests` before finishing."
+    }
+  ]
+}

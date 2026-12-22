@@ -5,6 +5,7 @@
 //  Reading quarantine properties and copying them onto a tree.
 //
 
+import SevenZipCore
 import XCTest
 
 @testable import _7zzUI

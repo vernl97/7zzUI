@@ -7,7 +7,6 @@
 
 #include "SZKUpdateCore.hpp"
 
-#include <chrono>
 #include <cstdio>
 #include <map>
 
@@ -56,13 +55,24 @@ public:
     /// …and we had no password to give it.
     bool PasswordUnavailable = false;
 
+    /// Delivers the final snapshot once the engine has finished its callbacks.
+    void Finish()
+    {
+        if (Cancelled || !progress_) {
+            return;
+        }
+        if (!progress_.check() || !progress_.report(state_, true)) {
+            Cancelled = true;
+        }
+    }
+
 private:
     HRESULT Report()
     {
         if (Cancelled) {
             return E_ABORT;
         }
-        if (progress_ && !progress_(state_)) {
+        if (!progress_.check() || !progress_.report(state_)) {
             Cancelled = true;
             return E_ABORT;
         }
@@ -71,24 +81,18 @@ private:
 
     void RecordFailure(const FString &path, DWORD systemError, const char *what);
 
-    /// Cancellation while scanning. The engine calls ScanProgress per item
-    /// walked, but nothing sets `Cancelled` until Report() runs, which is
-    /// only after the scan: so ask the handler here, at most every 50 ms --
-    /// it makes an Objective-C object per call.
+    /// Lightweight cancel/pause/QoS check, run at every engine checkpoint.
     HRESULT PollCancel()
     {
         if (Cancelled) {
             return E_ABORT;
         }
-        const auto now = std::chrono::steady_clock::now();
-        if (now - lastPoll_ < std::chrono::milliseconds(50)) {
-            return S_OK;
+        if (!progress_.check()) {
+            Cancelled = true;
+            return E_ABORT;
         }
-        lastPoll_ = now;
-        return Report();
+        return S_OK;
     }
-
-    std::chrono::steady_clock::time_point lastPoll_ {};
 
     const ProgressHandler &progress_;
     const std::string &password_;
@@ -128,7 +132,11 @@ HRESULT CUpdateCallback::CheckBreak() { return PollCancel(); }
 HRESULT CUpdateCallback::GetStream(const wchar_t *name, bool isDir, bool /* isAnti */,
                                    UInt32 /* mode */)
 {
-    state_.currentPath = name ? TextFromUString(UString(name)) : Text();
+    if (name) {
+        AssignTextFromWide(state_.currentPath, name);
+    } else {
+        state_.currentPath.clear();
+    }
     state_.currentIsDirectory = isDir;
     if (isDir) {
         outcome_.folders++;
@@ -389,6 +397,7 @@ Result Create(const std::vector<std::string> &inputPaths,
     const HRESULT hr = UpdateArchive(codecs, types, archivePath, censor, updateOptions,
                                      errorInfo, nullptr /* no open callback: nothing to reopen */,
                                      &callback, true /* needSetPath */);
+    callback.Finish();
 
     if (hr != S_OK) {
         if (callback.Cancelled) {
@@ -520,6 +529,7 @@ Result RunUpdate(const Archive &archive,
     if (hr == S_OK) {
         hr = closed;
     }
+    ui.Finish();
 
     if (hr != S_OK || ui.Cancelled) {
         NWindows::NFile::NDir::DeleteFileAlways(outputPath);
@@ -579,13 +589,14 @@ Result DeleteEntries(const Archive &archive,
     }
 
     CRecordVector<CUpdatePair2> pairs;
+    pairs.ClearAndReserve(static_cast<unsigned>(doomed.size()));
     for (std::uint32_t i = 0; i < doomed.size(); i++) {
         if (doomed[i]) {
             continue;
         }
         CUpdatePair2 pair;
         pair.SetAs_NoChangeArcItem(i);
-        pairs.Add(pair);
+        pairs.AddInReserved(pair);
     }
     return RunUpdate(archive, pairs, nullptr, nullptr, nullptr, options, progress, outcome);
 }
@@ -604,6 +615,7 @@ Result RenameEntries(const Archive &archive,
 
     const CArc &arc = Rewriter::Arc(archive);
     CRecordVector<CUpdatePair2> pairs;
+    pairs.ClearAndReserve(static_cast<unsigned>(archive.entries().size()));
     for (std::uint32_t i = 0; i < archive.entries().size(); i++) {
         CUpdatePair2 pair;
         pair.SetAs_NoChangeArcItem(i);
@@ -617,7 +629,7 @@ Result RenameEntries(const Archive &archive,
             pair.NewNameIndex = static_cast<int>(found->second);
             pair.IsMainRenameItem = true;
         }
-        pairs.Add(pair);
+        pairs.AddInReserved(pair);
     }
     return RunUpdate(archive, pairs, nullptr, nullptr, &newNames, options, progress, outcome);
 }
@@ -681,8 +693,14 @@ Result AddFiles(const Archive &archive,
     // The files already there, named the way CDirItems names its logical
     // paths, so the two lists can be paired up by name.
     CObjectVector<CArcItem> arcItems;
-    for (std::uint32_t i = 0; i < archive.entries().size(); i++) {
-        CArcItem item;
+    const std::size_t entryCount = archive.entries().size();
+    arcItems.ClearAndReserve(static_cast<unsigned>(entryCount));
+    for (std::uint32_t i = 0; i < entryCount; i++) {
+        if ((i & 0xFFF) == 0 && progress && !progress.check()) {
+            result.status = Status::cancelled;
+            return result;
+        }
+        CArcItem &item = arcItems.AddNew();
         item.IndexInServer = i;
         item.Censored = true;   // every entry is in scope for pairing
         if (arc.GetItem_Path2(i, item.Name) != S_OK
@@ -694,7 +712,6 @@ Result AddFiles(const Archive &archive,
             result.message = "the archive would not describe its entries";
             return result;
         }
-        arcItems.Add(item);
     }
 
     CMyComPtr<IOutArchive> outArchive;

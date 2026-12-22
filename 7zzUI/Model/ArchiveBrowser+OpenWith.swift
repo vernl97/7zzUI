@@ -19,6 +19,7 @@ extension ArchiveBrowser {
     func openInDefaultApp(_ node: ArchiveNode) async {
         guard !node.isDirectory, let level = current else { return }
         guard let file = await extractForViewing(node, in: level) else { return }
+        rememberOpenedExternally(file)
         _ = NSWorkspace.shared.open(file)
     }
 
@@ -26,6 +27,7 @@ extension ArchiveBrowser {
     func open(_ node: ArchiveNode, withApplicationAt appURL: URL) async {
         guard !node.isDirectory, let level = current else { return }
         guard let file = await extractForViewing(node, in: level) else { return }
+        rememberOpenedExternally(file)
         do {
             _ = try await NSWorkspace.shared.open(
                 [file], withApplicationAt: appURL,
@@ -36,14 +38,25 @@ extension ArchiveBrowser {
         }
     }
 
+    /// Remembers a copy another app is now reading, so cache eviction never
+    /// pulls the file out from under it.
+    func rememberOpenedExternally(_ url: URL) {
+        openedExternally.insert(url.standardizedFileURL)
+    }
+
     /// Apps that can open `node`, most useful first: Launch Services answers
     /// for a file of the entry's type, not for the entry itself.
+    ///
+    /// Left synchronous on purpose: this is read from `BrowserMenu.body`, and
+    /// a menu cannot await an async answer. The result is cached per
+    /// extension, so only the first menu for an extension asks Launch
+    /// Services; preloading it before the menu opens would need the menu's
+    /// selected node, which is known only when it opens.
     func applicationsForOpening(_ node: ArchiveNode) -> [URL] {
         guard !node.isDirectory else { return [] }
-        let ext = (node.name as NSString).pathExtension
+        let ext = node.lowercasedFileExtension
         guard !ext.isEmpty, let type = UTType(filenameExtension: ext) else { return [] }
-        let cacheKey = ext.lowercased()
-        if let cached = openWithApplications[cacheKey] { return cached }
+        if let cached = openWithApplications[ext] { return cached }
 
         // A file, not just a name: Launch Services ignores a URL that is not
         // there. It is gone before the menu closes.
@@ -62,7 +75,7 @@ extension ArchiveBrowser {
             applications = [fallback]
         }
         let result = Array(applications.prefix(Self.applicationLimit))
-        openWithApplications[cacheKey] = result
+        openWithApplications[ext] = result
         return result
     }
 

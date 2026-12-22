@@ -6,6 +6,7 @@
 //  fallback, and the pure show-Dock and activation-policy logic.
 //
 
+import SevenZipCore
 import XCTest
 
 @testable import _7zzUI

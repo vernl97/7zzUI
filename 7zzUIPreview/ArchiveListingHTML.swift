@@ -9,24 +9,29 @@
 
 import AppKit
 import Foundation
-import SevenZipKit
+import SevenZipCore
 import UniformTypeIdentifiers
 
 /// Renders an archive's visible entries as nested, open folder sections.
 struct ArchiveListingHTML {
     let title: String
     let summary: String
-    let entries: [SZKArchiveEntry]
+    let entries: [ArchivePreviewEntry]
     let totalCount: Int
     let byteFormatter: ByteCountFormatter
 
     func page() -> String {
-        let root = Self.tree(for: entries)
-        let body = render(root, dateFormatter: ArchiveListingFormat.rowDateFormatter()).html
+        let tree = ArchivePreviewTree(entries: entries)
+        let dateFormatter = ArchiveListingFormat.rowDateFormatter()
+        let lockIcon = Self.lockIcon
+        var icons = IconTable()
+        let body = render(
+            tree, icons: &icons, dateFormatter: dateFormatter, lockIcon: lockIcon)
         let more =
             totalCount > ArchiveListing.maximumRows
             ? "<p class=\"more\">\(ArchiveListingFormat.escape(Self.truncationNote(totalCount)))</p>"
             : ""
+        let iconCSS = icons.css
         return """
             <!DOCTYPE html>
             <html><head><meta charset="utf-8">
@@ -64,118 +69,109 @@ struct ArchiveListingHTML {
                 font-variant-numeric: tabular-nums; }
               .size { width: 82px; text-align: right; }
               .date { width: 132px; text-align: right; }
-              .icon { flex: none; width: 16px; height: 16px; }
+              .icon { flex: none; width: 16px; height: 16px; background-size: 16px 16px;
+                background-repeat: no-repeat; background-position: center; display: inline-block; }
               .lock { flex: none; width: 12px; height: 12px; margin-left: 5px;
                 color: var(--dim); vertical-align: -1px; }
               p.more { margin: 16px 0 0; padding-top: 10px; border-top: 1px solid var(--line);
                 color: var(--dim); font-style: italic; }
               @media (max-width: 520px) { .date { display: none; } .size { width: 70px; } }
+              \(iconCSS)
             </style></head>
             <body><h1>\(title)</h1><p class="summary">\(summary)</p>
             \(body)\(more)</body></html>
             """
     }
 
-    // MARK: - Folder tree
+    // MARK: - Rendering
 
-    private final class Node {
-        let name: String
-        var isDirectory: Bool
-        var size: UInt64?
-        var date: Date?
-        var isEncrypted = false
-        var children: [Node] = []
-
-        init(name: String, isDirectory: Bool) {
-            self.name = name
-            self.isDirectory = isDirectory
-        }
+    private enum RenderStep {
+        case node(Int)
+        case closeFolder
     }
 
-    /// Builds one tree from the sorted paths, creating the parent folders
-    /// an archive may not list explicitly. Path components are split the
-    /// same way the renderer displays them, so `/` never reaches a name.
-    private static func tree(for entries: [SZKArchiveEntry]) -> Node {
-        let root = Node(name: "", isDirectory: true)
-        var index: [String: Node] = ["": root]
-        for entry in entries {
-            let components = entry.path.split(separator: "/", omittingEmptySubsequences: true)
-            guard !components.isEmpty else { continue }
-            var path = ""
-            var parent = root
-            for (offset, component) in components.enumerated() {
-                let name = String(component)
-                path += "/" + name
-                let isLeaf = offset == components.count - 1
-                let node: Node
-                if let existing = index[path] {
-                    node = existing
+    /// Renders the flat tree iteratively so a deep chain never grows the call
+    /// stack. Folder counts and sizes come from the tree's own totals.
+    private func render(
+        _ tree: ArchivePreviewTree, icons: inout IconTable, dateFormatter: DateFormatter,
+        lockIcon: String
+    ) -> String {
+        var pieces: [String] = []
+        pieces.reserveCapacity(tree.nodes.count * 2)
+        var stack: [RenderStep] = [.node(tree.rootIndex)]
+        while let step = stack.popLast() {
+            switch step {
+            case .closeFolder:
+                pieces.append("</div></details>")
+            case .node(let index):
+                let node = tree.nodes[index]
+                if index == tree.rootIndex {
+                    for child in node.children.reversed() {
+                        stack.append(.node(child))
+                    }
+                } else if node.isDirectory {
+                    let icon = Self.iconHTML(
+                        class: icons.classFor(extension: "", isDirectory: true))
+                    let lock = node.isEncrypted ? lockIcon : ""
+                    let countText =
+                        node.fileCount == 1
+                        ? String(localized: "1 file")
+                        : String(localized: "\(node.fileCount) files")
+                    let size = ArchiveListingFormat.bytes(node.totalSize, using: byteFormatter)
+                    pieces.append(
+                        """
+                        <details open class="folder"><summary>\(icon)<span class="name">\(ArchiveListingFormat.escape(node.name))\(lock)</span><span class="meta">\(countText) · \(size)</span></summary><div class="children">
+                        """
+                    )
+                    stack.append(.closeFolder)
+                    for child in node.children.reversed() {
+                        stack.append(.node(child))
+                    }
                 } else {
-                    node = Node(name: name, isDirectory: !isLeaf || entry.isDirectory)
-                    parent.children.append(node)
-                    index[path] = node
+                    let ext = (node.name as NSString).pathExtension
+                    let icon = Self.iconHTML(
+                        class: icons.classFor(extension: ext, isDirectory: false))
+                    let lock = node.isEncrypted ? lockIcon : ""
+                    let size =
+                        node.size.map { ArchiveListingFormat.bytes($0, using: byteFormatter) } ?? ""
+                    let date = node.modificationDate.map { dateFormatter.string(from: $0) } ?? ""
+                    pieces.append(
+                        """
+                        <div class="row">\(icon)<span class="name">\(ArchiveListingFormat.escape(node.name))\(lock)</span>\
+                        <span class="size">\(size)</span><span class="date">\(ArchiveListingFormat.escape(date))</span></div>
+
+                        """
+                    )
                 }
-                if isLeaf {
-                    node.isDirectory = entry.isDirectory
-                    node.size = entry.uncompressedSize?.uint64Value
-                    node.date = entry.modificationDate
-                    node.isEncrypted = entry.isEncrypted
-                } else {
-                    node.isDirectory = true
-                }
-                parent = node
             }
         }
-        return root
-    }
-
-    /// Returns the node's HTML together with the file count and byte total
-    /// of everything below it, so a folder summary costs no second pass.
-    private func render(_ node: Node, dateFormatter: DateFormatter) -> (html: String, count: Int, size: UInt64) {
-        if !node.isDirectory {
-            let icon = Self.iconHTML(extension: (node.name as NSString).pathExtension, isDirectory: false)
-            let lock = node.isEncrypted ? Self.lockIcon : ""
-            let size = node.size.map { ArchiveListingFormat.bytes($0, using: byteFormatter) } ?? ""
-            let date = node.date.map { dateFormatter.string(from: $0) } ?? ""
-            let row = """
-                <div class="row">\(icon)<span class="name">\(ArchiveListingFormat.escape(node.name))\(lock)</span>\
-                <span class="size">\(size)</span><span class="date">\(ArchiveListingFormat.escape(date))</span></div>
-
-                """
-            return (row, 1, node.size ?? 0)
-        }
-        var pieces: [String] = []
-        var count = 0
-        var size: UInt64 = 0
-        for child in node.children {
-            let rendered = render(child, dateFormatter: dateFormatter)
-            pieces.append(rendered.html)
-            count += rendered.count
-            let (sum, overflow) = size.addingReportingOverflow(rendered.size)
-            size = overflow ? UInt64.max : sum
-        }
-        let content = pieces.joined()
-        guard !node.name.isEmpty else { return (content, count, size) }
-
-        let icon = Self.iconHTML(extension: "", isDirectory: true)
-        let lock = node.isEncrypted ? Self.lockIcon : ""
-        let countText =
-            count == 1
-            ? String(localized: "1 file")
-            : String(localized: "\(count) files")
-        let summary = """
-            <summary>\(icon)<span class="name">\(ArchiveListingFormat.escape(node.name))\(lock)</span>\
-            <span class="meta">\(countText) · \(ArchiveListingFormat.bytes(size, using: byteFormatter))</span></summary>
-            <div class="children">\(content)</div>
-            """
-        return ("<details open class=\"folder\">\(summary)</details>", count, size)
+        return pieces.joined()
     }
 
     // MARK: - Icons
 
-    private static func iconHTML(extension ext: String, isDirectory: Bool) -> String {
-        let uri = IconCache.uri(for: ext, isDirectory: isDirectory)
-        return "<img class=\"icon\" src=\"\(uri)\" width=\"16\" height=\"16\" alt=\"\" draggable=\"false\">"
+    private static func iconHTML(class iconClass: String) -> String {
+        "<span class=\"icon \(iconClass)\" aria-hidden=\"true\"></span>"
+    }
+
+    /// Deduplicates icons into generated CSS classes, so each distinct image
+    /// is inlined once in the page instead of once per row.
+    private struct IconTable {
+        private var classesByURI: [String: String] = [:]
+        private var rules: [String] = []
+
+        mutating func classFor(extension ext: String, isDirectory: Bool) -> String {
+            let uri = IconCache.uri(for: ext, isDirectory: isDirectory)
+            if let existing = classesByURI[uri] {
+                return existing
+            }
+            let name = "i\(rules.count)"
+            classesByURI[uri] = name
+            rules.append(".\(name) { background-image: url(\"\(uri)\"); }")
+            return name
+        }
+
+        var css: String { rules.joined(separator: "\n") }
     }
 
     /// Finder icons as base64 PNGs, keyed by kind and lowercased extension,
@@ -184,27 +180,45 @@ struct ArchiveListingHTML {
     private enum IconCache {
         /// `NSCache` is thread-safe and self-evicting; `nonisolated(unsafe)`
         /// only tells Swift 6 that, as with the thumbnail cache.
-        nonisolated(unsafe) private static let cache = NSCache<NSString, NSString>()
+        nonisolated(unsafe) private static let cache: NSCache<NSString, NSString> = {
+            let cache = NSCache<NSString, NSString>()
+            cache.countLimit = 128
+            cache.totalCostLimit = 2 * 1024 * 1024
+            return cache
+        }()
 
         static func uri(for ext: String, isDirectory: Bool) -> String {
-            let key: String
-            let type: UTType
             if isDirectory {
-                key = "dir:"
-                type = .folder
-            } else if ext.isEmpty {
-                key = "file:"
-                type = .data
-            } else {
-                key = "ext:" + ext.lowercased()
-                type = UTType(filenameExtension: ext) ?? .data
+                return cached("dir:", type: .folder)
             }
+            if ext.isEmpty {
+                return cached("file:", type: .data)
+            }
+            let key = "ext:" + ext.lowercased()
+            if let cached = cache.object(forKey: key as NSString) {
+                return cached as String
+            }
+            // An extension no app declares or opens gets the blank page. Its
+            // icon is slow to draw (about 9 ms), and an archive can hold
+            // hundreds of made-up extensions. One that some app opens keeps
+            // that app's document icon, declared or not.
+            if let type = UTType(filenameExtension: ext),
+                !type.isDynamic || NSWorkspace.shared.urlForApplication(toOpen: type) != nil
+            {
+                return cached(key, type: type)
+            }
+            let uri = cached("file:", type: .data)
+            cache.setObject(uri as NSString, forKey: key as NSString, cost: uri.utf8.count)
+            return uri
+        }
+
+        private static func cached(_ key: String, type: UTType) -> String {
             if let cached = cache.object(forKey: key as NSString) {
                 return cached as String
             }
             let png = pngData(for: NSWorkspace.shared.icon(for: type))?.base64EncodedString() ?? ""
             let uri = "data:image/png;base64," + png
-            cache.setObject(uri as NSString, forKey: key as NSString)
+            cache.setObject(uri as NSString, forKey: key as NSString, cost: uri.utf8.count)
             return uri
         }
 

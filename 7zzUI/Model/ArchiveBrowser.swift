@@ -15,6 +15,7 @@
 import AppKit
 import Foundation
 import Observation
+import SevenZipCore
 import SevenZipKit
 
 @MainActor @Observable
@@ -32,6 +33,8 @@ final class ArchiveBrowser {
         /// true for an archive opened in place, false for one unpacked to a
         /// file of its own.
         let isInPlace: Bool
+        /// The scratch copy a nested archive is read from, when it has one.
+        var unpackedFile: URL?
         /// The folder being looked at, by path — ids do not survive an
         /// edit, paths mostly do. Empty for the top of the archive.
         var folderPath = ""
@@ -55,6 +58,7 @@ final class ArchiveBrowser {
         didSet {
             recordVisit(leaving: oldValue)
             updateFolderTrailCache()
+            cachedSelectionSummary = nil
         }
     }
     /// Where Back and Forward go: whole stacks, as Finder keeps whole
@@ -66,7 +70,13 @@ final class ArchiveBrowser {
     var isRewritingHistory = false
     var phase: Phase = .opening
 
-    var selection: Set<ArchiveNode.ID> = []
+    var selection: Set<ArchiveNode.ID> = [] {
+        didSet { cachedSelectionSummary = nil }
+    }
+    /// What `selectionSummary` last worked out, until the selection or the
+    /// levels change. Ignored by Observation: `selectionSummary` reads both
+    /// of those itself, so the views showing it redraw when they change.
+    @ObservationIgnored var cachedSelectionSummary: (files: Int, bytes: UInt64)?
     var sortOrder: [KeyPathComparator<ArchiveNode>] = [
         KeyPathComparator(\ArchiveNode.name, comparator: .localizedStandard)
     ]
@@ -92,6 +102,8 @@ final class ArchiveBrowser {
     /// Stored, and kept current by the `searchText`/`filter` observers
     /// above, so table rows never trim the query on every render.
     var isShowingMatches = false
+    /// A search is waiting or running, so empty `matches` are not an answer yet.
+    var isSearching = false
 
     /// Bound to `.quickLookPreview`.
     var previewURL: URL?
@@ -123,6 +135,8 @@ final class ArchiveBrowser {
     var editor: ArchiveEditor?
     /// The window's own, so Edit › Undo names the edit and ⌘Z reaches it.
     weak var undoManager: UndoManager?
+    /// Undo entries whose step is gone, waiting to be taken off the menu.
+    @ObservationIgnored var forgottenMenuTargets: [ArchiveEditor.MenuTarget] = []
     /// Edits, history steps and drags out queue up behind each other: each
     /// edit swaps the file the next one reads.
     var editChain: Task<Void, Never>?
@@ -130,12 +144,30 @@ final class ArchiveBrowser {
     /// window does.
     let scratch: URL
     /// Level id + node id → extracted copy, so a second look is instant.
-    var extracted: [String: URL] = [:]
+    var extracted: [String: ExtractedCopy] = [:]
     /// Password retrieved from Keychain when opening the root archive, so a
     /// later entry-level failure on an unencrypted-header archive can drop it.
     var loadedKeychainPassword: String?
     /// Scratch subfolders queued for deletion once active drags finish reading.
     var deferredDeletions: [URL] = []
+    /// Copies handed to another app; eviction never deletes their files.
+    @ObservationIgnored var openedExternally: Set<URL> = []
+    /// Copies being gathered for one Quick Look session, protected from eviction.
+    @ObservationIgnored var protectedExtracted: Set<URL> = []
+    @ObservationIgnored var extractedUseSequence: UInt64 = 0
+    /// How many previewed copies are kept, and how many bytes they may use:
+    /// enough to page back through a folder of photos without unpacking again.
+    nonisolated static let defaultExtractedLimit = 200
+    nonisolated static let defaultExtractedByteLimit: UInt64 = 2 << 30
+    let extractedLimit: Int
+    let extractedByteLimit: UInt64
+    let editorLimits: ArchiveEditor.Limits
+
+    struct ExtractedCopy {
+        let url: URL
+        let byteCount: UInt64
+        var useSequence: UInt64
+    }
 
     /// Drags in flight, each still reading a file from the scratch folder.
     var readers = 0
@@ -145,12 +177,18 @@ final class ArchiveBrowser {
 
     init(
         url: URL, preferences: Preferences, queue: JobQueue,
-        interaction: (any JobInteraction)? = nil
+        interaction: (any JobInteraction)? = nil,
+        extractedLimit: Int = ArchiveBrowser.defaultExtractedLimit,
+        extractedByteLimit: UInt64 = ArchiveBrowser.defaultExtractedByteLimit,
+        editorLimits: ArchiveEditor.Limits = .standard
     ) {
         self.url = url
         self.preferences = preferences
         self.queue = queue
         self.interaction = interaction
+        self.extractedLimit = extractedLimit
+        self.extractedByteLimit = extractedByteLimit
+        self.editorLimits = editorLimits
         scratch = Self.scratchRoot.appending(component: UUID().uuidString, directoryHint: .isDirectory)
     }
 
@@ -169,4 +207,13 @@ final class ArchiveBrowser {
     /// level's `folderPath` or tree) changes, rather than splitting and
     /// joining the path on every breadcrumb render.
     var folderTrail: [ArchiveNode] = []
+
+    /// Cancellable background work, versioned so a late result can never
+    /// overwrite a newer one.
+    @ObservationIgnored var resortTask: Task<Void, Never>?
+    @ObservationIgnored var resortGeneration = 0
+    @ObservationIgnored var matchesTask: Task<Void, Never>?
+    @ObservationIgnored var matchesGeneration = 0
+    /// The tree `matches` came from. Node ids mean nothing in any other.
+    @ObservationIgnored var matchesTree: ArchiveTree.ChildOrder?
 }

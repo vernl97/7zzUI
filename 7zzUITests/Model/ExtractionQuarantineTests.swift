@@ -5,6 +5,7 @@
 //  Deciding which files an extraction wrote should inherit quarantine.
 //
 
+import SevenZipCore
 import XCTest
 
 @testable import _7zzUI
@@ -156,6 +157,74 @@ final class ExtractionQuarantineTests: XCTestCase {
 
         XCTAssertEqual(Quarantine.properties(of: original), originalBefore)
         XCTAssertEqual(eventIdentifier(of: renamed), event)
+    }
+
+    func testSelectionStampsNestedFoldersAndEveryDescendant() async throws {
+        let destination = root.appendingPathComponent("destination")
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        let plan = ExtractionQuarantine.selection(
+            value, destination: destination,
+            relativePaths: ["folder", "folder/sub", "folder/sub/deep.txt"],
+            policy: .autoRename)
+        let folder = destination.appendingPathComponent("folder")
+        let sub = folder.appendingPathComponent("sub")
+        try FileManager.default.createDirectory(at: sub, withIntermediateDirectories: true)
+        let deep = sub.appendingPathComponent("deep.txt")
+        try Data("deep".utf8).write(to: deep)
+
+        await plan.apply()
+
+        XCTAssertEqual(eventIdentifier(of: folder), event)
+        XCTAssertEqual(eventIdentifier(of: sub), event)
+        XCTAssertEqual(eventIdentifier(of: deep), event)
+    }
+
+    func testOnlyTheOutermostNewItemsAreWalked() throws {
+        let sub = root.appending(path: "folder/sub")
+        try FileManager.default.createDirectory(at: sub, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: root.appending(path: "folder b"), withIntermediateDirectories: true)
+        // "folder b" and "folder.txt" sort around "folder/": neither is in it.
+        for path in ["folder/sub/deep.txt", "folder/top.txt", "folder b/one.txt", "folder.txt"] {
+            try Data("x".utf8).write(to: root.appending(path: path))
+        }
+        // The folder a link leads to is never walked, so nothing under it is covered.
+        try FileManager.default.createSymbolicLink(at: root.appending(path: "link"), withDestinationURL: sub)
+        let paths = [
+            "folder", "folder/sub", "folder/sub/deep.txt", "folder/top.txt",
+            "folder b", "folder b/one.txt", "folder.txt", "link", "link/deep.txt",
+        ]
+
+        let roots = ExtractionQuarantine.recursiveRoots(of: Set(paths.map { root.appending(path: $0) }))
+
+        XCTAssertEqual(
+            Set(roots),
+            Set(["folder", "folder b", "folder.txt", "link", "link/deep.txt"].map { root.appending(path: $0) }))
+    }
+
+    func testSelectionAutoRenameStampsARenamedFolderAndItsContents() async throws {
+        let destination = root.appendingPathComponent("destination")
+        let original = destination.appendingPathComponent("sub")
+        let originalNested = original.appendingPathComponent("nested.txt")
+        try FileManager.default.createDirectory(at: original, withIntermediateDirectories: true)
+        try Data("mine".utf8).write(to: originalNested)
+        let originalBefore = Quarantine.properties(of: original)
+        let originalNestedBefore = Quarantine.properties(of: originalNested)
+        let plan = ExtractionQuarantine.selection(
+            value, destination: destination, relativePaths: ["sub"], policy: .autoRename)
+        let renamed = destination.appendingPathComponent("sub 2")
+        let renamedNested = renamed.appendingPathComponent("deeper").appendingPathComponent("new.txt")
+        try FileManager.default.createDirectory(
+            at: renamedNested.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("incoming".utf8).write(to: renamedNested)
+
+        await plan.apply()
+
+        XCTAssertEqual(Quarantine.properties(of: original), originalBefore)
+        XCTAssertEqual(Quarantine.properties(of: originalNested), originalNestedBefore)
+        XCTAssertEqual(eventIdentifier(of: renamed), event)
+        XCTAssertEqual(eventIdentifier(of: renamedNested.deletingLastPathComponent()), event)
+        XCTAssertEqual(eventIdentifier(of: renamedNested), event)
     }
 
     func testSelectionIgnoresPathsThatEscapeTheDestination() async throws {

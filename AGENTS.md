@@ -1,5 +1,7 @@
 # AGENTS.md
 
+**Read [`docs/CODEBASE_MAP.md`](docs/CODEBASE_MAP.md) first to locate files**: every package, folder, state owner, entry point, and mirrored test suite on one page. Search only for what it doesn't answer.
+
 Instructions for AI coding agents working in this repository.
 
 7zzUI is a sandboxed SwiftUI Mac app (macOS 14.4+, universal) that embeds the real 7-Zip engine as a library.
@@ -8,10 +10,12 @@ Instructions for AI coding agents working in this repository.
 
 - `7zzUI/` — the app (MIT): `App/` delegate + Sparkle, `Model/` state, jobs, browsing, `SevenZip/` Swift façade over the engine, `UI/` SwiftUI views, `Support/` small helpers.
 - `SevenZipKit/` — Obj-C++ framework wrapping the 7-Zip engine (LGPL); `Internal/` holds the C++ core.
+- `Packages/SevenZipCore/` — pure Foundation local SPM package (MIT): `ArchiveExtensions`, `FinderHandoff`, `Display`, `RateEstimate`, `DockVisibility`, `CompressionProfile`, `Quarantine`, `AccessibilityID`, and `Sendable` ports (`AppClock`, `KeyValueStore`, `WorkspaceClient`); ships `SevenZipTestSupport` fakes and fast `swift test` suite.
 - `7zzUIFinder/`, `7zzUIPreview/`, `7zzUIThumbnail/` — Finder Sync, Quick Look preview and thumbnail extensions.
 - `7zzUITests/` — XCTest unit/integration tests, one file per area; fixtures generated at runtime.
-- `Scripts/` — engine build, engine bump, smoke test, release, `check-fast.sh`.
-- `Vendor/7zip/` — pinned upstream source tarball (never edit). `Assets/` — icon design sources (`icon*.icon`, `layers/`), not wired into the build; the app icon that ships is `7zzUI/7zzUI-icon.icon`; `docs/` — README images.
+- `Scripts/` — engine build, engine bump, smoke test, release, `check-fast.sh`, `check-full.sh`, `gen-map.sh`.
+- `factory/` — DeepSeek V4.1 Flash batch software factory (`config.json`, `scripts/`, `templates/`, `holdouts/`).
+- `Vendor/7zip/` — pinned upstream source tarball (never edit). `Assets/` — icon design sources (`icon*.icon`, `layers/`), not wired into the build; the app icon that ships is `7zzUI/7zzUI-icon.icon`; `docs/` — README images and generated `CODEBASE_MAP.md`.
 
 ## Commands
 
@@ -19,13 +23,17 @@ Instructions for AI coding agents working in this repository.
 
 ```sh
 make check
+make check-full
 make check-all
 make test-one TEST=Class[/method]
 make build
+make map
 ADHOC=1 make check
+swift test --package-path Packages/SevenZipCore
+factory/holdouts/run-holdouts.sh
 ```
 
-`make help` lists the rest. Run `make check` before every commit; `make check-all` runs the full suite.
+`make help` lists the rest. Run `make check` before every commit; `make check-full` (or `ADHOC=1 Scripts/check-full.sh`) runs the canonical full gate (lint, architecture, localization, `SevenZipCore` tests, full `7zzUITests`, zero Swift warnings, Periphery `--strict`). `Scripts/check-fast.sh --diff-base develop` is safe for committed worktrees.
 
 **The Finder extension.** Debug is `7zzUIDebug` with bundle ID `com.lahloh.7zzUI.debug` (its own container, preferences and extension IDs; the Finder hand-off app group stays shared with Release). It excludes `7zzUIFinder.appex` through `SEVENZZUI_EXCLUDED_EMBEDDED_EXTENSIONS`, so running it never registers a second Finder extension; `make finder` (or clearing that setting) embeds it for menu work. Launch the built app directly: an Xcode Run rebuilds with the appex excluded. Finder UI is shown only when the appex is present (`FinderIntegration.isInstalled`).
 
@@ -38,7 +46,7 @@ Search noise is excluded via `.ignore` (read by ripgrep) and `.cursorignore`: st
 ## Recipes
 
 - **Adding a file.** The app, test and extension targets are file-system synchronized folders: create the file and it builds. `SevenZipKit` is not: see `SevenZipKit/AGENTS.md`.
-- **Sharing a file between the app and the Finder extension.** Put it in `7zzUIFinder/` and add it to the app target's `membershipExceptions` in `project.pbxproj` (as `FinderHandoff.swift` and `ArchiveExtensions.swift` are); tests reach it through `@testable import _7zzUI`.
+- **Sharing a file between the app and extensions.** Put pure Foundation code in `Packages/SevenZipCore/Sources/SevenZipCore/` (as `ArchiveExtensions.swift` and `FinderHandoff.swift` are) so the app, extensions, and tests import `SevenZipCore` cleanly with zero `membershipExceptions`.
 - **Info.plist keys.** Info.plists are generated (`GENERATE_INFOPLIST_FILE = YES`): Xcode merges the `INFOPLIST_KEY_*` build settings with the source plists `7zzUI/Info.plist` (document types, UTIs, Services) and `7zzUIFinder/Info.plist`. Change a key where it is already defined; `Scripts/smoke-test.sh` checks the result.
 
 ## Architecture

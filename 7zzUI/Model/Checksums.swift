@@ -9,6 +9,7 @@
 import AppKit
 import Foundation
 import Observation
+import SevenZipCore
 import SevenZipKit
 
 /// What to checksum.
@@ -45,12 +46,22 @@ final class ChecksumModel: Identifiable {
         didSet { recomputeMatches() }
     }
 
+    /// Non-directory items of `report`, computed once with the report off the
+    /// main actor instead of on every table render.
+    private(set) var files: [HashReport.Item] = []
+
+    /// Lowercased digest → (item, method) pairs, built once with the report
+    /// so a pasted checksum is a dictionary lookup instead of a full scan.
+    @ObservationIgnored private(set) var digestIndex: [String: [(item: HashReport.Item.ID, method: String)]] = [:]
+
     /// Cached comparison results, rebuilt only when `expected` or `report`
     /// changes (see `Checksums+Comparing.swift`). Ignored by Observation:
     /// `matches` reads `expected`/`report` itself for tracking, then returns
     /// these without rescanning every digest on every cell render.
     @ObservationIgnored var cachedMatches: [(item: HashReport.Item.ID, method: String)]?
-    @ObservationIgnored var matchedMethodsByItem: [HashReport.Item.ID: Set<String>] = [:]
+    /// Observed, unlike `cachedMatches`: the table's cells read it, and it is
+    /// only assigned when it changes, so most keystrokes leave them alone.
+    var matchedMethodsByItem: [HashReport.Item.ID: Set<String>] = [:]
     private(set) var isRunning = false
     private(set) var completedBytes: UInt64 = 0
     private(set) var totalBytes: UInt64 = 0
@@ -123,6 +134,8 @@ final class ChecksumModel: Identifiable {
         task?.cancel()
         generation += 1
         let run = generation
+        files = []
+        digestIndex = [:]
         report = nil
         problem = nil
         wasStopped = false
@@ -131,15 +144,14 @@ final class ChecksumModel: Identifiable {
         isRunning = true
         let methods = methods
         let source = source
-        let throttle = ProgressThrottle()
         let model = self
+        let coalescer = ProgressCoalescer { progress in
+            guard model.generation == run else { return }
+            model.completedBytes = progress.completedBytes
+            model.totalBytes = progress.totalBytes
+        }
         let progress: ProgressObserver = { progress in
-            guard throttle.allow() else { return }
-            Task { @MainActor in
-                guard model.generation == run else { return }
-                model.completedBytes = progress.completedBytes
-                model.totalBytes = progress.totalBytes
-            }
+            coalescer.offer(progress)
         }
         task = Task {
             defer { if generation == run { isRunning = false } }
@@ -164,7 +176,10 @@ final class ChecksumModel: Identifiable {
                     } onCancel: {
                         detached.cancel()
                     }
-                    if generation == run { report = result }
+                    try Task.checkCancellation()
+                    let prepared = try await PreparedChecksumReport.build(result)
+                    try Task.checkCancellation()
+                    if generation == run { apply(prepared) }
                 case .entries(
                     let archive, let indexes, _, let password, let threadLimit
                 ):
@@ -173,7 +188,10 @@ final class ChecksumModel: Identifiable {
                         indexes, methods: methods,
                         threadLimit: threadLimit,
                         password: provider, onProgress: progress)
-                    if generation == run { report = result }
+                    try Task.checkCancellation()
+                    let prepared = try await PreparedChecksumReport.build(result)
+                    try Task.checkCancellation()
+                    if generation == run { apply(prepared) }
                 }
             } catch is CancellationError {
                 if generation == run { wasStopped = true }
@@ -186,6 +204,13 @@ final class ChecksumModel: Identifiable {
     }
 
     func cancel() { task?.cancel() }
+
+    /// Installs a finished report together with its precomputed views.
+    private func apply(_ prepared: PreparedChecksumReport) {
+        files = prepared.files
+        digestIndex = prepared.digestIndex
+        report = prepared.report
+    }
 
     // Here, not in `Checksums+Exporting.swift`, so `problem` can stay private(set).
     func noteSaveFailure(_ message: String) { problem = message }

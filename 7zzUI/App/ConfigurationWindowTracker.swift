@@ -7,6 +7,7 @@
 //
 
 import AppKit
+import SevenZipCore
 import SwiftUI
 
 /// The windows that count as configuration windows.

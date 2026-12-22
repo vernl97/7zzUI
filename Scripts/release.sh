@@ -79,7 +79,7 @@ xcodebuild archive -project "$REPO_ROOT/7zzUI.xcodeproj" -scheme 7zzUI -configur
            -destination 'generic/platform=macOS' \
            -archivePath "$OUT/7zzUI.xcarchive" \
            -clonedSourcePackagesDirPath "$SPM" \
-           -allowProvisioningUpdates "${AUTH[@]}" \
+           -allowProvisioningUpdates ${AUTH[@]+"${AUTH[@]}"} \
            MARKETING_VERSION="$VERSION" \
            CURRENT_PROJECT_VERSION="$BUILD" \
            SPARKLE_PUBLIC_ED_KEY="$SPARKLE_PUBLIC_ED_KEY" >>"$LOG" 2>&1 || fail
@@ -102,7 +102,7 @@ EOF
 xcodebuild -exportArchive -archivePath "$OUT/7zzUI.xcarchive" \
            -exportOptionsPlist "$OUT/ExportOptions.plist" \
            -exportPath "$OUT/export" \
-           -allowProvisioningUpdates "${AUTH[@]}" >>"$LOG" 2>&1 || fail
+           -allowProvisioningUpdates ${AUTH[@]+"${AUTH[@]}"} >>"$LOG" 2>&1 || fail
 APP="$OUT/export/7zzUI.app"
 
 step "notarizing"

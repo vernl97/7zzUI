@@ -12,32 +12,29 @@
 
 import Darwin
 import Foundation
+import os
 
 nonisolated public final class OperationQoS: @unchecked Sendable {
-    private let lock = NSLock()
-    private var requested: QualityOfService
+    private let state = OSAllocatedUnfairLock(uncheckedState: QualityOfService.default)
 
     init(_ qualityOfService: QualityOfService = .default) {
-        requested = qualityOfService
+        state.withLock { $0 = qualityOfService }
     }
 
     var qualityOfService: QualityOfService {
-        lock.lock()
-        defer { lock.unlock() }
-        return requested
+        state.withLock { $0 }
     }
 
     func update(_ qualityOfService: QualityOfService) {
-        lock.lock()
-        requested = qualityOfService
-        lock.unlock()
+        state.withLock { $0 = qualityOfService }
     }
 
     /// Applies the current value to the calling thread. The engine calls this
     /// on its operation thread and from progress callbacks.
     func applyToCurrentThread() {
-        let qos = qualityOfService
-        _ = pthread_set_qos_class_self_np(Self.qosClass(for: qos), 0)
+        let desired = Self.qosClass(for: qualityOfService)
+        guard qos_class_self() != desired else { return }
+        _ = pthread_set_qos_class_self_np(desired, 0)
     }
 
     /// The QoS class the calling thread actually has right now, read back

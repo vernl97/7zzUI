@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import SevenZipCore
 
 extension Preferences {
     /// Built-in first, then the person's own, in the order they were saved.

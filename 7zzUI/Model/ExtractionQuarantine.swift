@@ -7,6 +7,7 @@
 
 import Darwin
 import Foundation
+import SevenZipCore
 import SevenZipKit
 
 /// Carries a downloaded archive's quarantine attribute onto what it extracts.
@@ -154,9 +155,34 @@ nonisolated struct ExtractionQuarantine: Sendable {
                     }
                 }
             }
-            for url in recursive { Quarantine.apply(value, to: url) }
+            for url in Self.recursiveRoots(of: recursive) { Quarantine.apply(value, to: url) }
             for url in direct { Quarantine.applyDirect(value, to: url) }
         }
+    }
+
+    /// The items of `urls` that are not inside a folder also among them:
+    /// stamping a folder reaches everything below it, so stamping its contents
+    /// again would write each file once per level it is deep.
+    static func recursiveRoots(of urls: Set<URL>) -> [URL] {
+        // With a "/" after every path, sorting puts what is inside a folder
+        // directly behind it, so only the last folder kept has to be compared.
+        let paths = urls.map { url -> (url: URL, path: String) in
+            let path = url.path(percentEncoded: false)
+            return (url, path.hasSuffix("/") ? path : path + "/")
+        }
+        var roots: [URL] = []
+        var folder: String?
+        for (url, path) in paths.sorted(by: { $0.path < $1.path }) {
+            if let folder, path.hasPrefix(folder) { continue }
+            roots.append(url)
+            // Not a symbolic link: stamping leaves those alone.
+            var info = stat()
+            let isFolder =
+                lstat(url.path(percentEncoded: false), &info) == 0
+                && info.st_mode & mode_t(S_IFMT) == mode_t(S_IFDIR)
+            folder = isFolder ? path : nil
+        }
+        return roots
     }
 
     private static func isValid(_ relative: String) -> Bool {

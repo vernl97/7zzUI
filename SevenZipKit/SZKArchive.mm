@@ -6,6 +6,7 @@
 #import "SZKArchive.h"
 
 #include <cstring>
+#include <map>
 #include <stdexcept>
 
 #import "Internal/SZKArchiveEntry+Private.h"
@@ -38,17 +39,23 @@ std::vector<std::uint32_t> IndicesFromIndexSet(NSIndexSet *_Nullable indexes)
     if (!indexes) {
         return indices;   // empty means "everything"
     }
-    indices.reserve(indexes.count);
-    // Not enumerateIndexesUsingBlock: a block captures a C++ object by const
-    // copy, so nothing written inside it would survive.
-    for (NSUInteger index = indexes.firstIndex; index != NSNotFound;
-         index = [indexes indexGreaterThanIndex:index]) {
-        if (index > UINT32_MAX) {
-            // Truncating would wrap onto some other, valid entry.
-            throw std::out_of_range("entry index out of range");
-        }
-        indices.push_back(static_cast<std::uint32_t>(index));
+    if (indexes.count == 0) {
+        return indices;
     }
+    if (indexes.lastIndex > UINT32_MAX) {
+        // Truncating would wrap onto some other, valid entry.
+        throw std::out_of_range("entry index out of range");
+    }
+    indices.reserve(indexes.count);
+    // A block captures a C++ object by const copy, so hand it a pointer to
+    // the vector rather than the vector itself.
+    auto *out = &indices;
+    [indexes enumerateRangesUsingBlock:^(NSRange range, BOOL *stop) {
+        (void)stop;
+        for (NSUInteger offset = 0; offset < range.length; offset++) {
+            out->push_back(static_cast<std::uint32_t>(range.location + offset));
+        }
+    }];
     return indices;
 }
 
@@ -76,6 +83,43 @@ std::uint32_t ThreadLimitFromInteger(NSInteger threadLimit)
 
 @interface SZKArchive ()
 - (instancetype)initWithArchive:(std::unique_ptr<szk::Archive>)archive url:(NSURL *)url;
+@end
+
+@interface SZKPreviewListing ()
+- (instancetype)initWithListing:(const szk::PreviewListing &)listing;
+@end
+
+@implementation SZKPreviewListing
+
+- (instancetype)initWithListing:(const szk::PreviewListing &)listing
+{
+    self = [super init];
+    if (self) {
+        _formatName = SZKStringFromText(listing.formatName);
+        _physicalSize = listing.hasPhysicalSize ? @(listing.physicalSize) : nil;
+        _entryCount = static_cast<NSUInteger>(listing.entryCount);
+        _fileCount = static_cast<NSUInteger>(listing.fileCount);
+        _totalBytes = listing.totalBytes;
+        _hasEncrypted = listing.hasEncrypted;
+
+        NSMutableArray<SZKArchiveEntry *> *boxed =
+            [NSMutableArray arrayWithCapacity:listing.entries.size()];
+        NSString *emptyMethod = @"";
+        constexpr std::size_t kBatch = 4096;
+        for (std::size_t start = 0; start < listing.entries.size(); start += kBatch) {
+            @autoreleasepool {
+                const std::size_t end = MIN(start + kBatch, listing.entries.size());
+                for (std::size_t i = start; i < end; i++) {
+                    [boxed addObject:[[SZKArchiveEntry alloc] initWithEntry:listing.entries[i]
+                                                                     method:emptyMethod]];
+                }
+            }
+        }
+        _entries = [boxed copy];
+    }
+    return self;
+}
+
 @end
 
 @implementation SZKArchive {
@@ -106,6 +150,32 @@ std::uint32_t ThreadLimitFromInteger(NSInteger threadLimit)
     return [[self alloc] initWithArchive:std::move(opened) url:url];
 }
 
++ (SZKPreviewListing *)previewListingAtURL:(NSURL *)url
+                             maximumSorted:(NSUInteger)maximumSorted
+                                maximumRows:(NSUInteger)maximumRows
+                           passwordProvider:(SZKPasswordProvider)passwordProvider
+                                isCancelled:(SZKCancellationCheck)isCancelled
+                                      error:(NSError **)error
+{
+    szk::PreviewListing listing;
+    const szk::Result result = SZKGuarded([&] {
+        const auto sorted =
+            static_cast<std::uint32_t>(MIN(maximumSorted, static_cast<NSUInteger>(UINT32_MAX)));
+        const auto rows =
+            static_cast<std::uint32_t>(MIN(maximumRows, static_cast<NSUInteger>(UINT32_MAX)));
+        return szk::Archive::ReadPreviewListing(PathFromURL(url), sorted, rows,
+                                                SZKMakePasswordProvider(passwordProvider),
+                                                SZKMakeOpenCancellation(isCancelled), listing);
+    });
+    if (!result.ok()) {
+        if (error) {
+            *error = SZKErrorFromResult(result);
+        }
+        return nil;
+    }
+    return [[SZKPreviewListing alloc] initWithListing:listing];
+}
+
 - (instancetype)initWithArchive:(std::unique_ptr<szk::Archive>)archive url:(NSURL *)url
 {
     self = [super init];
@@ -124,15 +194,33 @@ std::uint32_t ThreadLimitFromInteger(NSInteger threadLimit)
         for (const szk::Text &path : info.volumePaths) {
             [volumes addObject:[NSURL fileURLWithPath:SZKStringFromText(path)]];
         }
-        _additionalVolumeURLs = volumes;
+        _additionalVolumeURLs = [volumes copy];
 
         const std::vector<szk::EntryInfo> &entries = _archive->entries();
         NSMutableArray<SZKArchiveEntry *> *boxed =
             [NSMutableArray arrayWithCapacity:entries.size()];
-        for (const szk::EntryInfo &entry : entries) {
-            [boxed addObject:[[SZKArchiveEntry alloc] initWithEntry:entry]];
+        // Nearly every entry shares one of a few method names.
+        std::map<szk::Text, NSString *> methodCache;
+        constexpr std::size_t kBatch = 4096;
+        for (std::size_t start = 0; start < entries.size(); start += kBatch) {
+            @autoreleasepool {
+                const std::size_t end = MIN(start + kBatch, entries.size());
+                for (std::size_t i = start; i < end; i++) {
+                    const szk::EntryInfo &entry = entries[i];
+                    NSString *method;
+                    const auto found = methodCache.find(entry.method);
+                    if (found != methodCache.end()) {
+                        method = found->second;
+                    } else {
+                        method = SZKStringFromText(entry.method);
+                        methodCache.emplace(entry.method, method);
+                    }
+                    [boxed addObject:[[SZKArchiveEntry alloc] initWithEntry:entry method:method]];
+                }
+            }
         }
-        _entries = boxed;
+        _archive->ReleaseEntryStorage();
+        _entries = [boxed copy];
         _url = [url copy];
     }
     return self;

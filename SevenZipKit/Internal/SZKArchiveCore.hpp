@@ -17,6 +17,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "SZKEngineCore.hpp"
@@ -61,10 +62,6 @@ struct EntryInfo {
     /// Nanoseconds since 1970. Negative means before 1970, which is legal.
     bool hasModified = false;
     std::int64_t modified = 0;
-    bool hasCreated = false;
-    std::int64_t created = 0;
-    bool hasAccessed = false;
-    std::int64_t accessed = 0;
 
     /// Windows attribute word. 7-Zip stores POSIX mode in its high 16 bits
     /// when FILE_ATTRIBUTE_UNIX_EXTENSION is set; `posixMode` unpacks that.
@@ -98,6 +95,29 @@ using PasswordProvider = std::function<bool(std::string &password)>;
 
 /// Called while opening. Return false to cancel.
 using OpenProgressHandler = std::function<bool(std::uint64_t files, std::uint64_t bytes)>;
+
+/// A bounded listing of an archive, for Quick Look previews.
+///
+/// Reading a listing still visits every entry to total the whole archive, but
+/// only keeps the displayed fields for the entries the preview can show: all
+/// entries when there are at most `maximumSorted`, otherwise only the first
+/// `maximumRows` in archive order. `entries` holds the five displayed fields;
+/// everything else stays at its default.
+struct PreviewListing {
+    Text formatName;
+    bool hasPhysicalSize = false;
+    std::uint64_t physicalSize = 0;
+
+    /// Every entry, files and folders alike.
+    std::uint64_t entryCount = 0;
+    /// Files (not folders) in the whole archive.
+    std::uint64_t fileCount = 0;
+    /// Sum of the files' sizes, saturating at UINT64_MAX.
+    std::uint64_t totalBytes = 0;
+    /// Any entry, folder included, is encrypted.
+    bool hasEncrypted = false;
+    std::vector<EntryInfo> entries;
+};
 
 /// Where extracted entries land relative to the destination directory.
 enum class PathPolicy {
@@ -160,7 +180,33 @@ struct Progress {
 
 /// Called as work proceeds, on the calling thread. Return false to cancel:
 /// the engine unwinds cooperatively and the operation reports Status::cancelled.
-using ProgressHandler = std::function<bool(const Progress &)>;
+///
+/// The lightweight `check()` runs at every engine checkpoint so cancellation,
+/// pausing and QoS changes stay prompt. `report()` carries a UI snapshot; the
+/// bridge throttles building and delivering it, and always forwards a final
+/// snapshot.
+class ProgressHandler {
+public:
+    using ControlHandler = std::function<bool()>;
+    using ReportHandler = std::function<bool(const Progress &, bool isFinal)>;
+
+    ProgressHandler() = default;
+    ProgressHandler(ControlHandler control, ReportHandler report)
+        : control_(std::move(control)), report_(std::move(report)) {}
+
+    explicit operator bool() const { return static_cast<bool>(report_); }
+
+    bool check() const { return !control_ || control_(); }
+
+    bool report(const Progress &state, bool isFinal = false) const
+    {
+        return !report_ || report_(state, isFinal);
+    }
+
+private:
+    ControlHandler control_;
+    ReportHandler report_;
+};
 
 /// What went wrong with one entry, when the operation as a whole carried on.
 struct EntryFailure {
@@ -233,6 +279,16 @@ public:
                                          const OpenProgressHandler &progress,
                                          Result &result);
 
+    /// Reads a bounded preview listing from `path`, then closes the archive
+    /// before returning. Cancellation is checked while opening and every few
+    /// thousand entries after that.
+    static Result ReadPreviewListing(const std::string &path,
+                                     std::uint32_t maximumSorted,
+                                     std::uint32_t maximumRows,
+                                     const PasswordProvider &password,
+                                     const OpenProgressHandler &progress,
+                                     PreviewListing &listing);
+
     ~Archive();
 
     Archive(const Archive &) = delete;
@@ -242,6 +298,11 @@ public:
 
     /// Every entry, in the archive's own order. Read once on open.
     const std::vector<EntryInfo> &entries() const { return entries_; }
+
+    /// Drops the per-entry path and method strings once the Objective-C layer
+    /// has copied them. Sizes and flags remain for extraction totals and
+    /// update pair counts; extraction re-reads paths from the engine.
+    void ReleaseEntryStorage();
 
     /// Extracts `indices`, or everything when `indices` is empty. Indices are
     /// positions in `entries()`.

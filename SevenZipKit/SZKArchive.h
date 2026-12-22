@@ -12,6 +12,27 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+/// A bounded listing of an archive's contents, for Quick Look previews.
+///
+/// The totals cover the whole archive; `entries` holds only the rows a
+/// preview can show, carrying the five displayed fields. The archive is
+/// closed before this object is returned.
+@interface SZKPreviewListing : NSObject
+
+@property (nonatomic, readonly, copy) NSString *formatName;
+@property (nonatomic, readonly, nullable) NSNumber *physicalSize;
+/// Every entry in the archive, files and folders alike.
+@property (nonatomic, readonly) NSUInteger entryCount;
+/// Files (not folders) in the whole archive.
+@property (nonatomic, readonly) NSUInteger fileCount;
+/// Sum of the files' sizes, saturating at UINT64_MAX.
+@property (nonatomic, readonly) uint64_t totalBytes;
+/// Any entry, folders included, is encrypted.
+@property (nonatomic, readonly) BOOL hasEncrypted;
+@property (nonatomic, readonly, copy) NSArray<SZKArchiveEntry *> *entries;
+
+@end
+
 /// An open archive.
 ///
 /// Opening reads the entry list, so `entries` is ready immediately and costs
@@ -34,6 +55,21 @@ NS_ASSUME_NONNULL_BEGIN
                      passwordProvider:(nullable SZKPasswordProvider)passwordProvider
                           isCancelled:(nullable SZKCancellationCheck)isCancelled
                                 error:(NSError **)error;
+
+/// Reads a bounded listing for a preview, then closes the archive before
+/// returning.
+///
+/// Every entry is visited for the whole-archive totals, but only the
+/// displayed fields are kept: all entries when the archive has at most
+/// `maximumSorted`, otherwise only the first `maximumRows` in archive order.
+/// `isCancelled` is polled while opening and while the entries are read.
++ (nullable SZKPreviewListing *)previewListingAtURL:(NSURL *)url
+                                     maximumSorted:(NSUInteger)maximumSorted
+                                        maximumRows:(NSUInteger)maximumRows
+                                   passwordProvider:(nullable SZKPasswordProvider)passwordProvider
+                                        isCancelled:(nullable SZKCancellationCheck)isCancelled
+                                              error:(NSError **)error
+    NS_SWIFT_NAME(previewListing(at:maximumSorted:maximumRows:passwordProvider:isCancelled:));
 
 /// The file this archive was opened from.
 @property (nonatomic, readonly, copy) NSURL *url;

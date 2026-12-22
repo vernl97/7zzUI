@@ -14,10 +14,11 @@
 import Foundation
 
 nonisolated enum FinderIntegration {
-    /// True when `Contents/PlugIns/7zzUIFinder.appex` exists.
-    static var isInstalled: Bool {
+    /// True when `Contents/PlugIns/7zzUIFinder.appex` exists. Checked once:
+    /// the app bundle cannot gain the extension while it runs.
+    static let isInstalled: Bool = {
         guard let plugins = Bundle.main.builtInPlugInsURL else { return false }
         return FileManager.default.fileExists(
             atPath: plugins.appending(component: "7zzUIFinder.appex").path)
-    }
+    }()
 }

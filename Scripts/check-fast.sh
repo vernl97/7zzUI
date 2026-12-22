@@ -7,9 +7,11 @@
 # mirrored to the working-tree changes (full suite if engine/project/
 # fixtures changed; build-for-testing for untested Swift changes;
 # skipped entirely if no code changes are affected).
-# --all: lint everything and run the full suite.
+# --all: lint everything, run package tests, full suite, and Periphery.
+# --diff-base <ref>: diff against <ref>...HEAD plus working tree (safe for committed worktrees).
 # Class[/method]...: lint changed files and run exactly those tests.
 # SEVENZZUI_ADHOC=1 forces ad-hoc signing (automatic without an Apple Development identity).
+# DERIVED_DATA_PATH=<path> or USE_LOCAL_DERIVED_DATA=1 isolates DerivedData for parallel worktrees.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -23,15 +25,27 @@ if [ -z "$XCODE_MAJOR" ] || [ "$XCODE_MAJOR" -lt 27 ]; then
     exit 1
 fi
 
+DD_PATH=""
+if [ -n "${DERIVED_DATA_PATH:-}" ]; then
+    DD_PATH="$DERIVED_DATA_PATH"
+elif [ "${USE_LOCAL_DERIVED_DATA:-0}" = "1" ]; then
+    DD_PATH="$REPO_ROOT/build/DerivedData-local"
+fi
+
 # The project carries the maintainer's DEVELOPMENT_TEAM. Without an Apple Development
 # identity, sign ad hoc as CI does; app-group and keychain tests then skip themselves.
 SIGN_ARGS=()
 if [ "${SEVENZZUI_ADHOC:-}" = 1 ] || ! security find-identity -v -p codesigning 2>/dev/null | grep -q 'Apple Development'; then
     # Own DerivedData: switching signing in a shared one leaves the extensions
     # team-signed and validation fails ("not signed with the same certificate").
+    if [ -z "$DD_PATH" ]; then
+        DD_PATH="$REPO_ROOT/build/DerivedData-adhoc"
+    fi
     SIGN_ARGS=(CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual PROVISIONING_PROFILE_SPECIFIER=
-        -derivedDataPath "$REPO_ROOT/build/DerivedData-adhoc")
+        -derivedDataPath "$DD_PATH")
     printf '· ad-hoc signing; app-group tests skip\n'
+elif [ -n "$DD_PATH" ]; then
+    SIGN_ARGS=(-derivedDataPath "$DD_PATH")
 fi
 
 START=$(date +%s)
@@ -39,18 +53,40 @@ LOG=$(mktemp)
 trap 'rm -f "$LOG"' EXIT
 
 ALL=0
+DIFF_BASE=""
 EXPLICIT_ARGS=()
-for ARG in "$@"; do
-    if [ "$ARG" = "--all" ]; then
-        ALL=1
-    else
-        EXPLICIT_ARGS+=("$ARG")
-    fi
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --all)
+            ALL=1
+            shift
+            ;;
+        --diff-base)
+            if [ $# -lt 2 ]; then
+                printf '✗ --diff-base requires a git ref\n'
+                exit 1
+            fi
+            DIFF_BASE="$2"
+            shift 2
+            ;;
+        *)
+            EXPLICIT_ARGS+=("$1")
+            shift
+            ;;
+    esac
 done
 
-# Union of tracked changes (vs HEAD) and untracked files, de-duplicated
-# in first-seen order; paths are repo-relative.
-CHANGED=$({ git diff --name-only HEAD; git ls-files --others --exclude-standard; } 2>/dev/null | awk '!seen[$0]++' || true)
+# Union of tracked changes (vs DIFF_BASE...HEAD or HEAD) and untracked files,
+# de-duplicated in first-seen order; paths are repo-relative.
+CHANGED=$({
+    if [ -n "$DIFF_BASE" ]; then
+        git diff --name-only "$DIFF_BASE"...HEAD
+        git diff --name-only HEAD
+    else
+        git diff --name-only HEAD
+    fi
+    git ls-files --others --exclude-standard
+} 2>/dev/null | awk '!seen[$0]++' || true)
 
 # --- Lint -----------------------------------------------------------------
 LINT_FILES=()
@@ -62,7 +98,7 @@ if [ "$ALL" -eq 0 ] && [ -n "$CHANGED" ]; then
             *) continue ;;
         esac
         case "$FILE" in
-            7zzUI/*|7zzUIFinder/*|7zzUIPreview/*|7zzUIThumbnail/*|7zzUITests/*) ;;
+            7zzUI/*|7zzUIFinder/*|7zzUIPreview/*|7zzUIThumbnail/*|7zzUITests/*|Packages/SevenZipCore/*) ;;
             *) continue ;;
         esac
         # Deleted paths no longer exist on disk and cannot be linted.
@@ -73,7 +109,7 @@ fi
 
 if [ -f .swift-format ]; then
     if [ "$ALL" -eq 1 ]; then
-        if ! LINT_OUTPUT=$(xcrun swift-format lint --strict --recursive --parallel --configuration .swift-format 7zzUI 7zzUIFinder 7zzUIPreview 7zzUIThumbnail 7zzUITests 2>&1); then
+        if ! LINT_OUTPUT=$(xcrun swift-format lint --strict --recursive --parallel --configuration .swift-format 7zzUI 7zzUIFinder 7zzUIPreview 7zzUIThumbnail 7zzUITests Packages/SevenZipCore 2>&1); then
             if [ -n "$LINT_OUTPUT" ]; then
                 printf '%s\n' "$LINT_OUTPUT"
             fi
@@ -96,6 +132,7 @@ python3 Scripts/check-localization.py || exit 1
 
 # --- Decide which tests run (default mode only) ---------------------------
 FULL=0
+RUN_PKG_TESTS=0
 TEST_FILES=()
 TEST_CLASSES=()
 UNTESTED=()
@@ -132,6 +169,10 @@ if [ "$ALL" -eq 0 ] && [ "${#EXPLICIT_ARGS[@]}" -eq 0 ] && [ -n "$CHANGED" ]; th
         [ -n "$FILE" ] || continue
         case "$FILE" in
             SevenZipKit/*|Scripts/engine/*|Scripts/build-7zip-engine.sh|Scripts/upstream-pin.sh|Vendor/*|7zzUI.xcodeproj/*|7zzUITests/Fixtures.swift|*.xcstrings|*.entitlements|*/Info.plist)
+                FULL=1
+                ;;
+            Packages/SevenZipCore/*)
+                RUN_PKG_TESTS=1
                 FULL=1
                 ;;
         esac
@@ -202,6 +243,24 @@ if [ "$ALL" -eq 0 ] && [ "${#EXPLICIT_ARGS[@]}" -eq 0 ] && [ -n "$CHANGED" ]; th
     fi
 fi
 
+# --- SevenZipCore SPM tests -----------------------------------------------
+if [ -d Packages/SevenZipCore ] && { [ "$ALL" -eq 1 ] || [ "$FULL" -eq 1 ] || [ "$RUN_PKG_TESTS" -eq 1 ]; }; then
+    PKG_LOG=$(mktemp)
+    if ! swift test --package-path Packages/SevenZipCore --quiet >"$PKG_LOG" 2>&1; then
+        cat "$PKG_LOG"
+        rm -f "$PKG_LOG"
+        printf '✗ SevenZipCore tests failed\n'
+        exit 1
+    fi
+    if grep -E '\.swift:[0-9]+:[0-9]+: warning: ' "$PKG_LOG" | grep -F "$REPO_ROOT/Packages/SevenZipCore/"; then
+        rm -f "$PKG_LOG"
+        printf '✗ Swift warnings in Packages/SevenZipCore\n'
+        exit 1
+    fi
+    rm -f "$PKG_LOG"
+    printf '✓ SevenZipCore tests\n'
+fi
+
 # --- Build / test ---------------------------------------------------------
 # The -skip*/-onlyUsePackageVersionsFromResolvedFile flags skip package
 # re-resolution on every run (~4s vs ~7s for a no-op build).
@@ -236,6 +295,23 @@ if [ "$SKIP_BUILD" -eq 1 ]; then
     SECS=$(( $(date +%s) - START ))
     printf '✓ build (skipped, no code changes)\n'
     printf '✓ tests (none affected) · %ss\n' "$SECS"
+    # --- Periphery (matches CI gate) ----------------------------------------
+    if command -v periphery >/dev/null 2>&1; then
+        INDEX_STORE=""
+        if [ -n "$DD_PATH" ] && [ -d "$DD_PATH/Index.noindex/DataStore" ]; then
+            INDEX_STORE="$DD_PATH/Index.noindex/DataStore"
+        else
+            INDEX_STORE=$(ls -td ~/Library/Developer/Xcode/DerivedData/7zzUI-*/Index.noindex/DataStore 2>/dev/null | head -n 1 || true)
+        fi
+        if [ -n "$INDEX_STORE" ] && [ -d "$INDEX_STORE" ]; then
+            if ! PERIPH_OUT=$(periphery scan --strict --skip-build --index-store-path "$INDEX_STORE" 2>&1); then
+                printf '%s\n' "$PERIPH_OUT"
+                printf '✗ periphery (unused code)\n'
+                exit 1
+            fi
+            printf '✓ periphery\n'
+        fi
+    fi
     exit 0
 elif [ "${#ONLY_TESTING[@]}" -gt 0 ]; then
     xcodebuild "${COMMON_ARGS[@]}" "$ACTION" "${ONLY_TESTING[@]}" ${SIGN_ARGS[@]+"${SIGN_ARGS[@]}"} >"$LOG" 2>&1 || STATUS=$?
@@ -315,6 +391,23 @@ if [ "$STATUS" -eq 0 ]; then
             UNTESTED_DISPLAY="$UNTESTED_DISPLAY, …"
         fi
         printf '· untested changes: %s\n' "$UNTESTED_DISPLAY"
+    fi
+    # --- Periphery (matches CI gate) ----------------------------------------
+    if command -v periphery >/dev/null 2>&1; then
+        INDEX_STORE=""
+        if [ -n "$DD_PATH" ] && [ -d "$DD_PATH/Index.noindex/DataStore" ]; then
+            INDEX_STORE="$DD_PATH/Index.noindex/DataStore"
+        else
+            INDEX_STORE=$(ls -td ~/Library/Developer/Xcode/DerivedData/7zzUI-*/Index.noindex/DataStore 2>/dev/null | head -n 1 || true)
+        fi
+        if [ -n "$INDEX_STORE" ] && [ -d "$INDEX_STORE" ]; then
+            if ! PERIPH_OUT=$(periphery scan --strict --skip-build --index-store-path "$INDEX_STORE" 2>&1); then
+                printf '%s\n' "$PERIPH_OUT"
+                printf '✗ periphery (unused code)\n'
+                exit 1
+            fi
+            printf '✓ periphery\n'
+        fi
     fi
     exit 0
 fi

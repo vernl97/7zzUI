@@ -37,6 +37,27 @@ final class ArchiveEncryptionTests: XCTestCase {
         XCTAssertTrue(archive.hasEncryptedHeader)
     }
 
+    /// Folders in an encrypted archive are not encrypted themselves, so a
+    /// selection of them alone needs no password.
+    func testWhichEntriesNeedAPassword() async throws {
+        let url = fixtures.path("contents.7z")
+        try await Archive.create(at: url, from: [fixtures.tree], format: "7z", password: "hunter2")
+        let archive = try await Archive.open(url)
+        XCTAssertTrue(archive.hasEncryptedEntries)
+        XCTAssertTrue(archive.hasEncryptedEntries(at: nil))
+        XCTAssertFalse(archive.hasEncryptedEntries(at: []))
+        XCTAssertFalse(archive.hasEncryptedEntries(at: [archive.entries.count + 5]))
+        let answers = archive.entries.indices.map { archive.hasEncryptedEntries(at: [$0]) }
+        XCTAssertEqual(answers, archive.entries.map(\.isEncrypted))
+        XCTAssertEqual(Set(answers), [true, false], "the archive has both kinds")
+
+        let plainURL = fixtures.path("plain.7z")
+        try await Archive.create(at: plainURL, from: [fixtures.tree], format: "7z")
+        let plain = try await Archive.open(plainURL)
+        XCTAssertFalse(plain.hasEncryptedEntries)
+        XCTAssertFalse(plain.hasEncryptedEntries(at: [0]))
+    }
+
     /// With an encrypted header the entry list is unreadable, so opening is
     /// where it fails — not extraction.
     func testEncryptedHeaderCannotEvenBeOpenedWithoutAPassword() async throws {

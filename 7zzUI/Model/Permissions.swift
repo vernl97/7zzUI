@@ -13,15 +13,16 @@
 import AppKit
 import FinderSync
 import Foundation
+import SevenZipCore
 
-struct PermissionCheck: Identifiable {
-    enum Status {
+struct PermissionCheck: Identifiable, Sendable {
+    enum Status: Sendable {
         case ok
         case warning
         case problem
     }
 
-    enum Action {
+    enum Action: Sendable {
         case manageFinderExtension
         case forget(URL)
     }
@@ -35,11 +36,15 @@ struct PermissionCheck: Identifiable {
 
 @MainActor
 enum PermissionReport {
-    static func finderChecks() -> [PermissionCheck] {
+    static func finderChecks() async -> [PermissionCheck] {
         // A build without the appex has nothing to switch on, and pointing at
         // System Settings would show no 7zzUI entry there.
         guard FinderIntegration.isInstalled else { return [] }
-        let enabled = FIFinderSyncController.isExtensionEnabled
+        // Both the extension switch and the Finder/heartbeat probe are
+        // cross-process: ask them off the main actor.
+        let enabled = await Task.detached(priority: .utility) {
+            FIFinderSyncController.isExtensionEnabled
+        }.value
         var checks = [
             PermissionCheck(
                 id: "finder.enabled",
@@ -51,10 +56,12 @@ enum PermissionReport {
                 action: .manageFinderExtension)
         ]
         if enabled {
-            let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
-            let (status, detail) = finderMenuLoad(
-                lastBeat: FinderMenuHeartbeat.lastBeat,
-                finderLaunched: finder?.launchDate)
+            let (status, detail) = await Task.detached(priority: .utility) {
+                let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
+                return finderMenuLoad(
+                    lastBeat: FinderMenuHeartbeat.lastBeat,
+                    finderLaunched: finder?.launchDate)
+            }.value
             checks.append(
                 PermissionCheck(
                     id: "finder.loaded",
@@ -62,12 +69,13 @@ enum PermissionReport {
                     detail: detail, status: status))
         }
         // Created on the first request; asking should not fail just because
-        // there has not been one yet.
-        let shared =
-            FinderHandoff.directory.map { directory in
-                try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-                return canWrite(directory)
-            } ?? false
+        // there has not been one yet. Filesystem work off the main actor.
+        let directory = FinderHandoff.directory
+        let shared = await Task.detached(priority: .utility) {
+            guard let directory else { return false }
+            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            return canWrite(directory)
+        }.value
         checks.append(
             PermissionCheck(
                 id: "finder.group",
@@ -104,10 +112,12 @@ enum PermissionReport {
         return (.ok, String(localized: "Last active: \(when)."))
     }
 
-    static func folderChecks() -> [PermissionCheck] {
+    static func folderChecks() async -> [PermissionCheck] {
         var checks: [PermissionCheck] = []
         let downloads = realHome.appending(component: "Downloads", directoryHint: .isDirectory)
-        let downloadsOK = canWrite(downloads)
+        let downloadsOK = await Task.detached(priority: .utility) {
+            canWrite(downloads)
+        }.value
         checks.append(
             PermissionCheck(
                 id: "folder.downloads",
@@ -119,7 +129,7 @@ enum PermissionReport {
 
         let granted = FolderAccess.shared.grantedFolders
         for folder in granted {
-            let reachable = FolderAccess.shared.isReachable(folder)
+            let reachable = await FolderAccess.shared.isReachable(folder)
             checks.append(
                 PermissionCheck(
                     id: "folder.\(folder.path)",
@@ -172,7 +182,7 @@ enum PermissionReport {
         return path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
     }
 
-    private static func canWrite(_ folder: URL) -> Bool {
+    nonisolated private static func canWrite(_ folder: URL) -> Bool {
         var isDirectory: ObjCBool = false
         let path = folder.path(percentEncoded: false)
         return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory)

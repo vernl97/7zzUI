@@ -9,6 +9,7 @@
 //
 
 import AppKit
+import SevenZipCore
 import UniformTypeIdentifiers
 
 /// What one promise stands for: the entry, and the level it came from.

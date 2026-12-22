@@ -7,6 +7,7 @@
 //  folder shows up once it is granted and goes once it is forgotten.
 //
 
+import SevenZipCore
 import XCTest
 
 @testable import _7zzUI
@@ -39,43 +40,45 @@ final class PermissionsTests: XCTestCase {
     func testTheHeartbeatIsSeenByTheApp() throws {
         try XCTSkipUnless(hasSignedTeamIdentifier(), "app group container requires a team-signed build")
         FinderMenuHeartbeat.beat(always: true)
+        FinderMenuHeartbeat.waitForPendingWrite()
         let beat = try XCTUnwrap(FinderMenuHeartbeat.lastBeat)
         XCTAssertLessThan(abs(beat.timeIntervalSinceNow), 5)
     }
 
-    func testTheSharedContainerChecksOut() throws {
+    func testTheSharedContainerChecksOut() async throws {
         try XCTSkipUnless(FinderIntegration.isInstalled, "the Finder extension is not embedded in this configuration")
         try XCTSkipUnless(hasSignedTeamIdentifier(), "app group container requires a team-signed build")
-        let shared = PermissionReport.finderChecks().first { $0.id == "finder.group" }
+        let shared = await PermissionReport.finderChecks().first { $0.id == "finder.group" }
         XCTAssertEqual(shared?.status, .ok)
     }
 
-    func testAGrantedFolderIsListedAndCanBeForgotten() throws {
+    func testAGrantedFolderIsListedAndCanBeForgotten() async throws {
         let folder = URL(filePath: NSTemporaryDirectory()).appending(
             component: "Granted-\(UUID().uuidString)",
             directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
 
-        FolderAccess.shared.grant(folder)
+        await FolderAccess.shared.grant(folder)
         defer { FolderAccess.shared.forget(folder) }
-        let listed = PermissionReport.folderChecks().first { $0.title.hasSuffix(folder.lastPathComponent) }
+        let listed = await PermissionReport.folderChecks().first { $0.title.hasSuffix(folder.lastPathComponent) }
         XCTAssertEqual(listed?.status, .ok)
 
         FolderAccess.shared.forget(folder)
-        XCTAssertFalse(PermissionReport.folderChecks().contains { $0.title.hasSuffix(folder.lastPathComponent) })
+        let after = await PermissionReport.folderChecks()
+        XCTAssertFalse(after.contains { $0.title.hasSuffix(folder.lastPathComponent) })
     }
 
-    func testAFolderThatIsGoneNeedsAttention() throws {
+    func testAFolderThatIsGoneNeedsAttention() async throws {
         let folder = URL(filePath: NSTemporaryDirectory()).appending(
             component: "Gone-\(UUID().uuidString)",
             directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        FolderAccess.shared.grant(folder)
+        await FolderAccess.shared.grant(folder)
         defer { FolderAccess.shared.forget(folder) }
         try FileManager.default.removeItem(at: folder)
 
-        let listed = PermissionReport.folderChecks().first { $0.title.hasSuffix(folder.lastPathComponent) }
+        let listed = await PermissionReport.folderChecks().first { $0.title.hasSuffix(folder.lastPathComponent) }
         XCTAssertEqual(listed?.status, .warning)
     }
 

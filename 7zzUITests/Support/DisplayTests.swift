@@ -5,6 +5,7 @@
 //  The time left, at the points where rounding would read oddly.
 //
 
+import SevenZipCore
 import XCTest
 
 @testable import _7zzUI

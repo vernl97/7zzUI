@@ -28,3 +28,14 @@ coverage/
 .opencode/
 .gemini/
 skills-lock.json
+
+# SPM build artifacts
+.build/
+.swiftpm/
+**/Package.resolved
+
+# 7zzUI Software Factory runtime artifacts
+factory/runs/
+factory/worktrees/
+factory/**/__pycache__/
+factory/**/*.pyc

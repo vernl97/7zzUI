@@ -23,6 +23,10 @@ docs/images/
 *.png
 
 # Build output (already in .gitignore; kept here for --no-ignore-vcs searches)
+.build/
 build/
 DerivedData/
 *.xcresult
+factory/runs/
+factory/worktrees/
+factory/done/

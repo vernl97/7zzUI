@@ -125,6 +125,70 @@ nonisolated struct DockProgressFinishTracker {
     var isEmpty: Bool { activePhases.isEmpty }
 }
 
+/// The last-rendered Dock tile content. Quantizing the 112 pt bar to whole
+/// points lets unchanged sub-pixel ticks skip rasterizing the tile.
+nonisolated struct DockProgressTileSnapshot: Equatable {
+    static let barSteps = 112
+
+    let visible: Bool
+    let quantizedStep: Int?
+    let isIndeterminate: Bool
+    let badgeLabel: String?
+
+    static let cleared = DockProgressTileSnapshot(
+        visible: false, quantizedStep: nil, isIndeterminate: false, badgeLabel: nil)
+
+    init(visible: Bool, quantizedStep: Int?, isIndeterminate: Bool, badgeLabel: String?) {
+        self.visible = visible
+        self.quantizedStep = quantizedStep
+        self.isIndeterminate = isIndeterminate
+        self.badgeLabel = badgeLabel
+    }
+
+    init(metrics: DockProgressMetrics, isDockIconHidden: Bool) {
+        guard metrics.activeCount > 0, !isDockIconHidden else {
+            self = .cleared
+            return
+        }
+        self.init(
+            visible: true,
+            quantizedStep: metrics.fraction.map(Self.quantizedStep(for:)),
+            isIndeterminate: metrics.isIndeterminate,
+            badgeLabel: metrics.badgeLabel)
+    }
+
+    static func quantizedStep(for fraction: Double) -> Int {
+        let clamped = min(1, max(0, fraction))
+        return Int((clamped * Double(barSteps)).rounded())
+    }
+
+    var barValue: Double? {
+        quantizedStep.map { Double($0) / Double(Self.barSteps) * 100 }
+    }
+}
+
+/// Decides when the Dock tile needs AppKit work: only a visible snapshot
+/// change redraws, and a hidden Dock icon targets a cleared tile.
+nonisolated struct DockProgressTileState {
+    enum Change: Equatable {
+        case show(DockProgressTileSnapshot, previous: DockProgressTileSnapshot)
+        case clear
+    }
+
+    private(set) var rendered = DockProgressTileSnapshot.cleared
+
+    mutating func advance(
+        for metrics: DockProgressMetrics, isDockIconHidden: Bool
+    ) -> Change? {
+        let desired = DockProgressTileSnapshot(
+            metrics: metrics, isDockIconHidden: isDockIconHidden)
+        guard desired != rendered else { return nil }
+        let previous = rendered
+        rendered = desired
+        return desired.visible ? .show(desired, previous: previous) : .clear
+    }
+}
+
 /// Mirrors the queue on the Dock tile, from launch to quit.
 ///
 /// Observation is re-armed by hand: `withObservationTracking` fires once per
@@ -136,6 +200,7 @@ final class DockProgress {
     private let queue: JobQueue
     private let preferences: Preferences
     private var finishTracker = DockProgressFinishTracker()
+    private var tileState = DockProgressTileState()
 
     private var tileView: NSView?
     private var iconView: NSImageView?
@@ -157,6 +222,7 @@ final class DockProgress {
         withObservationTracking {
             _ = queue.jobs
             _ = queue.waitingCount
+            _ = preferences.dockVisibility
             for job in queue.jobs {
                 _ = job.state
                 _ = job.fractionCompleted
@@ -171,7 +237,9 @@ final class DockProgress {
         }
     }
 
-    private func refresh() {
+    /// Also called when a configuration window opens or closes: that can bring
+    /// the Dock icon back, and a paused job never ticks to redraw it.
+    func refresh() {
         guard let app = NSApp else { return }
         let jobs = queue.jobs.map(DockProgressJob.init)
         let metrics = DockProgressMetrics(jobs: jobs, waitingCount: queue.waitingCount)
@@ -179,9 +247,14 @@ final class DockProgress {
         if !ended.isEmpty {
             noteFinish(in: app)
         }
-        if metrics.activeCount > 0 {
-            show(metrics, in: app)
-        } else {
+        guard
+            let change = tileState.advance(
+                for: metrics, isDockIconHidden: isDockIconHidden)
+        else { return }
+        switch change {
+        case .show(let snapshot, let previous):
+            show(snapshot, previous: previous, in: app)
+        case .clear:
             clear(in: app)
         }
     }
@@ -202,21 +275,28 @@ final class DockProgress {
             configurationWindowCount: ConfigurationWindowTracker.shared.visibleCount)
     }
 
-    private func show(_ metrics: DockProgressMetrics, in app: NSApplication) {
+    private func show(
+        _ snapshot: DockProgressTileSnapshot, previous: DockProgressTileSnapshot,
+        in app: NSApplication
+    ) {
         let tile = app.dockTile
         let view = tileView ?? makeTileView(in: app)
-        iconView?.image = app.applicationIconImage
+        if !previous.visible {
+            iconView?.image = app.applicationIconImage
+            tile.contentView = view
+        }
         // An indeterminate bar only animates between start and stop.
-        if let fraction = metrics.fraction {
-            bar?.stopAnimation(nil)
+        if let value = snapshot.barValue {
+            if previous.isIndeterminate {
+                bar?.stopAnimation(nil)
+            }
             bar?.isIndeterminate = false
-            bar?.doubleValue = fraction * 100
-        } else {
+            bar?.doubleValue = value
+        } else if snapshot.isIndeterminate, !previous.isIndeterminate {
             bar?.isIndeterminate = true
             bar?.startAnimation(nil)
         }
-        tile.contentView = view
-        tile.badgeLabel = metrics.badgeLabel
+        tile.badgeLabel = snapshot.badgeLabel
         tile.display()
     }
 

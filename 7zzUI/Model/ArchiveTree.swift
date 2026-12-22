@@ -10,8 +10,18 @@ import SevenZipKit
 import UniformTypeIdentifiers
 
 nonisolated struct ArchiveTree: Sendable {
-    /// The top level, in the current sort order.
-    private(set) var roots: [ArchiveNode]
+    /// The order the folders' child lists are in. Copies of a tree share their
+    /// nodes, so they share this too: a copy kept in the history must not claim
+    /// an order another copy has since changed. It is also the tree's identity.
+    /// Written only by the actor that owns the tree, like `ArchiveNode.children`.
+    final class ChildOrder: @unchecked Sendable {
+        var comparators: [KeyPathComparator<ArchiveNode>] = []
+    }
+
+    /// The top level, in `rootOrder`.
+    var roots: [ArchiveNode]
+    var rootOrder: [KeyPathComparator<ArchiveNode>] = []
+    let childOrder = ChildOrder()
     /// Every node, depth first, so each folder's descendants are its `subtreeRange`.
     let allNodes: [ArchiveNode]
 
@@ -20,7 +30,7 @@ nonisolated struct ArchiveTree: Sendable {
     let totalSize: UInt64
     let totalPackedSize: UInt64?
 
-    private let nodesByID: [Int: ArchiveNode]
+    let nodesByID: [Int: ArchiveNode]
     private let foldersByPath: [String: ArchiveNode]
     init(entries: [SZKArchiveEntry]) {
         self.init(records: entries.map(EntryRecord.init))
@@ -32,6 +42,10 @@ nonisolated struct ArchiveTree: Sendable {
         var folders: [String: ArchiveNode] = ["": root]
         // Folders invented for a path, which a later explicit entry replaces.
         var implied: Set<ObjectIdentifier> = []
+        // Those replaced already. They stay in their parent's list, skipped,
+        // until the end: finding each one there took a walk per folder. That
+        // also keeps them alive, so no identifier here is used twice.
+        var replaced: Set<ObjectIdentifier> = []
         // Child folders per folder by component: one hit per component, no re-joining.
         var childFolders: [ObjectIdentifier: [Substring: ArchiveNode]] = [:]
 
@@ -97,10 +111,9 @@ nonisolated struct ArchiveTree: Sendable {
                 if let placeholder = existing {
                     // Invented for an earlier child; now named. Keep children, take entry.
                     node.children = placeholder.children
+                    placeholder.children = []
                     for child in node.children { child.parent = node }
-                    if let position = parent.children.firstIndex(where: { $0 === placeholder }) {
-                        parent.children.remove(at: position)
-                    }
+                    replaced.insert(ObjectIdentifier(placeholder))
                     implied.remove(ObjectIdentifier(placeholder))
                     if let moved = childFolders.removeValue(forKey: ObjectIdentifier(placeholder)) {
                         childFolders[ObjectIdentifier(node)] = moved
@@ -113,6 +126,11 @@ nonisolated struct ArchiveTree: Sendable {
                 // Files are never merged: a tar can hold the same path twice, both real.
                 let path = parent.path.isEmpty ? name : "\(parent.path)/\(name)"
                 fileNode(record, name: name, path: path, under: parent)
+            }
+        }
+        if !replaced.isEmpty {
+            for folder in folders.values {
+                folder.children.removeAll { $0.isDirectory && replaced.contains(ObjectIdentifier($0)) }
             }
         }
         var ordered: [ArchiveNode] = []
@@ -207,108 +225,4 @@ nonisolated struct ArchiveTree: Sendable {
     /// The folder at a normalised path, as `ArchiveNode.path` spells it.
     func folder(at path: String) -> ArchiveNode? { foldersByPath[path] }
 
-    // MARK: - Sorting
-    /// Reorders every level in place; folders stay above files (no filtered copies).
-    mutating func sort(using comparators: [KeyPathComparator<ArchiveNode>]) {
-        let lessThan = ArchiveNode.makeLessThan(comparators: comparators)
-        func foldersFirst(_ a: ArchiveNode, _ b: ArchiveNode) -> Bool {
-            a.isDirectory != b.isDirectory ? a.isDirectory : lessThan(a, b)
-        }
-        // Stored order is often already sorted; the adjacent check exits at the first inversion.
-        func sortChildren(_ kids: inout [ArchiveNode]) {
-            if kids.count > 1, !kids.indices.dropFirst().allSatisfy({ !foldersFirst(kids[$0], kids[$0 - 1]) }) {
-                kids.sort(by: foldersFirst)
-            }
-        }
-        var childTotal = roots.count
-        for node in allNodes where node.isDirectory {
-            childTotal += node.children.count
-            sortChildren(&node.children)
-        }
-        sortChildren(&roots)
-        assert(childTotal == allNodes.count, "ArchiveTree.sort(using:); sorting must never drop a node")
-    }
-
-    // MARK: - Searching
-    /// Files/folders whose name contains `query` (case/accent-insensitive) and pass `filter`, in `comparators` order.
-    func matches(_ query: String, filter: EntryFilter, comparators: [KeyPathComparator<ArchiveNode>]) -> [ArchiveNode] {
-        let foldedQuery = ArchiveNode.foldedSearchString(query.trimmingCharacters(in: .whitespaces))
-        var found: [ArchiveNode]
-        if foldedQuery.isEmpty, filter == .everything {
-            found = allNodes
-        } else {
-            found = []
-            var extensionVerdicts: [String: Bool] = [:]
-            for node in allNodes {
-                if filter != .everything, !filter.admits(node, extensionVerdicts: &extensionVerdicts) { continue }
-                if !foldedQuery.isEmpty, !node.searchName.contains(foldedQuery) { continue }
-                found.append(node)
-            }
-        }
-        let lessThan =
-            comparators.isEmpty
-            ? ArchiveNode.pathLessThan : ArchiveNode.makeLessThan(comparators: comparators)
-        if !found.indices.dropFirst().allSatisfy({ !lessThan(found[$0], found[$0 - 1]) }) {
-            found.sort(by: lessThan)
-        }
-        return found
-    }
-
-    // MARK: - Selection
-    /// The node's slice of `allNodes` when its range still points at it.
-    private func subtreeRange(of node: ArchiveNode) -> Range<Int>? {
-        let r = node.subtreeRange
-        guard !r.isEmpty, r.upperBound <= allNodes.count, allNodes[r.lowerBound] === node else { return nil }
-        return r
-    }
-
-    /// Drops selected nodes inside another selected node (already covered).
-    private func withoutDescendants(_ nodes: [ArchiveNode], selectedIDs: Set<Int>) -> [ArchiveNode] {
-        guard nodes.count > 1 else { return nodes }
-        return nodes.filter { node in
-            var ancestor = node.parent
-            while let current = ancestor {
-                if selectedIDs.contains(current.id) { return false }
-                ancestor = current.parent
-            }
-            return true
-        }
-    }
-
-    /// Entry indexes a selection stands for: own entry plus every entry beneath a selected folder.
-    func entryIndexes(for selection: some Sequence<ArchiveNode.ID>) -> IndexSet {
-        var nodes: [ArchiveNode] = []
-        var selectedIDs: Set<Int> = []
-        for id in selection {
-            guard let node = nodesByID[id] else { continue }
-            nodes.append(node)
-            selectedIDs.insert(id)
-        }
-        var indexes = IndexSet()
-        for node in withoutDescendants(nodes, selectedIDs: selectedIDs) {
-            if let range = subtreeRange(of: node) {
-                for member in allNodes[range] {
-                    if let index = member.record?.index { indexes.insert(index) }
-                }
-            } else {
-                for member in node.subtree {
-                    if let index = member.record?.index { indexes.insert(index) }
-                }
-            }
-        }
-        return indexes
-    }
-
-    /// Files/bytes a selection covers, counting a folder's contents once even if also selected inside it.
-    func summary(of selection: Set<ArchiveNode.ID>) -> (files: Int, bytes: UInt64) {
-        let nodes = selection.compactMap { nodesByID[$0] }
-        var files = 0
-        var bytes: UInt64 = 0
-        for node in withoutDescendants(nodes, selectedIDs: selection) {
-            files += node.fileCount
-            bytes += node.size ?? 0
-        }
-        assert(files <= fileCount && bytes <= totalSize, "ArchiveTree.summary(of:); selection exceeds archive")
-        return (files, bytes)
-    }
 }
