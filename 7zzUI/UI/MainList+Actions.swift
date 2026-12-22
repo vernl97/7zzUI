@@ -25,9 +25,11 @@ extension MainList {
     }
 
     /// Whether `open` would do anything: a running job has nothing yet.
-    func canOpen(_ ids: Set<MainRow.ID>) -> Bool {
-        !files(in: ids).isEmpty
-            || jobs(in: ids).contains { $0.testReport != nil || $0.resultURL != nil || $0.browsableArchive != nil }
+    func canOpen(_ ids: Set<MainRow.ID>, fileURLs: [URL]? = nil, jobs knownJobs: [Job]? = nil) -> Bool {
+        let selectedFiles = fileURLs ?? files(in: ids)
+        if !selectedFiles.isEmpty { return true }
+        let selectedJobs = knownJobs ?? jobs(in: ids)
+        return selectedJobs.contains { $0.testReport != nil || $0.resultURL != nil || $0.browsableArchive != nil }
     }
 
     /// The files themselves and what finished jobs made.
@@ -59,10 +61,34 @@ extension MainList {
 
     /// The files and folders among `ids`, in list order.
     func files(in ids: Set<MainRow.ID>) -> [URL] {
-        (stagedArchiveRows + stagedItemRows).compactMap { row in
-            guard ids.contains(row.id) else { return nil }
-            return row.fileURL
+        Self.files(in: ids, archives: stagedArchiveRows, items: stagedItemRows)
+    }
+
+    /// The selected gathered rows, walked in place rather than copying both
+    /// row arrays together first.
+    static func files(
+        in ids: Set<MainRow.ID>, archives: [MainRow], items: [MainRow]
+    ) -> [URL] {
+        guard !ids.isEmpty else { return [] }
+        var urls: [URL] = []
+        urls.reserveCapacity(min(ids.count, archives.count + items.count))
+        for row in archives where ids.contains(row.id) {
+            if let url = row.fileURL { urls.append(url) }
         }
+        for row in items where ids.contains(row.id) {
+            if let url = row.fileURL { urls.append(url) }
+        }
+        return urls
+    }
+
+    /// The IDs of every row the list currently shows.
+    static func validIDs(archives: [URL], items: [URL], jobs: [Job]) -> Set<MainRow.ID> {
+        var ids: Set<MainRow.ID> = []
+        ids.reserveCapacity(archives.count + items.count + jobs.count)
+        for url in archives { ids.insert(.archive(url)) }
+        for url in items { ids.insert(.item(url)) }
+        for job in jobs { ids.insert(.job(job.id)) }
+        return ids
     }
 
     /// The preview can only page through the selection, so a right-clicked
