@@ -175,12 +175,16 @@ extension JobQueue {
         let quarantine: ExtractionQuarantine?
         if preferences.inheritsQuarantineFromDownloads, let value = selection.archiveQuarantine {
             if let indexes = selection.indexes {
-                quarantine = .selection(
-                    value,
-                    destination: target.destination,
-                    relativePaths: ArchiveNaming.selectionRelativePaths(
-                        entries: selection.archive.entries, indexes: indexes),
-                    policy: preferences.overwritePolicy)
+                let policy = preferences.overwritePolicy
+                let destination = target.destination
+                quarantine = await Task.detached(priority: .utility) {
+                    ExtractionQuarantine.selection(
+                        value,
+                        destination: destination,
+                        relativePaths: ArchiveNaming.selectionRelativePaths(
+                            entries: selection.archive.entries, indexes: indexes),
+                        policy: policy)
+                }.value
             } else {
                 quarantine = .whole(value, at: target.result)
             }
