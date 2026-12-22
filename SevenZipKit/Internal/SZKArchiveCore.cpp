@@ -350,6 +350,117 @@ std::unique_ptr<Archive> Archive::Open(const std::string &path,
                   callback.PasswordWasAsked && callback.PasswordWasSupplied, progress, result);
 }
 
+Result Archive::ReadPreviewListing(const std::string &path,
+                                   std::uint32_t maximumSorted,
+                                   std::uint32_t maximumRows,
+                                   const PasswordProvider &password,
+                                   const OpenProgressHandler &progress,
+                                   PreviewListing &listing)
+{
+    listing = PreviewListing{};
+
+    CCodecs *codecs = SharedCodecs();
+    if (!codecs) {
+        Result result;
+        result.status = Status::failed;
+        result.message = "the engine failed to start";
+        return result;
+    }
+
+    auto impl = std::make_unique<Impl>();
+    COpenCallback callback(password, progress);
+
+    CObjectVector<COpenType> types;   // empty: let the engine sniff the format
+    CIntVector excludedFormats;
+    const CObjectVector<CProperty> noProperties;   // see Open: must be set
+
+    COpenOptions options;
+    options.props = &noProperties;
+    options.codecs = codecs;
+    options.types = &types;
+    options.excludedFormats = &excludedFormats;
+    options.stdInMode = false;
+    options.stream = nullptr;
+    options.filePath = GetUnicodeString(path.c_str(), CP_UTF8);
+
+    const HRESULT hr = impl->link.Open_Strict(options, &callback);
+    if (hr != S_OK) {
+        return ResultFromHRESULT(hr, callback.PasswordWasAsked, callback.PasswordWasSupplied,
+                                 callback.PasswordUnavailable);
+    }
+
+    const bool headerEncrypted = callback.PasswordWasAsked && callback.PasswordWasSupplied;
+    const CArc *arc = impl->link.GetArc();
+    IInArchive *inArchive = arc->Archive;
+
+    if (arc->FormatIndex >= 0) {
+        listing.formatIndex = static_cast<std::uint32_t>(arc->FormatIndex);
+        listing.formatName = TextFromUString(codecs->Formats[(unsigned)arc->FormatIndex].Name);
+    }
+    listing.hasPhysicalSize = arc->PhySize_Defined;
+    listing.physicalSize = arc->PhySize;
+    listing.headerEncrypted = headerEncrypted;
+
+    UInt32 count = 0;
+    if (inArchive->GetNumberOfItems(&count) != S_OK) {
+        Result result;
+        result.status = Status::damaged;
+        result.message = "the archive would not report its contents";
+        return result;
+    }
+    listing.entryCount = count;
+
+    const bool sorted = count <= maximumSorted;
+    const std::uint32_t materialized =
+        sorted ? count : std::min<std::uint32_t>(count, maximumRows);
+    listing.entries.reserve(std::min<std::uint32_t>(materialized, 1u << 20));
+
+    UString itemPath;
+    for (UInt32 i = 0; i < count; i++) {
+        if (progress && !progress(i, count)) {
+            Result result;
+            result.status = Status::cancelled;
+            return result;
+        }
+
+        bool isDirectory = false;
+        bool isEncrypted = false;
+        ReadBool(inArchive, i, kpidIsDir, isDirectory);
+        ReadBool(inArchive, i, kpidEncrypted, isEncrypted);
+        if (isEncrypted) {
+            listing.hasEncrypted = true;
+        }
+        std::uint64_t size = 0;
+        const bool hasSize = ReadUInt64(inArchive, i, kpidSize, size);
+        if (!isDirectory) {
+            listing.fileCount++;
+            if (hasSize) {
+                if (UINT64_MAX - listing.totalBytes < size) {
+                    listing.totalBytes = UINT64_MAX;
+                } else {
+                    listing.totalBytes += size;
+                }
+            }
+        }
+
+        if (i < materialized) {
+            EntryInfo entry;
+            entry.index = i;
+            if (arc->GetItem_Path(i, itemPath) == S_OK) {
+                entry.path = TextFromUString(itemPath);
+            }
+            entry.isDirectory = isDirectory;
+            entry.isEncrypted = isEncrypted;
+            entry.hasSize = hasSize;
+            entry.size = size;
+            entry.hasModified = ReadTime(inArchive, i, kpidMTime, entry.modified);
+            listing.entries.push_back(std::move(entry));
+        }
+    }
+
+    return Result{};
+}
+
 std::unique_ptr<Archive> Archive::OpenEntry(std::uint32_t index,
                                             const PasswordProvider &password,
                                             const OpenProgressHandler &progress,
