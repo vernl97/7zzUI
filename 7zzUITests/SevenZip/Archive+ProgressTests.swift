@@ -161,6 +161,33 @@ final class ArchiveProgressTests: XCTestCase {
         XCTAssertEqual(reports.all.count, 1, "cancel was noticed without another snapshot")
     }
 
+    /// Reaching the last file of a solid block decodes the ones before it,
+    /// silently. One of those may be the damaged one, and must be named.
+    func testAFailureInAnEntryNobodyAskedForKeepsItsOwnName() async throws {
+        let folder = fixtures.path("solid")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var rng = SystemRandomNumberGenerator()
+        // Random, so the engine stores it as it is and it can be found again.
+        let contents = (0..<3).map { _ in Data((0..<40_000).map { _ in UInt8.random(in: 0...255, using: &rng) }) }
+        let files = try zip(["a.bin", "b.bin", "c.bin"], contents).map { name, data in
+            let file = folder.appending(component: name)
+            try data.write(to: file)
+            return file
+        }
+        let url = fixtures.path("solid.7z")
+        try await Archive.create(at: url, from: files, format: "7z")
+        var bytes = try Data(contentsOf: url)
+        let place = try XCTUnwrap(bytes.range(of: contents[1].dropFirst(100).prefix(32)))
+        bytes[place.lowerBound] ^= 0xFF
+        try bytes.write(to: url)
+
+        let archive = try await Archive.open(url)
+        let last = try XCTUnwrap(archive.entries.first { $0.path == "c.bin" })
+        let report = try await archive.hash([Int(last.index)], methods: ["CRC32"])
+
+        XCTAssertEqual(report.failures.map { $0.userInfo[NSFilePathErrorKey] as? String }, ["b.bin"])
+    }
+
     // MARK: - Fixtures
 
     private func makeArchive(name: String, count: Int) throws -> URL {
@@ -171,56 +198,9 @@ final class ArchiveProgressTests: XCTestCase {
         try makeTar(entries).write(to: url)
         return url
     }
-
-    private struct TarEntry {
-        let name: String
-        let data: Data
-    }
-
-    private func makeTar(_ entries: [TarEntry]) -> Data {
-        var archive = Data()
-        for entry in entries {
-            var header = [UInt8](repeating: 0, count: 512)
-            let name = Array(entry.name.utf8)
-            precondition(name.count < 100)
-            header.replaceSubrange(0..<name.count, with: name)
-            putOctal(0o644, width: 8, at: 100, in: &header)
-            putOctal(0, width: 8, at: 108, in: &header)
-            putOctal(0, width: 8, at: 116, in: &header)
-            putOctal(entry.data.count, width: 12, at: 124, in: &header)
-            putOctal(0, width: 12, at: 136, in: &header)
-            for offset in 148..<156 { header[offset] = 0x20 }
-            header[156] = 0x30
-            let magic = Array("ustar\0".utf8)
-            header.replaceSubrange(257..<(257 + magic.count), with: magic)
-            header.replaceSubrange(263..<265, with: [0x30, 0x30])
-            let checksum = header.reduce(0) { $0 + Int($1) }
-            let checksumBytes = Array(String(format: "%06o", checksum).utf8) + [0x00, 0x20]
-            header.replaceSubrange(148..<156, with: checksumBytes)
-
-            archive.append(contentsOf: header)
-            archive.append(entry.data)
-            let remainder = entry.data.count % 512
-            if remainder != 0 {
-                archive.append(Data(count: 512 - remainder))
-            }
-        }
-        archive.append(Data(count: 1024))
-        return archive
-    }
-
-    private func putOctal(
-        _ value: Int, width: Int, at offset: Int, in header: inout [UInt8]
-    ) {
-        let text = String(value, radix: 8)
-        let padded = String(repeating: "0", count: max(0, width - 1 - text.count)) + text
-        let bytes = Array((String(padded.suffix(width - 1)) + "\0").utf8)
-        header.replaceSubrange(offset..<(offset + bytes.count), with: bytes)
-    }
-
 }
 
-/// Progress arrives on the archive's queue; collect it behind a lock.
+/// A snapshot with chosen figures: the engine makes the real ones.
 private nonisolated final class TestProgress: SZKProgress {
     private let _totalBytes: UInt64
     private let _completedBytes: UInt64
@@ -247,6 +227,7 @@ private nonisolated final class TestProgress: SZKProgress {
     override var currentPath: String { _currentPath }
 }
 
+/// Progress arrives on the archive's queue; collect it behind a lock.
 nonisolated private final class ProgressReports: @unchecked Sendable {
     private let lock = NSLock()
     private var items: [ArchiveProgress] = []

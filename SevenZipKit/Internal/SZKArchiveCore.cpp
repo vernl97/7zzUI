@@ -707,18 +707,16 @@ Z7_COM7F_IMF(CExtractCallback::PrepareOperation(const wchar_t *name, Int32 isFol
     COM_TRY_BEGIN
     UNUSED_VAR(position)
     askMode_ = askExtractMode;
-    if (askExtractMode == NArchive::NExtract::NAskMode::kSkip) {
-        // Solid blocks walk skipped entries one by one. They report no
-        // progress and are not counted, but cancellation must stay prompt.
-        return PollControl();
-    }
     if (name) {
         AssignTextFromWide(state_.currentPath, name);
     } else {
         state_.currentPath.clear();
     }
     state_.currentIsDirectory = (isFolder != 0);
-    return Report();
+    // Solid blocks walk the entries nobody asked for one by one. They send no
+    // snapshot, but the path is kept: in a damaged block they fail too, and
+    // the failure is reported under it.
+    return askExtractMode == NArchive::NExtract::NAskMode::kSkip ? PollControl() : Report();
     COM_TRY_END
 }
 

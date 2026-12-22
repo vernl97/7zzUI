@@ -7,6 +7,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <limits>
 #include <memory>
 
 NSErrorDomain const SZKErrorDomain = @"SevenZipKitErrorDomain";
@@ -140,37 +141,28 @@ szk::ProgressHandler SZKMakeProgressHandler(SZKProgressHandler handler)
     if (!handler) {
         return {};
     }
-    struct Gate {
-        std::atomic<std::int64_t> lastNanoseconds{0};
-        std::atomic<std::uint64_t> lastCompletedBytes{0};
-        std::atomic<bool> hasSnapshot{false};
-    };
-    auto gate = std::make_shared<Gate>();
-    constexpr std::int64_t kSnapshotIntervalNanoseconds = 50 * 1000 * 1000;
-    constexpr std::uint64_t kSnapshotByteStep = 16ULL << 20;
+    // Fifteen a second, whatever the speed: each one redraws a row. This is
+    // the only throttle there is, so the last snapshot is never dropped.
+    constexpr std::int64_t kSnapshotIntervalNanoseconds = 66'666'667;
+    constexpr std::int64_t kNever = std::numeric_limits<std::int64_t>::min();
+    auto lastSnapshot = std::make_shared<std::atomic<std::int64_t>>(kNever);
 
     auto control = [handler]() {
         return handler(SZKControlProgress()) != NO;
     };
-    auto report = [handler, gate](const szk::Progress &state, bool isFinal) {
+    auto report = [handler, lastSnapshot](const szk::Progress &state, bool isFinal) {
         const auto now = std::chrono::duration_cast<std::chrono::nanoseconds>(
             std::chrono::steady_clock::now().time_since_epoch()).count();
-        const auto lastBytes = gate->lastCompletedBytes.load(std::memory_order_relaxed);
-        const bool bytesAdvanced = state.completedBytes >= lastBytes + kSnapshotByteStep;
-        bool due = isFinal;
-        if (!due) {
-            const bool hadSnapshot = gate->hasSnapshot.load(std::memory_order_relaxed);
-            const auto last = gate->lastNanoseconds.load(std::memory_order_relaxed);
-            if (!hadSnapshot || now - last >= kSnapshotIntervalNanoseconds || bytesAdvanced) {
-                due = true;
+        auto last = lastSnapshot->load(std::memory_order_relaxed);
+        if (!isFinal) {
+            if (last != kNever && now - last < kSnapshotIntervalNanoseconds) {
+                return true;
+            }
+            // Encoders report from several threads: one of them sends it.
+            if (!lastSnapshot->compare_exchange_strong(last, now, std::memory_order_relaxed)) {
+                return true;
             }
         }
-        if (!due) {
-            return true;
-        }
-        gate->hasSnapshot.store(true, std::memory_order_relaxed);
-        gate->lastNanoseconds.store(now, std::memory_order_relaxed);
-        gate->lastCompletedBytes.store(state.completedBytes, std::memory_order_relaxed);
         @autoreleasepool {
             // Snapshots are rare now, but still keep a pool around each one so
             // a long operation does not accumulate SZKProgress objects.

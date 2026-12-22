@@ -172,7 +172,14 @@ final class ArchiveCancellationTests: XCTestCase {
             try await archive.extract(
                 to: destination, overwrite: .autoRename, pauseGate: gate,
                 onProgress: { progress in
-                    if progress.completedBytes > 16 << 20, halfway.signal() { gate.pause() }
+                    // Past everything but the big file, so inside it. Until
+                    // then, wait longer than snapshots are apart: the next
+                    // checkpoint then sends one, however fast the disk is.
+                    if progress.completedBytes > 4096 {
+                        if halfway.signal() { gate.pause() }
+                    } else {
+                        Thread.sleep(forTimeInterval: 0.08)
+                    }
                 })
         }
         let reachedTheMiddle = await halfway.wait()
