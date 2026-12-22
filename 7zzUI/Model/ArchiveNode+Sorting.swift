@@ -46,14 +46,51 @@ nonisolated extension ArchiveNode {
             return stringComparison(
                 for: comparator, value: { $0.method }, makeNode: { sentinel(name: "x", path: "x", method: $0) })
         }
+        if comparator.keyPath == \ArchiveNode.kindDescription {
+            return kindComparison(for: comparator)
+        }
         if let hit = branch(\ArchiveNode.sortSize, { $0.sortSize }) { return hit }
         if let hit = branch(\ArchiveNode.sortPackedSize, { $0.sortPackedSize }) { return hit }
         if let hit = branch(\ArchiveNode.sortRatio, { $0.sortRatio }) { return hit }
         if let hit = branch(\ArchiveNode.sortModified, { $0.sortModified }) { return hit }
         if let hit = branch(\ArchiveNode.sortChecksum, { $0.sortChecksum }) { return hit }
         if let hit = branch(\ArchiveNode.sortPermissions, { $0.sortPermissions }) { return hit }
-        // Anything else (optionals, kind descriptions): its own comparison.
+        // Anything else (optionals): its own comparison.
         return { comparator.compare($0, $1) }
+    }
+
+    /// Kind descriptions are synthesised from the extension through a locked
+    /// cache, so the selected kind comparator is recognised by equality and
+    /// resolved through a per-sort extension table: one cache lookup per
+    /// extension, never per comparison.
+    private static func kindComparison(
+        for comparator: KeyPathComparator<ArchiveNode>
+    ) -> (ArchiveNode, ArchiveNode) -> ComparisonResult {
+        let forward = KeyPathComparator(\ArchiveNode.kindDescription, comparator: .localizedStandard)
+        let reverse = KeyPathComparator(
+            \ArchiveNode.kindDescription, comparator: .localizedStandard, order: .reverse)
+        guard comparator == forward || comparator == reverse else {
+            return { comparator.compare($0, $1) }
+        }
+        let isReverse = comparator == reverse
+        var kindsByExtension: [String: String] = [:]
+        func kind(of node: ArchiveNode) -> String {
+            if node.isDirectory || node.isSymbolicLink { return node.kindDescription }
+            let ext = node.lowercasedFileExtension
+            if ext.isEmpty { return node.kindDescription }
+            if let cached = kindsByExtension[ext] { return cached }
+            let kind = node.kindDescription
+            kindsByExtension[ext] = kind
+            return kind
+        }
+        return { a, b in
+            let kindA = kind(of: a)
+            let kindB = kind(of: b)
+            let result = finderCompare(kindA, kindB) {
+                kindA.localizedStandardCompare(kindB)
+            }
+            return applyingOrder(isReverse, result)
+        }
     }
 
     /// String-key-path comparison. Foundation does not expose which string

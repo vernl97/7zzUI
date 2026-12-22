@@ -223,7 +223,9 @@ struct BrowserTable: View {
         }
         .overlay {
             if browser.isShowingMatches, browser.matches.isEmpty {
-                if browser.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                if browser.isSearching {
+                    EmptyView()
+                } else if browser.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     BrowserEmptyFilter(browser: browser)
                 } else {
                     BrowserEmptySearch()

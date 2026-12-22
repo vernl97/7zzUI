@@ -4,24 +4,42 @@ import SevenZipKit
 nonisolated extension ArchiveTree {
     // MARK: - Sorting
     /// Reorders every level in place; folders stay above files (no filtered copies).
+    /// Main actor only when the tree is shared: for a background sort, capture
+    /// `sortSnapshot()`, sort that value, then `apply(_:)` the plan here.
     mutating func sort(using comparators: [KeyPathComparator<ArchiveNode>]) {
-        let lessThan = ArchiveNode.makeLessThan(comparators: comparators)
-        func foldersFirst(_ a: ArchiveNode, _ b: ArchiveNode) -> Bool {
-            a.isDirectory != b.isDirectory ? a.isDirectory : lessThan(a, b)
+        apply(sortSnapshot().sorted(using: comparators))
+    }
+
+    func isSorted(by comparators: [KeyPathComparator<ArchiveNode>]) -> Bool {
+        rootOrder == comparators && childOrder.comparators == comparators
+    }
+
+    /// Copies every multi-child child list as a value so sorting never touches
+    /// the live nodes off the actor that owns them.
+    func sortSnapshot() -> ArchiveTreeSortSnapshot {
+        var childrenByFolder: [Int: [ArchiveNode]] = [:]
+        for node in allNodes where node.isDirectory && node.children.count > 1 {
+            childrenByFolder[node.id] = node.children
         }
-        // Stored order is often already sorted; the adjacent check exits at the first inversion.
-        func sortChildren(_ kids: inout [ArchiveNode]) {
-            if kids.count > 1, !kids.indices.dropFirst().allSatisfy({ !foldersFirst(kids[$0], kids[$0 - 1]) }) {
-                kids.sort(by: foldersFirst)
-            }
-        }
-        var childTotal = roots.count
+        return ArchiveTreeSortSnapshot(roots: roots, childrenByFolder: childrenByFolder)
+    }
+
+    /// Writes a completed sort plan back onto the live nodes. Call on the actor
+    /// that owns the tree, after checking the plan still belongs to the order.
+    mutating func apply(_ plan: ArchiveTreeSortPlan) {
+        var childTotal = plan.roots.count
         for node in allNodes where node.isDirectory {
-            childTotal += node.children.count
-            sortChildren(&node.children)
+            guard let children = plan.childrenByFolder[node.id] else {
+                childTotal += node.children.count
+                continue
+            }
+            childTotal += children.count
+            node.children = children
         }
-        sortChildren(&roots)
-        assert(childTotal == allNodes.count, "ArchiveTree.sort(using:); sorting must never drop a node")
+        roots = plan.roots
+        rootOrder = plan.comparators
+        childOrder.comparators = plan.comparators
+        assert(childTotal == allNodes.count, "ArchiveTree.apply(_:); sorting must never drop a node")
     }
 
     // MARK: - Searching
@@ -106,4 +124,40 @@ nonisolated extension ArchiveTree {
         assert(files <= fileCount && bytes <= totalSize, "ArchiveTree.summary(of:); selection exceeds archive")
         return (files, bytes)
     }
+}
+
+/// A read-only copy of the tree's child lists, captured where the tree lives.
+nonisolated struct ArchiveTreeSortSnapshot: Sendable {
+    let roots: [ArchiveNode]
+    let childrenByFolder: [Int: [ArchiveNode]]
+
+    /// Sorts the copied lists off the main actor; shared nodes are never touched.
+    func sorted(using comparators: [KeyPathComparator<ArchiveNode>]) -> ArchiveTreeSortPlan {
+        let lessThan = ArchiveNode.makeLessThan(comparators: comparators)
+        func foldersFirst(_ a: ArchiveNode, _ b: ArchiveNode) -> Bool {
+            a.isDirectory != b.isDirectory ? a.isDirectory : lessThan(a, b)
+        }
+        // Stored order is often already sorted; the adjacent check exits at the first inversion.
+        func sortedChildren(_ kids: [ArchiveNode]) -> [ArchiveNode] {
+            guard
+                kids.count > 1,
+                !kids.indices.dropFirst().allSatisfy({ !foldersFirst(kids[$0], kids[$0 - 1]) })
+            else { return kids }
+            return kids.sorted(by: foldersFirst)
+        }
+        var sortedByFolder: [Int: [ArchiveNode]] = [:]
+        sortedByFolder.reserveCapacity(childrenByFolder.count)
+        for (id, kids) in childrenByFolder {
+            sortedByFolder[id] = sortedChildren(kids)
+        }
+        return ArchiveTreeSortPlan(
+            comparators: comparators, roots: sortedChildren(roots), childrenByFolder: sortedByFolder)
+    }
+}
+
+/// The child order a sort produced, ready to apply on the owner's actor.
+nonisolated struct ArchiveTreeSortPlan: Sendable {
+    let comparators: [KeyPathComparator<ArchiveNode>]
+    let roots: [ArchiveNode]
+    let childrenByFolder: [Int: [ArchiveNode]]
 }

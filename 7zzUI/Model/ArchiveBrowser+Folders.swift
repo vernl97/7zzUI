@@ -46,6 +46,7 @@ extension ArchiveBrowser {
     func push(_ level: Level) {
         levels.append(level)
         selection = []
+        ensureCurrentLevelSorted()
         refreshMatches()
     }
 
@@ -58,6 +59,7 @@ extension ArchiveBrowser {
         }
         levels.removeSubrange((position + 1)...)
         selection = []
+        ensureCurrentLevelSorted()
         refreshMatches()
     }
 

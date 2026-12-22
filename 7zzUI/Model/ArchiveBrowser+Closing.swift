@@ -19,6 +19,7 @@ extension ArchiveBrowser {
     func close() {
         activities.forEach { $0.cancel() }
         passwordPrompt?.cancel()
+        cancelPendingWork()
         previewURL = nil
         undoManager?.removeAllActions(withTarget: self)
         isClosing = true
