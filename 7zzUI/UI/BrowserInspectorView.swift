@@ -19,8 +19,7 @@ struct BrowserInspectorView: View {
     // Memoised `NSWorkspace` archive icon. Activity/progress redraws must
     // not re-ask Launch Services for it; it is refreshed only when the
     // level or URL it was computed for actually changes (see
-    // `refreshInspectorCache()`). The selection summary lives on the
-    // browser, already cached for every selection and levels change.
+    // `refreshInspectorCache()`).
     @State private var archiveIcon: NSImage?
     @State private var archiveIconLevelID: ArchiveBrowser.Level.ID?
     @State private var archiveIconURL: URL?
@@ -47,7 +46,6 @@ struct BrowserInspectorView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .onAppear { refreshInspectorCache() }
-        .onChange(of: browser.selection) { _, _ in refreshInspectorCache() }
         .onChange(of: browser.current?.id) { _, _ in refreshInspectorCache() }
         .onChange(of: browser.url) { _, _ in refreshInspectorCache() }
     }

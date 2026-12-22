@@ -15,23 +15,26 @@ import SevenZipKit
 extension ArchiveBrowser {
     // MARK: - Extracting
 
-    /// Recomputes the cached selection totals and extract summary. Called
-    /// from the `selection` and `levels` observers, so edits, undo and level
-    /// changes all refresh what the toolbar, status bar and inspector show.
-    func updateSelectionSummaryCache() {
-        guard let level = current else {
-            selectionSummary = (0, 0)
-            extractionSummary = ""
-            return
-        }
-        if selection.isEmpty {
-            selectionSummary = (0, 0)
-            extractionSummary = String(localized: "Everything in “\(level.title)”")
-            return
-        }
+    /// Files and bytes the selection covers. The toolbar, status bar and
+    /// Inspector all show it, so the tree is walked once per change, by
+    /// whichever asks first: a level change sets the levels and then clears
+    /// the selection, and nothing is worked out for the state in between.
+    var selectionSummary: (files: Int, bytes: UInt64) {
+        guard !selection.isEmpty, let level = current else { return (0, 0) }
+        if let cachedSelectionSummary { return cachedSelectionSummary }
         let summary = level.tree.summary(of: selection)
-        selectionSummary = (summary.files, summary.bytes)
-        extractionSummary = "\(Display.count(UInt64(summary.files), .file)), \(Display.bytes(summary.bytes))"
+        cachedSelectionSummary = summary
+        return summary
+    }
+
+    /// What "Extract" would take: the selection, or everything.
+    var extractionSummary: String {
+        guard let level = current else { return "" }
+        if selection.isEmpty {
+            return String(localized: "Everything in “\(level.title)”")
+        }
+        let (files, bytes) = selectionSummary
+        return "\(Display.count(UInt64(files), .file)), \(Display.bytes(bytes))"
     }
 
     /// Queues the selection — or the whole archive when nothing is selected

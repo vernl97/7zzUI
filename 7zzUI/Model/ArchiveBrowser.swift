@@ -56,7 +56,7 @@ final class ArchiveBrowser {
         didSet {
             recordVisit(leaving: oldValue)
             updateFolderTrailCache()
-            updateSelectionSummaryCache()
+            cachedSelectionSummary = nil
         }
     }
     /// Where Back and Forward go: whole stacks, as Finder keeps whole
@@ -69,14 +69,12 @@ final class ArchiveBrowser {
     var phase: Phase = .opening
 
     var selection: Set<ArchiveNode.ID> = [] {
-        didSet { updateSelectionSummaryCache() }
+        didSet { cachedSelectionSummary = nil }
     }
-    /// Files and bytes the selection covers, kept current by
-    /// `updateSelectionSummaryCache()` on every selection or levels change.
-    var selectionSummary: (files: Int, bytes: UInt64) = (0, 0)
-    /// The formatted tooltip and status line for Extract, cached alongside
-    /// `selectionSummary` so views never walk the tree while rendering.
-    var extractionSummary = ""
+    /// What `selectionSummary` last worked out, until the selection or the
+    /// levels change. Ignored by Observation: `selectionSummary` reads both
+    /// of those itself, so the views showing it redraw when they change.
+    @ObservationIgnored var cachedSelectionSummary: (files: Int, bytes: UInt64)?
     var sortOrder: [KeyPathComparator<ArchiveNode>] = [
         KeyPathComparator(\ArchiveNode.name, comparator: .localizedStandard)
     ]

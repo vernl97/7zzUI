@@ -44,7 +44,7 @@ struct BrowserContent: View {
             onIncreaseIconSize: { increaseIconSize() },
             onOpen: { ids in open(ids) },
             onExtract: { chooseDestinationAndExtract() },
-            onAddFiles: { chooseFilesToAdd(to: addTarget, named: addTargetName) },
+            onAddFiles: { chooseFilesToAdd(to: browser.addTarget, named: browser.addTargetName) },
             inlineRenamingID: $inlineRenamingID,
             inlineRenamingLevelID: $inlineRenamingLevelID,
             hoveredDropTarget: $hoveredDropTarget
@@ -63,7 +63,7 @@ struct BrowserContent: View {
                 browser: browser,
                 showInspector: $showInspector,
                 onExtract: { chooseDestinationAndExtract() },
-                onAddFiles: { chooseFilesToAdd(to: addTarget, named: addTargetName) })
+                onAddFiles: { chooseFilesToAdd(to: browser.addTarget, named: browser.addTargetName) })
         }
         .sheet(item: $renaming) { node in
             RenameSheet(browser: browser, node: node)
@@ -85,10 +85,10 @@ struct BrowserContent: View {
                 canDecreaseIconSize: clampedIconSize > (Self.iconSizes.first ?? 16),
                 canResetIconSize: clampedIconSize != 16,
                 onOpenSelection: { open(browser.selection) },
-                onAddFiles: { chooseFilesToAdd(to: addTarget, named: addTargetName) },
+                onAddFiles: { chooseFilesToAdd(to: browser.addTarget, named: browser.addTargetName) },
                 onNewFolder: {
                     Task {
-                        if let node = await browser.createFolder(in: addTarget) {
+                        if let node = await browser.createFolder(in: browser.addTarget) {
                             inlineRenamingLevelID = browser.current?.id
                             inlineRenamingID = node.id
                         }
@@ -132,23 +132,6 @@ struct BrowserContent: View {
             // the next look does not inherit a stale list.
             if url == nil { browser.previewURLs = [] }
         }
-    }
-
-    /// Where a drop, or Add Files…, puts things: into the one selected
-    /// folder, or next to the one selected file, or the open folder.
-    private var addTarget: ArchiveNode? {
-        guard browser.selection.count == 1, let id = browser.selection.first,
-            let node = browser.current?.tree.node(id)
-        else { return browser.currentFolder }
-        return node
-    }
-
-    private var addTargetName: String {
-        guard let target = addTarget else { return String(localized: "the top of the archive") }
-        let folder = target.isDirectory ? target.path : (target.path as NSString).deletingLastPathComponent
-        return folder.isEmpty
-            ? String(localized: "the top of the archive")
-            : "“\((folder as NSString).lastPathComponent)”"
     }
 
     /// Double-click: into a folder, into a nested archive, or a look at a

@@ -6,7 +6,6 @@
 //  front, extraction as the primary action, and the rest customizable.
 //
 
-import Foundation
 import SevenZipCore
 import SwiftUI
 
@@ -142,16 +141,6 @@ private struct AddFilesToolbarButton: View {
             .disabled(!browser.canEdit)
             .help(
                 browser.editBlockedReason.map { String(localized: "Cannot change this archive: \($0)") }
-                    ?? String(localized: "Add files to \(addTargetName)"))
-    }
-
-    private var addTargetName: String {
-        guard browser.selection.count == 1, let id = browser.selection.first,
-            let node = browser.current?.tree.node(id)
-        else { return String(localized: "the top of the archive") }
-        let folder = node.isDirectory ? node.path : (node.path as NSString).deletingLastPathComponent
-        return folder.isEmpty
-            ? String(localized: "the top of the archive")
-            : "“\((folder as NSString).lastPathComponent)”"
+                    ?? String(localized: "Add files to \(browser.addTargetName)"))
     }
 }

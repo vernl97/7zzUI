@@ -143,6 +143,63 @@ final class ArchiveBrowserSelectionSummaryTests: XCTestCase {
         browser.close()
     }
 
+    func testTheTreeIsWalkedOncePerChangeAndOnlyWhenAsked() async throws {
+        let browser = try await open(try await make("tree.7z", from: [fixtures.tree]))
+        let tree = try XCTUnwrap(browser.current?.tree)
+        let sub = try XCTUnwrap(tree.allNodes.first { $0.path == "tree/sub" })
+        let hello = try XCTUnwrap(tree.allNodes.first { $0.path == "tree/hello.txt" })
+
+        browser.selection = [sub.id, hello.id]
+        XCTAssertNil(browser.cachedSelectionSummary, "nothing is worked out until something shows it")
+        _ = browser.extractionSummary
+        XCTAssertNotNil(browser.cachedSelectionSummary)
+        // A value no walk would give: getting it back means there was none.
+        browser.cachedSelectionSummary = (files: 77, bytes: 0)
+        XCTAssertEqual(browser.selectionSummary.files, 77)
+        XCTAssertTrue(browser.extractionSummary.contains("77"), browser.extractionSummary)
+
+        browser.selection = [hello.id]
+        XCTAssertEqual(browser.selectionSummary.files, 1)
+        browser.close()
+    }
+
+    func testWhatShowsTheSummaryIsToldWhenItChanges() async throws {
+        let browser = try await open(try await make("tree.7z", from: [fixtures.tree]))
+        let hello = try XCTUnwrap(browser.current?.tree.allNodes.first { $0.path == "tree/hello.txt" })
+        var changes = 0
+        func track() {
+            withObservationTracking {
+                _ = browser.selectionSummary
+            } onChange: {
+                MainActor.assumeIsolated { changes += 1 }
+            }
+        }
+        track()
+        browser.selection = [hello.id]
+        XCTAssertEqual(changes, 1, "from nothing selected")
+        track()
+        browser.selection = []
+        XCTAssertEqual(changes, 2, "from a cached summary")
+        browser.close()
+    }
+
+    func testAddedFilesGoWhereTheirNameSays() async throws {
+        let browser = try await open(try await make("tree.zip", from: [fixtures.tree]))
+        let tree = try XCTUnwrap(browser.current?.tree)
+        let root = try XCTUnwrap(tree.allNodes.first { $0.path == "tree" })
+        let sub = try XCTUnwrap(tree.allNodes.first { $0.path == "tree/sub" })
+        let top = String(localized: "the top of the archive")
+        XCTAssertNil(browser.addTarget)
+        XCTAssertEqual(browser.addTargetName, top)
+
+        browser.enter(root)
+        XCTAssertEqual(browser.addTarget?.id, root.id, "nothing selected: the open folder")
+        XCTAssertEqual(browser.addTargetName, "“tree”")
+        browser.selection = [sub.id]
+        XCTAssertEqual(browser.addTargetName, "“sub”")
+        browser.close()
+    }
+
     // MARK: - Helpers
 
     private func open(_ url: URL) async throws -> ArchiveBrowser {
