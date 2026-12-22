@@ -294,6 +294,17 @@ class FactoryBatchAndLifecycleTests(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertEqual(json.loads(buf.getvalue())["ticket_id"], "t1")
 
+    def test_default_lock_and_state_files_are_scoped_per_repo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo_a = Path(tmp) / "repo-a"
+            repo_b = Path(tmp) / "repo-b"
+            paths_a = factory.FactoryPaths(repo_root=repo_a)
+            paths_b = factory.FactoryPaths(repo_root=repo_b)
+            self.assertEqual(paths_a.default_lock_file, paths_a.runs_dir / "factory.lock")
+            self.assertEqual(paths_a.default_state_file, paths_a.runs_dir / "swarm_status.json")
+            self.assertNotEqual(paths_a.default_lock_file, paths_b.default_lock_file)
+            self.assertNotEqual(paths_a.default_state_file, paths_b.default_state_file)
+
 
 if __name__ == "__main__":
     unittest.main()

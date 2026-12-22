@@ -64,7 +64,33 @@ def _read_json_safe(path: Path) -> dict | None:
         return None
 
 
-def _discover_latest_swarm_state(state_file: Path) -> dict | None:
+def _state_belongs_to_roots(state: dict, allowed_roots: list[Path]) -> bool:
+    resolved_roots: list[Path] = []
+    for root in allowed_roots:
+        try:
+            resolved_roots.append(root.resolve())
+        except OSError:
+            continue
+    if not resolved_roots:
+        return False
+    for key in ("log_dir", "state_file"):
+        raw = state.get(key)
+        if not raw:
+            continue
+        try:
+            candidate = Path(str(raw)).resolve()
+        except OSError:
+            continue
+        for root in resolved_roots:
+            if candidate.is_relative_to(root):
+                return True
+    return False
+
+
+def _discover_latest_swarm_state(
+    state_file: Path,
+    allowed_roots: list[Path] | None = None,
+) -> dict | None:
     state = _read_json_safe(state_file)
     if state is not None and not _swarm_process_gone(state):
         return state
@@ -76,10 +102,13 @@ def _discover_latest_swarm_state(state_file: Path) -> dict | None:
         key=lambda p: p.stat().st_mtime if p.exists() else 0.0,
         reverse=True,
     )
-    for cand in candidates[:5]:
+    for cand in candidates[:50]:
         data = _read_json_safe(cand)
-        if data is not None:
-            return data
+        if data is None:
+            continue
+        if allowed_roots is not None and not _state_belongs_to_roots(data, allowed_roots):
+            continue
+        return data
     return None
 
 
@@ -116,7 +145,10 @@ def _swarm_process_gone(state: dict) -> bool:
     return False
 
 
-def _discover_swarm_states(state_file: Path) -> list[dict]:
+def _discover_swarm_states(
+    state_file: Path,
+    allowed_roots: list[Path] | None = None,
+) -> list[dict]:
     """All live (or just-finished) swarm states, oldest first.
 
     Includes the main state file and any per-ticket siblings. Falls back to
@@ -135,7 +167,7 @@ def _discover_swarm_states(state_file: Path) -> list[dict]:
             continue
         states.append(data)
     if not states:
-        latest = _discover_latest_swarm_state(state_file)
+        latest = _discover_latest_swarm_state(state_file, allowed_roots=allowed_roots)
         return [latest] if latest is not None else []
     if len(states) > 1:
         # With per-ticket files present, drop a finished main file from an old run.
@@ -206,6 +238,9 @@ class DashboardContext:
                 self._active_proc = None
                 return False
             return True
+
+    def _swarm_roots(self) -> list[Path]:
+        return [self.paths.runs_dir, self.paths.repo_root]
 
     def _allowed_log_roots(self, swarm_state: dict | None = None) -> list[Path]:
         roots: list[Path] = [self.paths.runs_dir, Path("/tmp/swarm_logs")]
@@ -320,7 +355,7 @@ class DashboardContext:
         config = self.load_config()
         lock_info = factory.active_lock_info(self.lock_file)
         swarms: list[dict] = []
-        for swarm_state in _discover_swarm_states(self.state_file):
+        for swarm_state in _discover_swarm_states(self.state_file, allowed_roots=self._swarm_roots()):
             summary = dict(swarm_state)
             # A swarm under a live factory lock is busy, not stale: planners and
             # reviewers are often silent for minutes.
@@ -419,7 +454,7 @@ class DashboardContext:
                 wave_error = str(exc)
 
         logs: list[dict] = []
-        swarm_state = _discover_latest_swarm_state(self.state_file)
+        swarm_state = _discover_latest_swarm_state(self.state_file, allowed_roots=self._swarm_roots())
         log_dirs: list[Path] = []
         if packet and packet.get("log_dir"):
             log_dirs.append(Path(str(packet["log_dir"])))
@@ -505,7 +540,7 @@ class DashboardContext:
         if not raw_path:
             raise ValueError("missing 'path' query parameter")
         target = Path(raw_path)
-        swarm_state = _discover_latest_swarm_state(self.state_file)
+        swarm_state = _discover_latest_swarm_state(self.state_file, allowed_roots=self._swarm_roots())
         if not self._is_path_allowed(target, swarm_state):
             raise PermissionError("log path is outside allowed factory log directories")
         resolved = target.resolve()
@@ -950,6 +985,15 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
 
 
+def resolve_dashboard_port(cli_port: int | None, config: dict) -> int:
+    if cli_port is not None:
+        return cli_port
+    raw = config.get("dashboard_port")
+    if isinstance(raw, int) and not isinstance(raw, bool) and raw > 0:
+        return raw
+    return DEFAULT_PORT
+
+
 def create_server(
     ctx: DashboardContext,
     host: str = DEFAULT_HOST,
@@ -963,10 +1007,23 @@ def main(argv: list[str] | None = None) -> int:
         description="Local web dashboard for the Loadout Software Factory."
     )
     parser.add_argument("--host", default=DEFAULT_HOST, help="Bind address (default: 127.0.0.1)")
-    parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="Bind port (default: 7420)")
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=None,
+        help="Bind port (defaults to config dashboard_port or 7420)",
+    )
     parser.add_argument("--repo", help="Repository root (defaults to git toplevel)")
-    parser.add_argument("--lock-file", default=factory.DEFAULT_LOCK_FILE, help="Factory lockfile path")
-    parser.add_argument("--state-file", default=factory.DEFAULT_STATE_FILE, help="Live swarm state file")
+    parser.add_argument(
+        "--lock-file",
+        default=None,
+        help="Factory lockfile path (defaults to <runs-dir>/factory.lock)",
+    )
+    parser.add_argument(
+        "--state-file",
+        default=None,
+        help="Live swarm state file (defaults to <runs-dir>/swarm_status.json)",
+    )
     parser.add_argument("--worktree-root", help="Optional override for ticket worktrees")
     parser.add_argument("--runs-dir", help="Optional override for batch runs directory")
     parser.add_argument("--open", action="store_true", help="Open dashboard URL in the default browser")
@@ -979,15 +1036,20 @@ def main(argv: list[str] | None = None) -> int:
         runs_root=Path(args.runs_dir).resolve() if args.runs_dir else None,
     )
     paths.ensure_dirs()
+    config = factory.load_config(paths.config_file) if paths.config_file.is_file() else {}
+    port = resolve_dashboard_port(args.port, config)
+    lock_file = Path(args.lock_file) if args.lock_file else paths.default_lock_file
+    state_file = Path(args.state_file) if args.state_file else paths.default_state_file
     ctx = DashboardContext(
         paths=paths,
-        lock_file=Path(args.lock_file),
-        state_file=Path(args.state_file),
+        lock_file=lock_file,
+        state_file=state_file,
     )
-    server = create_server(ctx, args.host, args.port)
+    server = create_server(ctx, args.host, port)
     actual_host, actual_port = server.server_address
     url = f"http://{actual_host}:{actual_port}"
-    print(f"Loadout Factory Dashboard listening on {url}", flush=True)
+    factory_name = str(config.get("name") or repo_root.name)
+    print(f"{factory_name} Factory Dashboard listening on {url}", flush=True)
     if args.open:
         threading.Timer(0.25, lambda: webbrowser.open(url)).start()
     try:

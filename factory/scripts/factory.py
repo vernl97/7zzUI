@@ -99,6 +99,14 @@ class FactoryPaths:
     def worktrees_dir(self) -> Path:
         return self.worktree_root or (self.factory_dir / "worktrees")
 
+    @property
+    def default_lock_file(self) -> Path:
+        return self.runs_dir / "factory.lock"
+
+    @property
+    def default_state_file(self) -> Path:
+        return self.runs_dir / "swarm_status.json"
+
     def ensure_dirs(self) -> None:
         for directory in (
             self.queue_dir,
@@ -1222,6 +1230,9 @@ def _cmd_run(args: argparse.Namespace) -> int:
         report_path.write_text(report)
         return report_path
 
+    base_state_file = args.state_file or str(paths.default_state_file)
+    lock_file = Path(args.lock_file) if args.lock_file else paths.default_lock_file
+
     def process_one(ticket_path: Path, ticket_id: str) -> dict:
         outcome = process_ticket(
             ticket_path,
@@ -1229,7 +1240,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
             paths,
             batch_run_dir,
             base_branch,
-            state_file=ticket_state_file(args.state_file, ticket_id, parallel > 1),
+            state_file=ticket_state_file(base_state_file, ticket_id, parallel > 1),
             dry_run=args.dry_run,
         )
         if auto_t4 and not args.dry_run and outcome.get("status") == "ready" and not STOP_EVENT.is_set():
@@ -1362,7 +1373,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         for sig in (signal.SIGINT, signal.SIGTERM):
             previous[sig] = signal.signal(sig, _on_signal)
     try:
-        with FactoryLock(Path(args.lock_file)):
+        with FactoryLock(lock_file):
             return _run_loop()
     except RuntimeError as exc:
         print(f"Error: {exc}", file=sys.stderr)
@@ -1462,7 +1473,8 @@ def _cmd_t4(args: argparse.Namespace) -> int:
 def _cmd_status(args: argparse.Namespace) -> int:
     repo_root = Path(args.repo).resolve() if args.repo else detect_repo_root()
     paths = FactoryPaths(repo_root=repo_root)
-    lock = active_lock_info(Path(args.lock_file))
+    lock_file = Path(args.lock_file) if args.lock_file else paths.default_lock_file
+    lock = active_lock_info(lock_file)
     print(f"factory lock: active PID {lock['pid']}" if lock else "factory lock: idle")
     for label, directory in (
         ("queue", paths.queue_dir),
@@ -1648,7 +1660,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--repo", help="Repository root (defaults to git toplevel)")
     parser.add_argument(
-        "--lock-file", default=DEFAULT_LOCK_FILE, help="Exclusive lockfile path"
+        "--lock-file",
+        default=None,
+        help="Exclusive lockfile path (defaults to <runs-dir>/factory.lock)",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -1661,7 +1675,11 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--worktree-root", help="Directory for ticket worktrees")
     p_run.add_argument("--runs-dir", help="Directory for batch run logs and morning reports")
     p_run.add_argument("--base-branch", help="Base git branch (defaults to config base_branch)")
-    p_run.add_argument("--state-file", default=DEFAULT_STATE_FILE, help="Live swarm state file for watch.py")
+    p_run.add_argument(
+        "--state-file",
+        default=None,
+        help="Live swarm state file (defaults to <runs-dir>/swarm_status.json)",
+    )
     p_run.add_argument("--dry-run", action="store_true", help="Validate and print swarm commands without executing")
     p_run.add_argument(
         "--parallel-tickets",

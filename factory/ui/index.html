@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Loadout Software Factory</title>
+<title>Software Factory</title>
 <style>
   :root {
     --bg: #0d0f14;
@@ -365,7 +365,7 @@
   <header class="topbar">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true"></span>
-      <h1>Loadout Software Factory</h1>
+      <h1 id="brand-title">Software Factory</h1>
     </div>
     <div class="topmeta">
       <span id="conn-pill" class="status"><span class="dot"></span>Connecting</span>
@@ -638,6 +638,10 @@ async function api(url, opts = {}) {
 
 function renderHeader(state) {
   const cfg = state.config || {};
+  const brandName = cfg.name ? `${cfg.name} Software Factory` : 'Software Factory';
+  document.title = brandName;
+  const brandEl = document.getElementById('brand-title');
+  if (brandEl) brandEl.textContent = brandName;
   document.getElementById('model-pill').textContent = (cfg.default_model || 'deepseek-v4.1-flash').split('/').pop();
   document.getElementById('branch-pill').textContent = cfg.base_branch || 'develop';
   const lockPill = document.getElementById('lock-pill');

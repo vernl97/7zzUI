@@ -1,5 +1,6 @@
 {
   "name": "7zzui",
+  "dashboard_port": 7421,
   "default_model": "opencode-go/deepseek-v4.1-flash",
   "base_branch": "develop",
   "pre_verify": "make format",

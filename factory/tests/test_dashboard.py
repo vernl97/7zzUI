@@ -11,6 +11,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -107,7 +108,8 @@ class DashboardServerTests(unittest.TestCase):
     def test_index_and_state_and_reports(self):
         code, html = _http(f"{self.base}/")
         self.assertEqual(code, 200)
-        self.assertIn("Loadout Software Factory", html)
+        self.assertIn("Software Factory", html)
+        self.assertIn('id="brand-title"', html)
         self.assertIn("/api/stream", html)
         self.assertIn('id="wo-title"', html)
         self.assertIn('id="wo-brief"', html)
@@ -336,6 +338,66 @@ class SwarmStateDiscoveryTests(unittest.TestCase):
             )
             states = dashboard._discover_swarm_states(base)
             self.assertEqual([s["run_id"] for s in states], ["live"])
+
+    def test_resolve_dashboard_port_precedence(self):
+        self.assertEqual(dashboard.resolve_dashboard_port(None, {}), dashboard.DEFAULT_PORT)
+        self.assertEqual(dashboard.resolve_dashboard_port(None, {"dashboard_port": 7421}), 7421)
+        self.assertEqual(dashboard.resolve_dashboard_port(7500, {"dashboard_port": 7421}), 7500)
+
+    def test_registry_fallback_filters_by_repo_roots(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            reg = Path(tmp) / "registry"
+            runs_dir = reg / "runs"
+            runs_dir.mkdir(parents=True)
+            repo_a_runs = Path(tmp) / "repo-a" / "factory" / "runs"
+            repo_b_runs = Path(tmp) / "repo-b" / "factory" / "runs"
+            repo_a_runs.mkdir(parents=True)
+            repo_b_runs.mkdir(parents=True)
+
+            run_a = runs_dir / "run-a.json"
+            run_a.write_text(json.dumps({
+                "run_id": "a-run",
+                "log_dir": str(repo_a_runs / "batch-1" / "t1"),
+                "state_file": str(repo_a_runs / "swarm_status.json"),
+                "workers": {},
+            }))
+            os.utime(run_a, (1000, 1000))
+
+            run_b = runs_dir / "run-b.json"
+            run_b.write_text(json.dumps({
+                "run_id": "b-run",
+                "log_dir": str(repo_b_runs / "batch-2" / "t2"),
+                "state_file": str(repo_b_runs / "swarm_status.json"),
+                "workers": {},
+            }))
+            os.utime(run_b, (2000, 2000))
+
+            missing_state = repo_a_runs / "swarm_status.json"
+            with mock.patch.dict(os.environ, {"SWARM_REGISTRY_DIR": str(reg)}):
+                latest = dashboard._discover_latest_swarm_state(
+                    missing_state, allowed_roots=[repo_a_runs]
+                )
+                self.assertIsNotNone(latest)
+                self.assertEqual(latest["run_id"], "a-run")
+
+                states = dashboard._discover_swarm_states(
+                    missing_state, allowed_roots=[repo_a_runs]
+                )
+                self.assertEqual([s["run_id"] for s in states], ["a-run"])
+
+                # If only repo_b exists in the registry, repo_a sees nothing.
+                run_a.unlink()
+                self.assertIsNone(
+                    dashboard._discover_latest_swarm_state(
+                        missing_state, allowed_roots=[repo_a_runs]
+                    )
+                )
+                self.assertEqual(
+                    dashboard._discover_swarm_states(
+                        missing_state, allowed_roots=[repo_a_runs]
+                    ),
+                    [],
+                )
 
 
 if __name__ == "__main__":
