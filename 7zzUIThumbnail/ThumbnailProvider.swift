@@ -16,7 +16,12 @@ final class ThumbnailProvider: QLThumbnailProvider {
     ) {
         // A page, a little taller than wide, as the Finder draws documents.
         let height = request.maximumSize.height
-        let size = CGSize(width: (height * 0.78).rounded(), height: height)
+        let width = min((height * 0.78).rounded(), request.maximumSize.width)
+        let size = CGSize(width: width, height: height)
+        guard size.width > 0, size.height > 0 else {
+            handler(nil, nil)
+            return
+        }
         let icon = ArchiveIcon(fileName: request.fileURL.lastPathComponent)
         // The cache is keyed in whole pixels, so the point size at the
         // request's scale is rounded to integral pixels first.
@@ -24,11 +29,16 @@ final class ThumbnailProvider: QLThumbnailProvider {
         let pixelWidth = Int((size.width * scale).rounded())
         let pixelHeight = Int((size.height * scale).rounded())
 
-        let reply = QLThumbnailReply(contextSize: size) { () -> Bool in
-            if let image = icon.cachedImage(pixelWidth: pixelWidth, pixelHeight: pixelHeight, scale: scale) {
-                image.draw(in: CGRect(origin: .zero, size: size), from: .zero, operation: .sourceOver, fraction: 1)
+        let reply = QLThumbnailReply(contextSize: size) { context in
+            // Quick Look gives a bitmap context sized in pixels, but its
+            // transform does not always carry the request's scale, so draw
+            // to the clip bounds instead of assuming point coordinates.
+            let bounds = Self.drawingBounds(for: context, fallback: size)
+            if let image = icon.cachedImage(pixelWidth: pixelWidth, pixelHeight: pixelHeight) {
+                context.interpolationQuality = .high
+                context.draw(image, in: bounds)
             } else {
-                icon.draw(in: CGRect(origin: .zero, size: size))
+                icon.draw(in: bounds, context: context)
             }
             return true
         }
@@ -39,5 +49,13 @@ final class ThumbnailProvider: QLThumbnailProvider {
             reply.setValue(0, forKey: "iconFlavor")
         }
         handler(reply, nil)
+    }
+
+    private static func drawingBounds(for context: CGContext, fallback: CGSize) -> CGRect {
+        let bounds = context.boundingBoxOfClipPath
+        guard bounds.width.isFinite, bounds.height.isFinite, bounds.width > 0, bounds.height > 0 else {
+            return CGRect(origin: .zero, size: fallback)
+        }
+        return bounds
     }
 }
