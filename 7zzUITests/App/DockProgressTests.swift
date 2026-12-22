@@ -153,4 +153,100 @@ final class DockProgressTests: XCTestCase {
             tracker.update(with: [DockProgressJob(id: next, phase: .finished)]),
             [next])
     }
+
+    func testTileSnapshotQuantizesProgressToBarPixelSteps() {
+        XCTAssertEqual(DockProgressTileSnapshot.quantizedStep(for: 0), 0)
+        XCTAssertEqual(DockProgressTileSnapshot.quantizedStep(for: 0.5), 56)
+        XCTAssertEqual(DockProgressTileSnapshot.quantizedStep(for: 1), 112)
+        XCTAssertEqual(DockProgressTileSnapshot.quantizedStep(for: -1), 0)
+        XCTAssertEqual(DockProgressTileSnapshot.quantizedStep(for: 2), 112)
+
+        let first = DockProgressJob(phase: .running, fraction: 50.0 / 112.0)
+        let nearlySame = DockProgressJob(phase: .running, fraction: 50.2 / 112.0)
+        let nextStep = DockProgressJob(phase: .running, fraction: 51.0 / 112.0)
+        let firstSnapshot = DockProgressTileSnapshot(
+            metrics: DockProgressMetrics(jobs: [first], waitingCount: 0),
+            isDockIconHidden: false)
+        let nearlySameSnapshot = DockProgressTileSnapshot(
+            metrics: DockProgressMetrics(jobs: [nearlySame], waitingCount: 0),
+            isDockIconHidden: false)
+        let nextStepSnapshot = DockProgressTileSnapshot(
+            metrics: DockProgressMetrics(jobs: [nextStep], waitingCount: 0),
+            isDockIconHidden: false)
+
+        XCTAssertEqual(firstSnapshot.quantizedStep, 50)
+        XCTAssertEqual(firstSnapshot, nearlySameSnapshot)
+        XCTAssertNotEqual(firstSnapshot, nextStepSnapshot)
+        XCTAssertEqual(firstSnapshot.barValue ?? -1, 50.0 / 112.0 * 100, accuracy: 0.0001)
+    }
+
+    func testTileStateSkipsUnchangedAndHiddenTicksThenClearsOnce() {
+        var state = DockProgressTileState()
+        let idle = DockProgressMetrics(jobs: [], waitingCount: 0)
+        let active = DockProgressMetrics(
+            jobs: [DockProgressJob(phase: .running, fraction: 0.25)], waitingCount: 0)
+
+        XCTAssertNil(state.advance(for: idle, isDockIconHidden: false))
+        XCTAssertNil(state.advance(for: active, isDockIconHidden: true))
+
+        guard
+            case .show(let first, let previous)? = state.advance(
+                for: active, isDockIconHidden: false)
+        else {
+            return XCTFail("active jobs should show the tile")
+        }
+        XCTAssertTrue(first.visible)
+        XCTAssertEqual(first.quantizedStep, 28)
+        XCTAssertFalse(previous.visible)
+
+        XCTAssertNil(state.advance(for: active, isDockIconHidden: false))
+
+        XCTAssertEqual(state.advance(for: active, isDockIconHidden: true), .clear)
+        XCTAssertNil(state.advance(for: active, isDockIconHidden: true))
+        XCTAssertNil(state.advance(for: idle, isDockIconHidden: false))
+
+        guard
+            case .show(_, let restored)? = state.advance(
+                for: active, isDockIconHidden: false)
+        else {
+            return XCTFail("unhiding the Dock should show the tile again")
+        }
+        XCTAssertFalse(restored.visible)
+    }
+
+    func testTileStateDedupesIndeterminateBytesAndShowsBadgeChanges() {
+        var state = DockProgressTileState()
+        func metrics(completed: UInt64, waiting: Int) -> DockProgressMetrics {
+            DockProgressMetrics(
+                jobs: [
+                    DockProgressJob(
+                        phase: .running, fraction: nil, totalBytes: 100,
+                        completedBytes: completed)
+                ],
+                waitingCount: waiting)
+        }
+
+        guard
+            case .show(let first, _)? = state.advance(
+                for: metrics(completed: 10, waiting: 0), isDockIconHidden: false)
+        else {
+            return XCTFail("an indeterminate job should show the tile")
+        }
+        XCTAssertTrue(first.isIndeterminate)
+        XCTAssertNil(first.quantizedStep)
+        XCTAssertNil(first.barValue)
+
+        XCTAssertNil(
+            state.advance(for: metrics(completed: 20, waiting: 0), isDockIconHidden: false))
+
+        guard
+            case .show(let updated, let previous)? = state.advance(
+                for: metrics(completed: 30, waiting: 1), isDockIconHidden: false)
+        else {
+            return XCTFail("a badge change should redraw the tile")
+        }
+        XCTAssertTrue(updated.isIndeterminate)
+        XCTAssertEqual(updated.badgeLabel, "2")
+        XCTAssertTrue(previous.isIndeterminate)
+    }
 }
