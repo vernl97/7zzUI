@@ -30,15 +30,19 @@ final class ThumbnailProvider: QLThumbnailProvider {
         let pixelHeight = Int((size.height * scale).rounded())
 
         let reply = QLThumbnailReply(contextSize: size) { context in
-            // Quick Look gives a bitmap context sized in pixels, but its
-            // transform does not always carry the request's scale, so draw
-            // to the clip bounds instead of assuming point coordinates.
-            let bounds = Self.drawingBounds(for: context, fallback: size)
-            if let image = icon.cachedImage(pixelWidth: pixelWidth, pixelHeight: pixelHeight) {
+            // Quick Look's context is sized in pixels, and its transform is
+            // not promised to carry the request's scale: map whatever it
+            // covers to points, the units the icon is drawn in.
+            let covered = Self.drawingBounds(for: context, fallback: size)
+            context.translateBy(x: covered.minX, y: covered.minY)
+            let fit = CGSize(width: covered.width / size.width, height: covered.height / size.height)
+            context.scaleBy(x: fit.width, y: fit.height)
+            let bounds = CGRect(origin: .zero, size: size)
+            if let image = icon.cachedImage(pixelWidth: pixelWidth, pixelHeight: pixelHeight, scale: scale) {
                 context.interpolationQuality = .high
                 context.draw(image, in: bounds)
             } else {
-                icon.draw(in: bounds, context: context)
+                icon.draw(in: bounds, context: context, shadowScale: fit.height)
             }
             return true
         }

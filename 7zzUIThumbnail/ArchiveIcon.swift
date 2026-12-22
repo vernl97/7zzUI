@@ -21,7 +21,7 @@ struct ArchiveIcon {
 
     // MARK: - Cached rendering
 
-    /// Rendered icons, keyed by label, colour and integral pixel size.
+    /// Rendered icons, keyed by label, colour, integral pixel size and scale.
     /// `CGImage` is immutable and `NSCache` is thread-safe; Swift 6 cannot
     /// prove the latter (`nonisolated(unsafe)`), the only reason for it.
     nonisolated(unsafe) private static let imageCache: NSCache<NSString, CGImage> = {
@@ -62,13 +62,13 @@ struct ArchiveIcon {
     /// request this is a cache hit instead of gradients, shadows and text
     /// fitting for every file. Rendering offscreen and drawing the result
     /// back produces the same pixels as drawing the vector directly.
-    func cachedImage(pixelWidth: Int, pixelHeight: Int) -> CGImage? {
+    func cachedImage(pixelWidth: Int, pixelHeight: Int, scale: CGFloat) -> CGImage? {
         guard
-            pixelWidth > 0, pixelHeight > 0,
+            pixelWidth > 0, pixelHeight > 0, scale > 0,
             pixelWidth <= Self.maximumCachedDimension,
             pixelHeight <= Self.maximumCachedDimension
         else { return nil }
-        let key = cacheKey(pixelWidth: pixelWidth, pixelHeight: pixelHeight) as NSString
+        let key = cacheKey(pixelWidth: pixelWidth, pixelHeight: pixelHeight, scale: scale) as NSString
         if let cached = Self.imageCache.object(forKey: key) {
             return cached
         }
@@ -77,7 +77,7 @@ struct ArchiveIcon {
         if let cached = Self.imageCache.object(forKey: key) {
             return cached
         }
-        guard let image = renderImage(pixelWidth: pixelWidth, pixelHeight: pixelHeight) else {
+        guard let image = renderImage(pixelWidth: pixelWidth, pixelHeight: pixelHeight, scale: scale) else {
             return nil
         }
         Self.imageCache.setObject(image, forKey: key, cost: pixelWidth * pixelHeight * 4)
@@ -85,23 +85,27 @@ struct ArchiveIcon {
     }
 
     /// Draws the icon into a fresh bitmap and returns its immutable image.
-    private func renderImage(pixelWidth: Int, pixelHeight: Int) -> CGImage? {
+    private func renderImage(pixelWidth: Int, pixelHeight: Int, scale: CGFloat) -> CGImage? {
         guard
             let context = CGContext(
                 data: nil, width: pixelWidth, height: pixelHeight, bitsPerComponent: 8,
                 bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         else { return nil }
+        // In points: what is left off small icons, and the smallest label,
+        // go by the size on screen, not by how many pixels the display has.
+        context.scaleBy(x: scale, y: scale)
         draw(
-            in: CGRect(x: 0, y: 0, width: pixelWidth, height: pixelHeight),
-            context: context)
+            in: CGRect(x: 0, y: 0, width: CGFloat(pixelWidth) / scale, height: CGFloat(pixelHeight) / scale),
+            context: context, shadowScale: scale)
         return context.makeImage()
     }
 
-    private func cacheKey(pixelWidth: Int, pixelHeight: Int) -> String {
+    private func cacheKey(pixelWidth: Int, pixelHeight: Int, scale: CGFloat) -> String {
         // The label alone does not fix the colour (an unknown `.gzip`
         // extension also reads "GZIP", but in slate), so it is in the key.
-        return "\(label)\u{1F}\(pixelWidth)x\(pixelHeight)\u{1F}\(packedColor)"
+        let scalePercent = Int((scale * 100).rounded())
+        return "\(label)\u{1F}\(pixelWidth)x\(pixelHeight)@\(scalePercent)\u{1F}\(packedColor)"
     }
 
     /// The colour's device-RGB components packed into one integer.
@@ -120,7 +124,9 @@ struct ArchiveIcon {
         return packed
     }
 
-    func draw(in bounds: CGRect, context: CGContext) {
+    /// Core Graphics leaves shadows out of `scaleBy`, so a context scaled
+    /// that way passes the same factor as `shadowScale`.
+    func draw(in bounds: CGRect, context: CGContext, shadowScale: CGFloat) {
         // A page, a little taller than wide, centred in whatever we are given.
         let height = bounds.height * 0.96
         let width = min(bounds.width * 0.96, height * 0.78)
@@ -142,8 +148,8 @@ struct ArchiveIcon {
         // Body: the format's colour, a shade lighter at the top.
         context.saveGState()
         context.setShadow(
-            offset: CGSize(width: 0, height: -width * 0.01),
-            blur: width * 0.03, color: NSColor(white: 0, alpha: 0.25).cgColor)
+            offset: CGSize(width: 0, height: -width * 0.01 * shadowScale),
+            blur: width * 0.03 * shadowScale, color: NSColor(white: 0, alpha: 0.25).cgColor)
         context.addPath(outline)
         context.setFillColor(color.cgColor)
         context.fillPath()
@@ -224,20 +230,21 @@ struct ArchiveIcon {
     /// The name, as large as fits across the lower half of the page.
     private func drawLabel(in page: CGRect) {
         let available = page.width * 0.8
-        let baseSize = page.width * 0.3
-        var size = baseSize
+        var size = page.width * 0.3
         var text = attributedLabel(size: size)
         var measured = text.size()
         if measured.width > available {
-            // Glyph widths and kerning scale with the font size, so find
-            // how many 0.92 steps fit from one measurement instead of trying
-            // every intermediate font. A correction covers rounding.
-            let steps = ceil(log(available / measured.width) / log(0.92))
-            size = max(3, baseSize * pow(0.92, steps))
+            // The label shrinks in steps of 0.92. Its width nearly scales
+            // with the font size, so one measurement says how many steps to
+            // skip; the last one or two are measured, as small sizes are
+            // spaced wider. Steps that would pass 3 pt are never taken.
+            let toFit = floor(log(available / measured.width) / log(0.92))
+            let toSmallest = max(0, ceil(log(3 / size) / log(0.92)) - 1)
+            size *= pow(0.92, min(toFit, toSmallest))
             text = attributedLabel(size: size)
             measured = text.size()
-            if measured.width > available {
-                size = max(3, size * available / measured.width * 0.99)
+            while measured.width > available, size * 0.92 > 3 {
+                size *= 0.92
                 text = attributedLabel(size: size)
                 measured = text.size()
             }
