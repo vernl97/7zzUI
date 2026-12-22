@@ -48,14 +48,20 @@ extension ChecksumModel {
     /// Only for files on disk; an archive's entries have no place in the Finder.
     func revealInFinder(_ ids: Set<HashReport.Item.ID>) {
         guard let report, case .files(let urls) = source else { return }
-        let found = report.items.filter { ids.contains($0.id) }.compactMap { item in
-            urls.lazy.compactMap { url -> URL? in
-                [url.appending(path: item.path), url].first {
-                    $0.path.hasSuffix(item.path) && FileManager.default.fileExists(atPath: $0.path)
+        let items = report.items.filter { ids.contains($0.id) }
+        guard !items.isEmpty else { return }
+        Task {
+            let found = await Task.detached(priority: .userInitiated) {
+                items.compactMap { item in
+                    urls.lazy.compactMap { url -> URL? in
+                        [url.appending(path: item.path), url].first {
+                            $0.path.hasSuffix(item.path) && FileManager.default.fileExists(atPath: $0.path)
+                        }
+                    }.first
                 }
-            }.first
+            }.value
+            if !found.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(found) }
         }
-        if !found.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(found) }
     }
 
     var canReveal: Bool {
@@ -69,10 +75,14 @@ extension ChecksumModel {
         panel.nameFieldStringValue = "\(title).\(suffix)"
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        do {
-            try Self.text(of: report).write(to: url, atomically: true, encoding: .utf8)
-        } catch {
-            noteSaveFailure(error.localizedDescription)
+        Task { [weak self] in
+            do {
+                try await Task.detached(priority: .userInitiated) {
+                    try Self.text(of: report).write(to: url, atomically: true, encoding: .utf8)
+                }.value
+            } catch {
+                self?.noteSaveFailure(error.localizedDescription)
+            }
         }
     }
 }

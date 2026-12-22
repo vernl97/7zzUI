@@ -10,6 +10,48 @@ import Foundation
 import Observation
 import SevenZipKit
 
+/// A report with the views the checksum window uses, built off the main
+/// actor once per report instead of on every render or keystroke.
+nonisolated struct PreparedChecksumReport: Sendable {
+    let report: HashReport
+    let files: [HashReport.Item]
+    /// Lowercased digest → every (item, method) carrying it, in report order.
+    let digestIndex: [String: [(item: HashReport.Item.ID, method: String)]]
+
+    init(_ report: HashReport) throws {
+        try Task.checkCancellation()
+        self.report = report
+        var files: [HashReport.Item] = []
+        files.reserveCapacity(report.items.count)
+        for item in report.items {
+            try Task.checkCancellation()
+            if !item.isDirectory { files.append(item) }
+        }
+        self.files = files
+        var index: [String: [(item: HashReport.Item.ID, method: String)]] = [:]
+        for item in report.items {
+            try Task.checkCancellation()
+            for (position, digest) in item.digests.enumerated() where position < report.methods.count {
+                index[digest.lowercased(), default: []].append((item.id, report.methods[position]))
+            }
+        }
+        digestIndex = index
+    }
+
+    /// Builds the precomputed views off the main actor, cancelling the detached
+    /// build when the caller is cancelled and never returning a partial index.
+    nonisolated static func build(_ report: HashReport) async throws -> PreparedChecksumReport {
+        let build = Task.detached(priority: .userInitiated) {
+            try PreparedChecksumReport(report)
+        }
+        return try await withTaskCancellationHandler {
+            try await build.value
+        } onCancel: {
+            build.cancel()
+        }
+    }
+}
+
 extension ChecksumModel {
     // MARK: - Comparing
 
@@ -27,27 +69,23 @@ extension ChecksumModel {
         return text.lowercased()
     }
 
-    /// Rebuilds the cached matches. Called from the `didSet` of `expected`
-    /// and `report`, so the full scan happens once per change instead of
-    /// once per table cell on every render.
+    /// Rebuilds the cached matches from the precomputed digest index. Called
+    /// from the `didSet` of `expected` and `report`, so typing a checksum is
+    /// one dictionary lookup rather than lowercasing every digest again.
     func recomputeMatches() {
         let wanted = Self.normalized(expected)
-        guard !wanted.isEmpty, let report else {
+        guard !wanted.isEmpty, report != nil else {
             cachedMatches = nil
             matchedMethodsByItem = [:]
             return
         }
-        var found: [(item: HashReport.Item.ID, method: String)] = []
-        var byItem: [HashReport.Item.ID: Set<String>] = [:]
-        for item in report.items {
-            for (position, digest) in item.digests.enumerated() where digest.lowercased() == wanted {
-                guard position < report.methods.count else { continue }
-                let method = report.methods[position]
-                found.append((item.id, method))
-                byItem[item.id, default: []].insert(method)
-            }
-        }
+        let found = digestIndex[wanted] ?? []
         cachedMatches = found
+        var byItem: [HashReport.Item.ID: Set<String>] = [:]
+        byItem.reserveCapacity(found.count)
+        for hit in found {
+            byItem[hit.item, default: []].insert(hit.method)
+        }
         matchedMethodsByItem = byItem
     }
 

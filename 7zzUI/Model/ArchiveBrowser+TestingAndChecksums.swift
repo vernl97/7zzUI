@@ -54,7 +54,18 @@ extension ArchiveBrowser {
                     continue
                 }
                 remember(password, for: level)
-                shownTestReport = TestReport(archiveName: level.title, report: report)
+                do {
+                    let testReport = try await TestReport.build(
+                        archiveName: level.title, report: report)
+                    try Task.checkCancellation()
+                    shownTestReport = testReport
+                } catch is CancellationError {
+                    return
+                } catch {
+                    problem = String(
+                        localized: "Testing “\(level.title)” did not work: \(error.archiveDescription.lowercased()).")
+                    return
+                }
                 return
             case .failure(let error) where error.isPasswordProblem:
                 if level.id == levels.first?.id {
