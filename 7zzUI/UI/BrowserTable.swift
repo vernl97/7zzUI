@@ -177,8 +177,9 @@ struct BrowserTable: View {
                 browser.previewURL = nil
                 return .handled
             }
-            guard !browser.previewableNodes.isEmpty else { return .ignored }
-            Task { await browser.previewSelection() }
+            let nodes = browser.previewableNodes
+            guard !nodes.isEmpty else { return .ignored }
+            Task { await browser.previewSelection(nodes) }
             return .handled
         }
         .onKeyPress(.return) {
@@ -223,7 +224,9 @@ struct BrowserTable: View {
         }
         .overlay {
             if browser.isShowingMatches, browser.matches.isEmpty {
-                if browser.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                if browser.isSearching {
+                    EmptyView()
+                } else if browser.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     BrowserEmptyFilter(browser: browser)
                 } else {
                     BrowserEmptySearch()

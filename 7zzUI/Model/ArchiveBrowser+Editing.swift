@@ -59,9 +59,10 @@ extension ArchiveBrowser {
         if trimmed.isEmpty { return String(localized: "A name cannot be empty.") }
         if trimmed.contains("/") { return String(localized: "A name cannot contain “/”.") }
         if trimmed == "." || trimmed == ".." { return String(localized: "That name is reserved.") }
-        let path = Self.path(replacingLastComponentOf: node.path, with: trimmed)
-        if trimmed != node.name,
-            current?.tree.allNodes.contains(where: { $0.path == path && $0.id != node.id }) == true
+        // Asked on every keystroke, so only the folder's own contents are
+        // looked at: nothing outside it can have the same path.
+        if trimmed != node.name, let tree = current?.tree,
+            tree.siblings(of: node).contains(where: { $0.name == trimmed && $0.id != node.id })
         {
             return String(localized: "“\(trimmed)” is already taken.")
         }
@@ -104,7 +105,7 @@ extension ArchiveBrowser {
         // that takes the password up front: the engine will not ask for the
         // one it encrypts with.
         var password = level.password
-        if password == nil, level.archive.entries.contains(where: \.isEncrypted) {
+        if password == nil, level.archive.hasEncryptedEntries {
             guard let answer = await askPassword(for: level.title, incorrect: false) else { return }
             password = answer.password
         }
@@ -247,7 +248,7 @@ extension ArchiveBrowser {
             selection = []
             previewURL = nil
             discardExtracted()
-            refreshMatches()
+            resort()
         } catch {
             phase = .failed(error.archiveDescription)
         }

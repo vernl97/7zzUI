@@ -58,41 +58,10 @@ struct ExtractionProgressRow: View {
                         headlineWidth = $0
                     }
 
-                HStack(spacing: 8) {
-                    ProgressView(value: job.isPaused ? (job.fractionCompleted ?? 0) : job.fractionCompleted)
-                        .progressViewStyle(.linear)
-                        .accessibilityLabel(headline(fitting: nil))
-
-                    HStack(spacing: 4) {
-                        if job.canPause {
-                            Button(
-                                job.isPaused ? "Resume" : "Pause",
-                                systemImage: job.isPaused ? "play.circle.fill" : "pause.circle.fill"
-                            ) {
-                                job.togglePause()
-                            }
-                            .buttonStyle(.borderless)
-                            .labelStyle(.iconOnly)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                        }
-
-                        Button("Cancel", systemImage: "xmark.circle.fill") { job.cancel() }
-                            .buttonStyle(.borderless)
-                            .labelStyle(.iconOnly)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .frame(minHeight: 14.5)
-                .padding(.top, 0.5)
-                .padding(.bottom, 1.5)
-
-                Text(detail)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                ExtractionProgressLiveRow(
+                    job: job,
+                    fullHeadline: headline(fitting: nil),
+                    detail: { self.detail })
             }
         }
         .padding(.leading, 18)
@@ -144,18 +113,27 @@ struct ExtractionProgressRow: View {
     /// progress tick. Until it arrives the type's icon stands in.
     @State private var fileIcon: NSImage?
 
+    /// Finder icons by type, looked up once per type rather than on every
+    /// progress tick for jobs that never load a file icon.
+    private static var typeIcons: [String: NSImage] = [:]
+
     private var icon: NSImage { fileIcon ?? Self.typeIcon(for: job.request) }
 
     private static func typeIcon(for request: JobRequest) -> NSImage {
+        let type: UTType
         switch request {
         case .extract(let archive, _, _):
-            NSWorkspace.shared.icon(for: UTType(filenameExtension: archive.pathExtension) ?? .archive)
+            type = UTType(filenameExtension: archive.pathExtension) ?? .archive
         case .extractEntries(let selection):
-            NSWorkspace.shared.icon(
-                for: UTType(filenameExtension: (selection.archiveName as NSString).pathExtension) ?? .archive)
+            type =
+                UTType(filenameExtension: (selection.archiveName as NSString).pathExtension) ?? .archive
         default:
-            NSWorkspace.shared.icon(for: .archive)
+            type = .archive
         }
+        if let cached = typeIcons[type.identifier] { return cached }
+        let image = NSWorkspace.shared.icon(for: type)
+        typeIcons[type.identifier] = image
+        return image
     }
 
     private func loadIcon() async {
@@ -169,5 +147,54 @@ struct ExtractionProgressRow: View {
             return IconBox(image: NSWorkspace.shared.icon(forFile: path))
         }.value
         if let box { fileIcon = box.image }
+    }
+}
+
+/// The 15 Hz part of a row: progress, controls and the byte line. Keeping
+/// this out of `ExtractionProgressRow` stops progress ticks from re-running
+/// the headline measurement and type-icon lookup.
+private struct ExtractionProgressLiveRow: View {
+    let job: Job
+    let fullHeadline: String
+    let detail: () -> String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                ProgressView(value: job.isPaused ? (job.fractionCompleted ?? 0) : job.fractionCompleted)
+                    .progressViewStyle(.linear)
+                    .accessibilityLabel(fullHeadline)
+
+                HStack(spacing: 4) {
+                    if job.canPause {
+                        Button(
+                            job.isPaused ? "Resume" : "Pause",
+                            systemImage: job.isPaused ? "play.circle.fill" : "pause.circle.fill"
+                        ) {
+                            job.togglePause()
+                        }
+                        .buttonStyle(.borderless)
+                        .labelStyle(.iconOnly)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    }
+
+                    Button("Cancel", systemImage: "xmark.circle.fill") { job.cancel() }
+                        .buttonStyle(.borderless)
+                        .labelStyle(.iconOnly)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(minHeight: 14.5)
+            .padding(.top, 0.5)
+            .padding(.bottom, 1.5)
+
+            Text(detail())
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+        }
     }
 }

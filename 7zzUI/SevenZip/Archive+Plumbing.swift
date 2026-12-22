@@ -7,6 +7,7 @@
 
 import Foundation
 @preconcurrency import SevenZipKit
+import os
 
 nonisolated extension Archive {
     // MARK: - Plumbing
@@ -14,8 +15,8 @@ nonisolated extension Archive {
     func run(
         pauseGate: PauseGate? = nil,
         qos: OperationQoS? = nil,
-        _ body: @escaping @Sendable (SZKArchive, SZKProgressHandler?) throws -> SZKOutcome?,
-        onProgress: @escaping @Sendable (ArchiveProgress) -> Void
+        onProgress: (@Sendable (ArchiveProgress) -> Void)? = nil,
+        _ body: @escaping @Sendable (SZKArchive, SZKProgressHandler?) throws -> SZKOutcome?
     )
         async throws -> ArchiveOutcome
     {
@@ -46,19 +47,14 @@ nonisolated extension Archive {
 /// running on. The engine stops at its next checkpoint, which is what makes
 /// cancelling an extraction safe rather than abrupt.
 nonisolated final class CancellationFlag: @unchecked Sendable {
-    private let lock = NSLock()
-    private var cancelled = false
+    private let state = OSAllocatedUnfairLock(uncheckedState: false)
 
     var isCancelled: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return cancelled
+        state.withLock { $0 }
     }
 
     func cancel() {
-        lock.lock()
-        defer { lock.unlock() }
-        cancelled = true
+        state.withLock { $0 = true }
     }
 }
 
@@ -96,11 +92,16 @@ nonisolated func progressBridge(
 {
     { progress in
         qos?.applyToCurrentThread()
-        if flag.isCancelled { return false }
-        if let pauseGate, !pauseGate.waitIfPaused(isCancelled: { flag.isCancelled }) {
+        if let pauseGate {
+            if !pauseGate.waitIfPaused(isCancelled: { flag.isCancelled }) {
+                return false
+            }
+        } else if flag.isCancelled {
             return false
         }
-        observer?(ArchiveProgress(progress))
+        if !progress.isControlCheck, let observer {
+            observer(ArchiveProgress(progress))
+        }
         return true
     }
 }

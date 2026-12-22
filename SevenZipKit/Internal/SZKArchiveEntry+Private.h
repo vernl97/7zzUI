@@ -10,7 +10,9 @@
 NS_ASSUME_NONNULL_BEGIN
 
 @interface SZKArchiveEntry ()
-- (instancetype)initWithEntry:(const szk::EntryInfo &)entry NS_DESIGNATED_INITIALIZER;
+/// `method` is passed in, not read from `entry`, so entries can share one string.
+- (instancetype)initWithEntry:(const szk::EntryInfo &)entry
+                       method:(NSString *)method NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 @end
 

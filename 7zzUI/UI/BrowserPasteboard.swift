@@ -19,13 +19,9 @@ enum BrowserPasteboard {
     /// Puts `ids` on the general pasteboard as file promises.
     static func copy(_ ids: Set<ArchiveNode.ID>, from browser: ArchiveBrowser) {
         guard let level = browser.current else { return }
-        var nodes = ids.compactMap { level.tree.node($0) }
-        guard !nodes.isEmpty else { return }
         // A folder brings what is inside it; its contents need no promises.
-        let folders = nodes.filter(\.isDirectory).map { $0.path + "/" }
-        nodes.removeAll { node in folders.contains { node.path.hasPrefix($0) } }
+        let nodes = level.tree.topmost(of: ids)
         guard !nodes.isEmpty else { return }
-        nodes.sort { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
 
         let delegate = ArchivePromiseDelegate()
         delegate.browser = browser

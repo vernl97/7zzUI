@@ -5,6 +5,11 @@
 
 #import "SZKBridging.h"
 
+#include <atomic>
+#include <chrono>
+#include <limits>
+#include <memory>
+
 NSErrorDomain const SZKErrorDomain = @"SevenZipKitErrorDomain";
 
 #pragma mark - Text and dates
@@ -32,7 +37,7 @@ NSDate *SZKDateFromNanoseconds(bool has, int64_t nanoseconds)
     if (!has) {
         return nil;
     }
-    return [NSDate dateWithTimeIntervalSince1970:(NSTimeInterval)nanoseconds / 1e9];
+    return [[NSDate alloc] initWithTimeIntervalSince1970:(NSTimeInterval)nanoseconds / 1e9];
 }
 
 #pragma mark - Errors
@@ -121,19 +126,50 @@ szk::OpenProgressHandler SZKMakeOpenCancellation(SZKCancellationCheck isCancelle
     return [isCancelled](std::uint64_t, std::uint64_t) { return isCancelled() == NO; };
 }
 
+static SZKProgress *SZKControlProgress(void)
+{
+    static SZKProgress *progress;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        progress = [[SZKProgress alloc] initWithControlCheck];
+    });
+    return progress;
+}
+
 szk::ProgressHandler SZKMakeProgressHandler(SZKProgressHandler handler)
 {
     if (!handler) {
-        return nullptr;
+        return {};
     }
-    return [handler](const szk::Progress &state) {
+    // Fifteen a second, whatever the speed: each one redraws a row. This is
+    // the only throttle there is, so the last snapshot is never dropped.
+    constexpr std::int64_t kSnapshotIntervalNanoseconds = 66'666'667;
+    constexpr std::int64_t kNever = std::numeric_limits<std::int64_t>::min();
+    auto lastSnapshot = std::make_shared<std::atomic<std::int64_t>>(kNever);
+
+    auto control = [handler]() {
+        return handler(SZKControlProgress()) != NO;
+    };
+    auto report = [handler, lastSnapshot](const szk::Progress &state, bool isFinal) {
+        const auto now = std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count();
+        auto last = lastSnapshot->load(std::memory_order_relaxed);
+        if (!isFinal) {
+            if (last != kNever && now - last < kSnapshotIntervalNanoseconds) {
+                return true;
+            }
+            // Encoders report from several threads: one of them sends it.
+            if (!lastSnapshot->compare_exchange_strong(last, now, std::memory_order_relaxed)) {
+                return true;
+            }
+        }
         @autoreleasepool {
-            // The engine reports progress hundreds of times for a large
-            // archive; without a pool the SZKProgress objects pile up until
-            // the operation ends.
+            // Snapshots are rare now, but still keep a pool around each one so
+            // a long operation does not accumulate SZKProgress objects.
             return handler([[SZKProgress alloc] initWithState:state]) != NO;
         }
     };
+    return szk::ProgressHandler(std::move(control), std::move(report));
 }
 
 szk::OverwriteHandler SZKMakeOverwriteHandler(SZKOverwriteHandler handler)
@@ -171,6 +207,17 @@ szk::OverwriteHandler SZKMakeOverwriteHandler(SZKOverwriteHandler handler)
         _archiveSize = state.archiveSize;
         _currentPath = SZKStringFromText(state.currentPath);
         _currentIsDirectory = state.currentIsDirectory;
+        _isControlCheck = NO;
+    }
+    return self;
+}
+
+- (instancetype)initWithControlCheck
+{
+    self = [super init];
+    if (self) {
+        _currentPath = @"";
+        _isControlCheck = YES;
     }
     return self;
 }
@@ -213,7 +260,7 @@ static NSArray<NSError *> *SZKErrorsFromFailures(const std::vector<szk::EntryFai
     for (const szk::EntryFailure &failure : failures) {
         [errors addObject:SZKErrorFromEntryFailure(failure)];
     }
-    return errors;
+    return [errors copy];
 }
 
 - (instancetype)initWithExtractOutcome:(const szk::ExtractOutcome &)outcome

@@ -154,31 +154,32 @@ extension JobQueue {
     }
 
     private func selectNext(from candidates: [Job]) -> Job? {
-        guard preferences.separateExtractionQueue else { return ordered(candidates).first }
+        guard preferences.separateExtractionQueue else { return first(of: candidates) }
         // Separate extraction queue: extractions and everything else wait in
         // independent lanes. Each lane is ordered by effective priority, but
         // lanes are served fairly instead of competing head-to-head, so a
         // high-priority extraction queue cannot starve compressions (and a
         // compression queue cannot starve extractions) within the overall cap.
-        let extractionLane = ordered(candidates.filter(\.isExtraction))
-        let generalLane = ordered(candidates.filter { !$0.isExtraction })
+        let extraction = first(of: candidates.filter(\.isExtraction))
+        let general = first(of: candidates.filter { !$0.isExtraction })
         let chooseExtraction: Bool
-        if extractionLane.isEmpty {
+        if extraction == nil {
             chooseExtraction = false
-        } else if generalLane.isEmpty {
+        } else if general == nil {
             chooseExtraction = true
         } else {
             chooseExtraction = separateLanePrefersExtraction
         }
-        let chosen = chooseExtraction ? extractionLane.first : generalLane.first
+        let chosen = chooseExtraction ? extraction : general
         if let chosen {
             separateLanePrefersExtraction = !chosen.isExtraction
         }
         return chosen
     }
 
-    private func ordered(_ waiting: [Job]) -> [Job] {
-        waiting.sorted { lhs, rhs in
+    /// The one to start next: the highest priority, then the longest waiting.
+    private func first(of waiting: [Job]) -> Job? {
+        waiting.min { lhs, rhs in
             let left = schedulingRank(lhs)
             let right = schedulingRank(rhs)
             if left != right { return left > right }

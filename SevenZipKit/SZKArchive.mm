@@ -6,6 +6,7 @@
 #import "SZKArchive.h"
 
 #include <cstring>
+#include <map>
 #include <stdexcept>
 
 #import "Internal/SZKArchiveEntry+Private.h"
@@ -38,17 +39,23 @@ std::vector<std::uint32_t> IndicesFromIndexSet(NSIndexSet *_Nullable indexes)
     if (!indexes) {
         return indices;   // empty means "everything"
     }
-    indices.reserve(indexes.count);
-    // Not enumerateIndexesUsingBlock: a block captures a C++ object by const
-    // copy, so nothing written inside it would survive.
-    for (NSUInteger index = indexes.firstIndex; index != NSNotFound;
-         index = [indexes indexGreaterThanIndex:index]) {
-        if (index > UINT32_MAX) {
-            // Truncating would wrap onto some other, valid entry.
-            throw std::out_of_range("entry index out of range");
-        }
-        indices.push_back(static_cast<std::uint32_t>(index));
+    if (indexes.count == 0) {
+        return indices;
     }
+    if (indexes.lastIndex > UINT32_MAX) {
+        // Truncating would wrap onto some other, valid entry.
+        throw std::out_of_range("entry index out of range");
+    }
+    indices.reserve(indexes.count);
+    // A block captures a C++ object by const copy, so hand it a pointer to
+    // the vector rather than the vector itself.
+    auto *out = &indices;
+    [indexes enumerateRangesUsingBlock:^(NSRange range, BOOL *stop) {
+        (void)stop;
+        for (NSUInteger offset = 0; offset < range.length; offset++) {
+            out->push_back(static_cast<std::uint32_t>(range.location + offset));
+        }
+    }];
     return indices;
 }
 
@@ -124,15 +131,33 @@ std::uint32_t ThreadLimitFromInteger(NSInteger threadLimit)
         for (const szk::Text &path : info.volumePaths) {
             [volumes addObject:[NSURL fileURLWithPath:SZKStringFromText(path)]];
         }
-        _additionalVolumeURLs = volumes;
+        _additionalVolumeURLs = [volumes copy];
 
         const std::vector<szk::EntryInfo> &entries = _archive->entries();
         NSMutableArray<SZKArchiveEntry *> *boxed =
             [NSMutableArray arrayWithCapacity:entries.size()];
-        for (const szk::EntryInfo &entry : entries) {
-            [boxed addObject:[[SZKArchiveEntry alloc] initWithEntry:entry]];
+        // Nearly every entry shares one of a few method names.
+        std::map<szk::Text, NSString *> methodCache;
+        constexpr std::size_t kBatch = 4096;
+        for (std::size_t start = 0; start < entries.size(); start += kBatch) {
+            @autoreleasepool {
+                const std::size_t end = MIN(start + kBatch, entries.size());
+                for (std::size_t i = start; i < end; i++) {
+                    const szk::EntryInfo &entry = entries[i];
+                    NSString *method;
+                    const auto found = methodCache.find(entry.method);
+                    if (found != methodCache.end()) {
+                        method = found->second;
+                    } else {
+                        method = SZKStringFromText(entry.method);
+                        methodCache.emplace(entry.method, method);
+                    }
+                    [boxed addObject:[[SZKArchiveEntry alloc] initWithEntry:entry method:method]];
+                }
+            }
         }
-        _entries = boxed;
+        _archive->ReleaseEntryStorage();
+        _entries = [boxed copy];
         _url = [url copy];
     }
     return self;

@@ -56,6 +56,7 @@ final class ArchiveBrowser {
         didSet {
             recordVisit(leaving: oldValue)
             updateFolderTrailCache()
+            cachedSelectionSummary = nil
         }
     }
     /// Where Back and Forward go: whole stacks, as Finder keeps whole
@@ -67,7 +68,13 @@ final class ArchiveBrowser {
     var isRewritingHistory = false
     var phase: Phase = .opening
 
-    var selection: Set<ArchiveNode.ID> = []
+    var selection: Set<ArchiveNode.ID> = [] {
+        didSet { cachedSelectionSummary = nil }
+    }
+    /// What `selectionSummary` last worked out, until the selection or the
+    /// levels change. Ignored by Observation: `selectionSummary` reads both
+    /// of those itself, so the views showing it redraw when they change.
+    @ObservationIgnored var cachedSelectionSummary: (files: Int, bytes: UInt64)?
     var sortOrder: [KeyPathComparator<ArchiveNode>] = [
         KeyPathComparator(\ArchiveNode.name, comparator: .localizedStandard)
     ]
@@ -93,6 +100,8 @@ final class ArchiveBrowser {
     /// Stored, and kept current by the `searchText`/`filter` observers
     /// above, so table rows never trim the query on every render.
     var isShowingMatches = false
+    /// A search is waiting or running, so empty `matches` are not an answer yet.
+    var isSearching = false
 
     /// Bound to `.quickLookPreview`.
     var previewURL: URL?
@@ -170,4 +179,13 @@ final class ArchiveBrowser {
     /// level's `folderPath` or tree) changes, rather than splitting and
     /// joining the path on every breadcrumb render.
     var folderTrail: [ArchiveNode] = []
+
+    /// Cancellable background work, versioned so a late result can never
+    /// overwrite a newer one.
+    @ObservationIgnored var resortTask: Task<Void, Never>?
+    @ObservationIgnored var resortGeneration = 0
+    @ObservationIgnored var matchesTask: Task<Void, Never>?
+    @ObservationIgnored var matchesGeneration = 0
+    /// The tree `matches` came from. Node ids mean nothing in any other.
+    @ObservationIgnored var matchesTree: ArchiveTree.ChildOrder?
 }

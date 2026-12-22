@@ -5,6 +5,7 @@
 
 #import "SZKHash.h"
 
+#include <algorithm>
 #include <stdexcept>
 
 #import "Internal/SZKBridging.h"
@@ -24,7 +25,7 @@
         for (const std::string &digest : item.digests) {
             [digests addObject:@(digest.c_str())];
         }
-        _digests = digests;
+        _digests = [digests copy];
     }
     return self;
 }
@@ -37,7 +38,7 @@ static NSArray<NSString *> *SZKStrings(const std::vector<std::string> &strings)
     for (const std::string &string : strings) {
         [result addObject:@(string.c_str())];
     }
-    return result;
+    return [result copy];
 }
 
 @implementation SZKHashReport
@@ -51,15 +52,21 @@ static NSArray<NSString *> *SZKStrings(const std::vector<std::string> &strings)
         _fileCount = outcome.files;
         _byteCount = outcome.bytes;
         NSMutableArray<SZKHashedItem *> *items = [NSMutableArray arrayWithCapacity:outcome.items.size()];
-        for (const szk::HashedItem &item : outcome.items) {
-            [items addObject:[[SZKHashedItem alloc] initWithItem:item]];
+        constexpr std::size_t kBatch = 1024;
+        for (std::size_t start = 0; start < outcome.items.size(); start += kBatch) {
+            @autoreleasepool {
+                const std::size_t end = std::min(start + kBatch, outcome.items.size());
+                for (std::size_t i = start; i < end; i++) {
+                    [items addObject:[[SZKHashedItem alloc] initWithItem:outcome.items[i]]];
+                }
+            }
         }
-        _items = items;
+        _items = [items copy];
         NSMutableArray<NSError *> *failures = [NSMutableArray arrayWithCapacity:outcome.failures.size()];
         for (const szk::EntryFailure &failure : outcome.failures) {
             [failures addObject:SZKErrorFromEntryFailure(failure)];
         }
-        _failures = failures;
+        _failures = [failures copy];
     }
     return self;
 }
@@ -77,7 +84,7 @@ static NSArray<NSString *> *SZKStrings(const std::vector<std::string> &strings)
         for (const szk::HashMethodInfo &method : szk::HashMethods()) {
             [list addObject:@(method.name.c_str())];
         }
-        names = list;
+        names = [list copy];
     });
     return names;
 }

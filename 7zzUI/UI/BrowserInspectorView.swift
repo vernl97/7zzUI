@@ -16,20 +16,15 @@ struct BrowserInspectorView: View {
     let browser: ArchiveBrowser
     let onExtract: () -> Void
 
-    // Memoised `NSWorkspace` archive icon and multi-selection summary.
-    // Activity/progress redraws must not re-ask Launch Services for the
-    // icon or re-walk a large selection's subtree; both are refreshed
-    // only when the selection, level or URL they were computed for
-    // actually changes (see `refreshInspectorCache()`).
+    // Memoised `NSWorkspace` archive icon. Activity/progress redraws must
+    // not re-ask Launch Services for it; it is refreshed only when the
+    // level or URL it was computed for actually changes (see
+    // `refreshInspectorCache()`).
     @State private var archiveIcon: NSImage?
     @State private var archiveIconLevelID: ArchiveBrowser.Level.ID?
     @State private var archiveIconURL: URL?
     @State private var archiveIconLevelCount = -1
     @State private var archiveIconTitle = ""
-    @State private var summaryFiles = 0
-    @State private var summaryBytes: UInt64 = 0
-    @State private var summaryLevelID: ArchiveBrowser.Level.ID?
-    @State private var summarySelection: Set<ArchiveNode.ID>?
 
     var body: some View {
         ScrollView {
@@ -41,7 +36,7 @@ struct BrowserInspectorView: View {
                     {
                         singleNodeView(node, in: level)
                     } else if browser.selection.count > 1 {
-                        multiSelectionView(in: level)
+                        multiSelectionView
                     } else {
                         archiveView(level)
                     }
@@ -51,13 +46,12 @@ struct BrowserInspectorView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .onAppear { refreshInspectorCache() }
-        .onChange(of: browser.selection) { _, _ in refreshInspectorCache() }
         .onChange(of: browser.current?.id) { _, _ in refreshInspectorCache() }
         .onChange(of: browser.url) { _, _ in refreshInspectorCache() }
     }
 
-    /// Recomputes the memoised icon and summary, but only when the
-    /// selection, level or URL they belong to has changed.
+    /// Recomputes the memoised icon, but only when the level or URL it
+    /// belongs to has changed.
     private func refreshInspectorCache() {
         if let level = browser.current,
             archiveIcon == nil
@@ -71,15 +65,6 @@ struct BrowserInspectorView: View {
             archiveIconURL = browser.url
             archiveIconLevelCount = browser.levels.count
             archiveIconTitle = level.title
-        }
-        if browser.selection.count > 1, let level = browser.current,
-            summaryLevelID != level.id || summarySelection != browser.selection
-        {
-            let summary = level.tree.summary(of: browser.selection)
-            summaryFiles = summary.files
-            summaryBytes = summary.bytes
-            summaryLevelID = level.id
-            summarySelection = browser.selection
         }
     }
 
@@ -96,17 +81,6 @@ struct BrowserInspectorView: View {
             return archiveIcon
         }
         return makeArchiveIcon(for: level)
-    }
-
-    /// The memoised multi-selection summary, on the same terms as
-    /// `memoizedArchiveIcon(for:)`.
-    private func memoizedSummary(
-        for level: ArchiveBrowser.Level
-    ) -> (files: Int, bytes: UInt64) {
-        if summaryLevelID == level.id, summarySelection == browser.selection {
-            return (summaryFiles, summaryBytes)
-        }
-        return level.tree.summary(of: browser.selection)
     }
 
     @ViewBuilder
@@ -193,8 +167,8 @@ struct BrowserInspectorView: View {
     }
 
     @ViewBuilder
-    private func multiSelectionView(in level: ArchiveBrowser.Level) -> some View {
-        let summary = memoizedSummary(for: level)
+    private var multiSelectionView: some View {
+        let summary = browser.selectionSummary
         VStack(spacing: 8) {
             Image(systemName: "doc.on.doc")
                 .font(.system(size: 44, weight: .light))

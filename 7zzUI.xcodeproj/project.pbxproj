@@ -26,7 +26,6 @@
 		A1B2C3D4000000007C0E0201 /* SevenZipCore in Frameworks */ = {isa = PBXBuildFile; productRef = A1B2C3D4000000007C0E0101 /* SevenZipCore */; };
 		A1B2C3D4000000007C0E0202 /* SevenZipCore in Frameworks */ = {isa = PBXBuildFile; productRef = A1B2C3D4000000007C0E0102 /* SevenZipCore */; };
 		A1B2C3D4000000007C0E0203 /* SevenZipCore in Frameworks */ = {isa = PBXBuildFile; productRef = A1B2C3D4000000007C0E0103 /* SevenZipCore */; };
-		A1B2C3D4000000007C0E0204 /* SevenZipCore in Frameworks */ = {isa = PBXBuildFile; productRef = A1B2C3D4000000007C0E0104 /* SevenZipCore */; };
 		A1B2C3D4000000007C0E0205 /* SevenZipCore in Frameworks */ = {isa = PBXBuildFile; productRef = A1B2C3D4000000007C0E0105 /* SevenZipCore */; };
 		A1B2C3D400000000AAAA0030 /* SevenZipKit.h in Headers */ = {isa = PBXBuildFile; fileRef = A1B2C3D400000000AAAA0020 /* SevenZipKit.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		A1B2C3D400000000AAAA0031 /* SZKEngine.h in Headers */ = {isa = PBXBuildFile; fileRef = A1B2C3D400000000AAAA0021 /* SZKEngine.h */; settings = {ATTRIBUTES = (Public, ); }; };
@@ -52,7 +51,6 @@
 		A1B2C3D400000000BBBB0148 /* SZKHash.mm in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D400000000BBBB0147 /* SZKHash.mm */; };
 		A1B2C3D400000000EEEE0004 /* SevenZipKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D400000000AAAA0011 /* SevenZipKit.framework */; };
 		A1B2C3D400000000EEEE0005 /* 7zzUIPreview.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A1B2C3D400000000EEEE0001 /* 7zzUIPreview.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		A1B2C3D400000000FFFF0004 /* SevenZipKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D400000000AAAA0011 /* SevenZipKit.framework */; };
 		A1B2C3D400000000FFFF0005 /* 7zzUIThumbnail.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A1B2C3D400000000FFFF0001 /* 7zzUIThumbnail.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -98,13 +96,6 @@
 			proxyType = 1;
 			remoteGlobalIDString = A1B2C3D400000000EEEE0009;
 			remoteInfo = 7zzUIPreview;
-		};
-		A1B2C3D400000000FFFF000E /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = F502B1B130612D0F008EBD0E /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = A1B2C3D400000000AAAA0010;
-			remoteInfo = SevenZipKit;
 		};
 		A1B2C3D400000000FFFF0010 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -296,8 +287,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A1B2C3D400000000FFFF0004 /* SevenZipKit.framework in Frameworks */,
-				A1B2C3D4000000007C0E0204 /* SevenZipCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -542,14 +531,12 @@
 			buildRules = (
 			);
 			dependencies = (
-				A1B2C3D400000000FFFF000D /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				A1B2C3D400000000FFFF0002 /* 7zzUIThumbnail */,
 			);
 			name = 7zzUIThumbnail;
 			packageProductDependencies = (
-				A1B2C3D4000000007C0E0104 /* SevenZipCore */,
 			);
 			productName = 7zzUIThumbnail;
 			productReference = A1B2C3D400000000FFFF0001 /* 7zzUIThumbnail.appex */;
@@ -836,11 +823,6 @@
 			isa = PBXTargetDependency;
 			target = A1B2C3D400000000EEEE0009 /* 7zzUIPreview */;
 			targetProxy = A1B2C3D400000000EEEE0010 /* PBXContainerItemProxy */;
-		};
-		A1B2C3D400000000FFFF000D /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = A1B2C3D400000000AAAA0010 /* SevenZipKit */;
-			targetProxy = A1B2C3D400000000FFFF000E /* PBXContainerItemProxy */;
 		};
 		A1B2C3D400000000FFFF000F /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -1501,11 +1483,6 @@
 			productName = SevenZipCore;
 		};
 		A1B2C3D4000000007C0E0103 /* SevenZipCore */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = A1B2C3D4000000007C0E0001 /* XCLocalSwiftPackageReference "Packages/SevenZipCore" */;
-			productName = SevenZipCore;
-		};
-		A1B2C3D4000000007C0E0104 /* SevenZipCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = A1B2C3D4000000007C0E0001 /* XCLocalSwiftPackageReference "Packages/SevenZipCore" */;
 			productName = SevenZipCore;

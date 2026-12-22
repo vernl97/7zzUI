@@ -15,10 +15,53 @@ extension ArchiveBrowser {
     // MARK: - Plumbing
 
     func resort() {
-        for position in levels.indices {
-            levels[position].tree.sort(using: sortOrder)
-        }
+        ensureCurrentLevelSorted()
         refreshMatches()
+    }
+
+    /// Sorts the visible level off the main actor unless it already carries
+    /// the current order. Hidden parents are left stale until they are popped
+    /// back to, so changing the column sort only pays for what is on screen.
+    func ensureCurrentLevelSorted() {
+        guard let position = levels.indices.last else { return }
+        let comparators = sortOrder
+        guard !levels[position].tree.isSorted(by: comparators) else {
+            // Returning to the order this level already has must also discard
+            // any slower sort for the order in between.
+            if resortTask != nil {
+                resortTask?.cancel()
+                resortTask = nil
+                resortGeneration += 1
+            }
+            return
+        }
+        let levelID = levels[position].id
+        let snapshot = levels[position].tree.sortSnapshot()
+        resortTask?.cancel()
+        resortGeneration += 1
+        let generation = resortGeneration
+        resortTask = Task.detached(priority: .userInitiated) { [weak self] in
+            if Task.isCancelled {
+                await self?.applyResort(nil, levelID: levelID, generation: generation)
+                return
+            }
+            let plan = snapshot.sorted(using: comparators)
+            guard !Task.isCancelled else {
+                await self?.applyResort(nil, levelID: levelID, generation: generation)
+                return
+            }
+            await self?.applyResort(
+                plan, levelID: levelID, generation: generation)
+        }
+    }
+
+    private func applyResort(
+        _ plan: ArchiveTreeSortPlan?, levelID: Level.ID, generation: Int
+    ) {
+        guard generation == resortGeneration else { return }
+        resortTask = nil
+        guard let plan, let position = levels.firstIndex(where: { $0.id == levelID }) else { return }
+        levels[position].tree.apply(plan)
     }
 
     /// Recomputes the stored `isShowingMatches` from the live query and
@@ -50,14 +93,76 @@ extension ArchiveBrowser {
     }
 
     func refreshMatches() {
+        matchesTask?.cancel()
+        matchesTask = nil
+        matchesGeneration += 1
         // Empty query with the everything filter clears synchronously:
-        // callers (and tests) read `matches` straight after setting
-        // `searchText`, so this must never be debounced or deferred.
+        // there is no work to defer, and an empty result is always current.
         guard isShowingMatches, let tree = current?.tree else {
             if !matches.isEmpty { matches = [] }
+            matchesTree = nil
+            if isSearching { isSearching = false }
             return
         }
-        matches = tree.matches(searchText, filter: filter, comparators: sortOrder)
+        // Rows of a replaced tree must go at once: their ids now name other
+        // entries, and a delete or an extract would act on the wrong file.
+        let isNewTree = matchesTree !== tree.childOrder
+        if isNewTree {
+            if !matches.isEmpty { matches = [] }
+            matchesTree = tree.childOrder
+        }
+        if !isSearching { isSearching = true }
+        let generation = matchesGeneration
+        let query = searchText
+        let filter = self.filter
+        let comparators = sortOrder
+        matchesTask = Task.detached(priority: .userInitiated) { [weak self] in
+            // Typing coalesces: only the query that rests for a moment is
+            // scanned, and each newer keystroke cancels the wait before it.
+            do {
+                if !isNewTree { try await Task.sleep(for: .milliseconds(120)) }
+            } catch {
+                await self?.applyMatches(nil, generation: generation)
+                return
+            }
+            guard !Task.isCancelled else {
+                await self?.applyMatches(nil, generation: generation)
+                return
+            }
+            let found = tree.matches(query, filter: filter, comparators: comparators)
+            guard !Task.isCancelled else {
+                await self?.applyMatches(nil, generation: generation)
+                return
+            }
+            await self?.applyMatches(found, generation: generation)
+        }
+    }
+
+    private func applyMatches(_ found: [ArchiveNode]?, generation: Int) {
+        guard generation == matchesGeneration else { return }
+        matchesTask = nil
+        if let found { matches = found }
+        isSearching = false
+    }
+
+    /// Waits until queued sorting and searching have settled. Tests only.
+    func waitForPendingWork() async {
+        while resortTask != nil || matchesTask != nil {
+            let resort = resortTask
+            let matches = matchesTask
+            await resort?.value
+            await matches?.value
+        }
+    }
+
+    func cancelPendingWork() {
+        resortTask?.cancel()
+        matchesTask?.cancel()
+        resortTask = nil
+        matchesTask = nil
+        isSearching = false
+        resortGeneration += 1
+        matchesGeneration += 1
     }
 
     func remember(_ password: String?, for level: Level) {
@@ -87,13 +192,15 @@ extension ArchiveBrowser {
     }
 
     func progressSink(_ activity: BrowserActivity?) -> ProgressObserver {
-        let throttle = ProgressThrottle()
-        return { progress in
-            guard throttle.allow() else { return }
-            Task { @MainActor in
-                activity?.totalBytes = progress.totalBytes
-                activity?.completedBytes = progress.completedBytes
+        let coalescer = ProgressCoalescer { progress in
+            guard let activity else { return }
+            if activity.totalBytes != progress.totalBytes { activity.totalBytes = progress.totalBytes }
+            if activity.completedBytes != progress.completedBytes {
+                activity.completedBytes = progress.completedBytes
             }
+        }
+        return { progress in
+            coalescer.offer(progress)
         }
     }
 

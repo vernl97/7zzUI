@@ -223,6 +223,10 @@ group_of() {  # group_of <bundle> -> the app groups it is signed with
         | plutil -convert json -o - - \
         | python3 -c 'import json, sys; print(" ".join(json.load(sys.stdin).get("com.apple.security.application-groups", [])))'
 }
+# Thumbnails are drawn from the file name alone. Debug builds link their
+# libraries from 7zzUIThumbnail.debug.dylib, so look at every Mach-O in there.
+check "the thumbnail extension does not link the engine" "" \
+      "$(otool -L "$plugins/7zzUIThumbnail.appex/Contents/MacOS/"* | grep SevenZipKit.framework)"
 app_group=$(group_of "$APP")
 check "app has an app group" "yes" "$([ -n "$app_group" ] && echo yes || echo no)"
 if [ "$CONFIG" = "Release" ]; then

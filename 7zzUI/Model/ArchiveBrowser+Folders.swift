@@ -46,6 +46,7 @@ extension ArchiveBrowser {
     func push(_ level: Level) {
         levels.append(level)
         selection = []
+        ensureCurrentLevelSorted()
         refreshMatches()
     }
 
@@ -58,6 +59,7 @@ extension ArchiveBrowser {
         }
         levels.removeSubrange((position + 1)...)
         selection = []
+        ensureCurrentLevelSorted()
         refreshMatches()
     }
 
@@ -70,6 +72,22 @@ extension ArchiveBrowser {
         }
         guard levels.count > 1 else { return }
         goBack(to: levels[levels.count - 2].id)
+    }
+
+    /// Where a drop, or Add Files…, puts things: into the one selected
+    /// folder, or next to the one selected file, or the open folder.
+    var addTarget: ArchiveNode? {
+        guard selection.count == 1, let id = selection.first, let node = current?.tree.node(id)
+        else { return currentFolder }
+        return node
+    }
+
+    var addTargetName: String {
+        guard let target = addTarget else { return String(localized: "the top of the archive") }
+        let folder = target.isDirectory ? target.path : (target.path as NSString).deletingLastPathComponent
+        return folder.isEmpty
+            ? String(localized: "the top of the archive")
+            : "“\((folder as NSString).lastPathComponent)”"
     }
 
     var canGoUp: Bool { currentFolder != nil || levels.count > 1 }

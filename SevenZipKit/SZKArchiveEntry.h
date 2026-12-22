@@ -32,8 +32,6 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly, nullable) NSNumber *checksum;
 
 @property (nonatomic, readonly, nullable) NSDate *modificationDate;
-@property (nonatomic, readonly, nullable) NSDate *creationDate;
-@property (nonatomic, readonly, nullable) NSDate *accessDate;
 
 /// POSIX mode bits, for archives written by Unix tools.
 @property (nonatomic, readonly, nullable) NSNumber *posixPermissions;

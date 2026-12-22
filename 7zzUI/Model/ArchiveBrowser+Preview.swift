@@ -39,22 +39,20 @@ extension ArchiveBrowser {
     /// Selected folders are left out: Quick Look pages through files.
     var previewableNodes: [ArchiveNode] {
         guard !selection.isEmpty, let level = current else { return [] }
-        return Array(
-            level.tree.allNodes.lazy
-                .filter { !$0.isDirectory && self.selection.contains($0.id) }
-                .prefix(Self.previewLimit))
+        return level.tree.files(in: selection, limit: Self.previewLimit)
     }
 
     /// The space bar's look at a selection: one file as before, several
     /// unpacked and handed over together so Quick Look can page through them.
-    func previewSelection() async {
+    /// `nodes` is `previewableNodes`, from a caller that has it already.
+    func previewSelection(_ nodes: [ArchiveNode]? = nil) async {
         guard let level = current else { return }
         if selection.count == 1, let id = selection.first, let node = level.tree.node(id) {
             await preview(node)
             return
         }
         var urls: [URL] = []
-        for node in previewableNodes {
+        for node in nodes ?? previewableNodes {
             // The level as it is now: a password given for the first file is
             // on it, and must not be asked for again by the next one. Gone
             // altogether, the window has moved on.

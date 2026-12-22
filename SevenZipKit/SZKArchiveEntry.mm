@@ -9,7 +9,7 @@
 
 @implementation SZKArchiveEntry
 
-- (instancetype)initWithEntry:(const szk::EntryInfo &)entry
+- (instancetype)initWithEntry:(const szk::EntryInfo &)entry method:(NSString *)method
 {
     self = [super init];
     if (self) {
@@ -22,12 +22,10 @@
         _compressedSize = entry.hasPackedSize ? @(entry.packedSize) : nil;
         _checksum = entry.hasCRC ? @(entry.crc) : nil;
         _modificationDate = SZKDateFromNanoseconds(entry.hasModified, entry.modified);
-        _creationDate = SZKDateFromNanoseconds(entry.hasCreated, entry.created);
-        _accessDate = SZKDateFromNanoseconds(entry.hasAccessed, entry.accessed);
         // Only the permission bits; the file-type bits are already reflected
         // in isDirectory and isSymbolicLink.
         _posixPermissions = entry.hasPosixMode ? @(entry.posixMode & 07777) : nil;
-        _method = SZKStringFromText(entry.method);
+        _method = method;
     }
     return self;
 }

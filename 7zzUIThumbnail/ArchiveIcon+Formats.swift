@@ -12,29 +12,29 @@ struct Kind {
     let color: NSColor
 
     init(fileName: String) {
-        var name = fileName.lowercased()
+        var name = fileName as NSString
         // A volume stands for its set: `site.7z.001`, `site.tgz.aa`.
-        let last = (name as NSString).pathExtension
+        let last = name.pathExtension.lowercased()
         if last == "aa" || (last.count == 3 && last.allSatisfy(\.isNumber)) {
-            name = (name as NSString).deletingPathExtension
+            name = name.deletingPathExtension as NSString
         }
-        let ext = (name as NSString).pathExtension
-        let inner = ((name as NSString).deletingPathExtension as NSString).pathExtension
+        let ext = name.pathExtension.lowercased()
 
         // A compressed tar reads as both: TAR.GZ, in the compressor's colour.
-        if inner == "tar", let compressor = Self.compressors[ext] {
-            label = "TAR.\(compressor.short)"
+        // Only compressor extensions need to inspect the inner extension.
+        if let compressor = Self.compressors[ext] {
+            let stem = name.deletingPathExtension as NSString
+            if stem.pathExtension.lowercased() == "tar" {
+                label = "TAR.\(compressor.short)"
+            } else {
+                label = compressor.name
+            }
             color = compressor.color
             return
         }
         if let (label, color) = Self.tarAliases[ext] ?? Self.formats[ext] {
             self.label = label
             self.color = color
-            return
-        }
-        if let compressor = Self.compressors[ext] {
-            label = compressor.name
-            color = compressor.color
             return
         }
         label = ext.isEmpty ? "ARCHIVE" : ext.uppercased()

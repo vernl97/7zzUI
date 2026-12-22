@@ -15,13 +15,25 @@ import SevenZipKit
 extension ArchiveBrowser {
     // MARK: - Extracting
 
+    /// Files and bytes the selection covers. The toolbar, status bar and
+    /// Inspector all show it, so the tree is walked once per change, by
+    /// whichever asks first: a level change sets the levels and then clears
+    /// the selection, and nothing is worked out for the state in between.
+    var selectionSummary: (files: Int, bytes: UInt64) {
+        guard !selection.isEmpty, let level = current else { return (0, 0) }
+        if let cachedSelectionSummary { return cachedSelectionSummary }
+        let summary = level.tree.summary(of: selection)
+        cachedSelectionSummary = summary
+        return summary
+    }
+
     /// What "Extract" would take: the selection, or everything.
     var extractionSummary: String {
         guard let level = current else { return "" }
         if selection.isEmpty {
             return String(localized: "Everything in “\(level.title)”")
         }
-        let (files, bytes) = level.tree.summary(of: selection)
+        let (files, bytes) = selectionSummary
         return "\(Display.count(UInt64(files), .file)), \(Display.bytes(bytes))"
     }
 
@@ -40,10 +52,7 @@ extension ArchiveBrowser {
 
         // Ask now, while the window that needs the answer is in front, rather
         // than from the queue later.
-        let encrypted = level.archive.entries.contains { entry in
-            entry.isEncrypted && (indexes?.contains(Int(entry.index)) ?? true)
-        }
-        if encrypted, password == nil {
+        if password == nil, level.archive.hasEncryptedEntries(at: indexes) {
             guard let answer = await askPassword(for: level.title, incorrect: false) else { return }
             password = answer.password
         }

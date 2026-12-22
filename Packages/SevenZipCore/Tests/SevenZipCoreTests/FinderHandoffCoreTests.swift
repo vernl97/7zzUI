@@ -36,6 +36,18 @@ struct FinderHandoffCoreTests {
         #expect(withExternal.directoryURLs(mountedVolumes: [volume]).count == 2)
     }
 
+    @Test func archiveCheckIsNeededOnlyWhenActionsDependOnTheSelection() {
+        let plainOnly = FinderMenuSettings(enabled: [.compress, .checksums], usesSubmenu: true)
+        #expect(!plainOnly.needsArchiveCheck)
+        #expect(plainOnly.actions(forArchives: true) == plainOnly.actions(forArchives: false))
+
+        let archives = FinderMenuSettings(enabled: [.extract], usesSubmenu: true)
+        #expect(archives.needsArchiveCheck)
+
+        let force = FinderMenuSettings(enabled: [.forceExtract], usesSubmenu: true)
+        #expect(force.needsArchiveCheck)
+    }
+
     @Test func handoffURLUsesExpectedSchemeAndRoundTripsCodable() throws {
         let date = Date(timeIntervalSince1970: 1_750_000_000)
         let item = URL(filePath: "/tmp/example.7z")

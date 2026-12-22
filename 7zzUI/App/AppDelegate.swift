@@ -14,7 +14,6 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let services = ServicesProvider()
     /// Kept for the app's lifetime: the queue observation it holds is weak.
-    // periphery:ignore - never read; the retention above is the point
     private var dockProgress: DockProgress?
     /// Kept for the app's lifetime: it observes the Dock visibility preference.
     // periphery:ignore - never read; the retention above is the point
@@ -31,8 +30,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let controller = DockActivationController(
             application: app, preferences: AppModel.shared.preferences)
         let tracker = ConfigurationWindowTracker.shared
-        tracker.onChange = { [weak controller] count in
+        tracker.onChange = { [weak self, weak controller] count in
             controller?.configurationWindowCount = count
+            self?.dockProgress?.refresh()
         }
         tracker.onConfigurationWindowShown = { [weak self] window in
             self?.revealConfigurationWindowIfNeeded(window)
@@ -141,6 +141,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        #if DEBUG
+            // The tests run inside the app, whose icon is in the Dock like any
+            // other: quitting it there failed the run part way through. XCTest
+            // is only loaded for a test run, which ends without asking here.
+            if NSClassFromString("XCTestCase") != nil { return .terminateCancel }
+        #endif
         let queue = AppModel.shared.queue
         guard queue.isBusy else { return .terminateNow }
 

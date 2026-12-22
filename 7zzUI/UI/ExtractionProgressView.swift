@@ -23,21 +23,24 @@ struct ExtractionProgressView: View {
         // What the Finder keeps on screen: work still to do, and anything
         // that went wrong. A clean finish or a cancel just leaves.
         let rows = jobs.filter { !$0.isFinished || $0.state == .failed || $0.finishedWithSkips }
-        let isActive = model.hasActiveProgressJobs
+        let isActive = jobs.contains { !$0.isFinished }
+        // Only one OK answers Return, as only one alert would.
+        let firstFinishedID = rows.first(where: \.isFinished)?.id
 
         // One scroll view at every count, sized to its rows up to a cap:
         // switching between a plain list and a fixed-height scroll view
         // shrank the window when a fifth job arrived, and rebuilt the rows.
+        // Not a LazyVStack: it estimates its height from the first row, which
+        // left the window up to 7 pt off once failures and progress mixed.
         ScrollView {
             VStack(spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, job in
                     if index > 0 {
                         Divider()
                     }
-                    // Only one OK answers Return, as only one alert would.
                     ExtractionProgressRow(
                         job: job,
-                        isDefault: job.id == rows.first(where: \.isFinished)?.id)
+                        isDefault: job.id == firstFinishedID)
                 }
             }
         }

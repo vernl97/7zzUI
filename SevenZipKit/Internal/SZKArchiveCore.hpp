@@ -17,6 +17,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "SZKEngineCore.hpp"
@@ -61,10 +62,6 @@ struct EntryInfo {
     /// Nanoseconds since 1970. Negative means before 1970, which is legal.
     bool hasModified = false;
     std::int64_t modified = 0;
-    bool hasCreated = false;
-    std::int64_t created = 0;
-    bool hasAccessed = false;
-    std::int64_t accessed = 0;
 
     /// Windows attribute word. 7-Zip stores POSIX mode in its high 16 bits
     /// when FILE_ATTRIBUTE_UNIX_EXTENSION is set; `posixMode` unpacks that.
@@ -160,7 +157,33 @@ struct Progress {
 
 /// Called as work proceeds, on the calling thread. Return false to cancel:
 /// the engine unwinds cooperatively and the operation reports Status::cancelled.
-using ProgressHandler = std::function<bool(const Progress &)>;
+///
+/// The lightweight `check()` runs at every engine checkpoint so cancellation,
+/// pausing and QoS changes stay prompt. `report()` carries a UI snapshot; the
+/// bridge throttles building and delivering it, and always forwards a final
+/// snapshot.
+class ProgressHandler {
+public:
+    using ControlHandler = std::function<bool()>;
+    using ReportHandler = std::function<bool(const Progress &, bool isFinal)>;
+
+    ProgressHandler() = default;
+    ProgressHandler(ControlHandler control, ReportHandler report)
+        : control_(std::move(control)), report_(std::move(report)) {}
+
+    explicit operator bool() const { return static_cast<bool>(report_); }
+
+    bool check() const { return !control_ || control_(); }
+
+    bool report(const Progress &state, bool isFinal = false) const
+    {
+        return !report_ || report_(state, isFinal);
+    }
+
+private:
+    ControlHandler control_;
+    ReportHandler report_;
+};
 
 /// What went wrong with one entry, when the operation as a whole carried on.
 struct EntryFailure {
@@ -242,6 +265,11 @@ public:
 
     /// Every entry, in the archive's own order. Read once on open.
     const std::vector<EntryInfo> &entries() const { return entries_; }
+
+    /// Drops the per-entry path and method strings once the Objective-C layer
+    /// has copied them. Sizes and flags remain for extraction totals and
+    /// update pair counts; extraction re-reads paths from the engine.
+    void ReleaseEntryStorage();
 
     /// Extracts `indices`, or everything when `indices` is empty. Indices are
     /// positions in `entries()`.

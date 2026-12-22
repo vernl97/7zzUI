@@ -111,11 +111,7 @@ nonisolated enum ArchiveNaming {
         isReserved: (URL) -> Bool = { _ in false }
     ) -> ExtractionTarget {
         if !alwaysIntoSubfolder {
-            let roots = Set(
-                entries.compactMap {
-                    $0.path.split(separator: "/").first.map(String.init)
-                })
-            if roots.count == 1, let root = roots.first {
+            if let root = soleRoot(of: entries.lazy.map(\.path)) {
                 let item = base.appending(component: root)
                 let occupied =
                     FileManager.default.fileExists(
@@ -127,6 +123,24 @@ nonisolated enum ArchiveNaming {
         let folder = unique(
             base.appending(component: stem(of: archive)), isReserved: isReserved)
         return ExtractionTarget(destination: folder, result: folder)
+    }
+
+    /// The first component every path starts with, or `nil` when there are
+    /// several, or none. Stops at the second: a tarbomb is known by its
+    /// first few entries.
+    static func soleRoot(of paths: some Sequence<String>) -> String? {
+        var root: Substring?
+        for path in paths {
+            // By byte, as the engine splits: `/` can start a longer Character.
+            guard let component = path.utf8.split(separator: 47, maxSplits: 1).first.map(Substring.init)
+            else { continue }
+            if let root {
+                if component != root { return nil }
+            } else {
+                root = component
+            }
+        }
+        return root.map(String.init)
     }
 
     static func extractionDestination(
@@ -147,7 +161,7 @@ nonisolated enum ArchiveNaming {
     static func selectionRelativePaths(
         entries: [SZKArchiveEntry], indexes: IndexSet
     ) -> [String] {
-        let selected = indexes.sorted().compactMap { index in
+        let selected = indexes.compactMap { index in
             entries.indices.contains(index) ? entries[index] : nil
         }
         let partsList = selected.map { archivePathParts($0.path) }
