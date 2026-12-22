@@ -21,6 +21,8 @@ final class FolderAccess {
     static let shared = FolderAccess()
 
     private let defaultsKey = "GrantedFolderBookmarks"
+    private let defaults: UserDefaults
+    private let operations: FolderAccessOperations
     private let log = Logger(subsystem: "com.lahloh.7zzUI", category: "sandbox")
 
     /// path → bookmark, as persisted.
@@ -30,9 +32,25 @@ final class FolderAccess {
     /// stopped by `forget`/`forgetEverything` so that revoking a grant really
     /// ends access instead of leaving it live until relaunch.
     private var opened: [String: URL] = [:]
+    /// Opened folders that are here to stay: granted this session, or found to
+    /// give access to something. Any other scope is released after its check.
+    private var kept: Set<String> = []
+    /// Checks relying on a folder's scope right now, so that one check giving
+    /// up does not close it under another.
+    private var users: [String: Int] = [:]
+    /// Bookmarks being resolved, so two checks at once start a scope only once.
+    private var opening: [String: (bookmark: Data, task: Task<Void, Never>)] = [:]
+    /// Counted so a grant still being recorded notices it was forgotten.
+    private var forgetCounts: [String: Int] = [:]
+    private var forgetEverythingCount = 0
 
-    private init() {
-        let raw = UserDefaults.standard.dictionary(forKey: defaultsKey) as? [String: Data] ?? [:]
+    init(
+        defaults: UserDefaults = .standard,
+        operations: FolderAccessOperations = .live
+    ) {
+        self.defaults = defaults
+        self.operations = operations
+        let raw = defaults.dictionary(forKey: defaultsKey) as? [String: Data] ?? [:]
         var normalized: [String: Data] = [:]
         for (path, data) in raw {
             normalized[Self.key(for: path)] = data
@@ -44,41 +62,29 @@ final class FolderAccess {
     ///
     /// Tries, in order: the folder as it stands (a folder the user picked this
     /// session, or one outside the sandbox's reach in the first place), then a
-    /// stored bookmark for it or for a folder above it.
+    /// stored bookmark for it or for a folder above it. Only the slow sandbox
+    /// work leaves the main actor; the dictionaries stay here.
     @discardableResult
-    func prepare(_ folder: URL) -> Bool {
+    func prepare(_ folder: URL) async -> Bool {
         let path = Self.key(for: folder)
-        if isWritable(path) { return true }
+        if await probe(path) { return true }
 
         for candidate in Self.selfAndAncestors(of: folder) {
             guard let bookmark = bookmarks[candidate] else { continue }
-            if opened[candidate] != nil {
-                // Already started once; starting again would add an
-                // unbalanced reference that forget() could not release.
-                if isWritable(path) { return true }
-                continue
+            users[candidate, default: 0] += 1
+            // Started once per folder: starting again would add an unbalanced
+            // reference that forget() could not release.
+            if opened[candidate] == nil { await open(candidate, with: bookmark) }
+            let isWritable = opened[candidate] == nil ? false : await probe(path)
+            users[candidate, default: 1] -= 1
+            // Asked again: it may have been forgotten during the check.
+            if isWritable, opened[candidate] != nil {
+                kept.insert(candidate)
+                return true
             }
-            guard let (resolved, stale) = resolve(bookmark, for: candidate) else { continue }
-            guard resolved.startAccessingSecurityScopedResource() else { continue }
-            opened[candidate] = resolved
-            // Refresh only once the scope is open: a stale bookmark made
-            // from a URL we have no access to can fail or lose the scope.
-            if stale { refresh(resolved, for: candidate) }
-            if isWritable(path) { return true }
-            // This ancestor did not help; don't hold its scope for nothing.
-            resolved.stopAccessingSecurityScopedResource()
-            opened[candidate] = nil
+            releaseIfUnused(candidate)
         }
         return false
-    }
-
-    /// `prepare` for callers on a hot path (a sheet's body, say): the plain
-    /// filesystem check runs off the main actor, and only a folder that
-    /// fails it falls through to the bookmark lookup.
-    func prepareOffMain(_ folder: URL) async -> Bool {
-        let path = Self.key(for: folder)
-        if await Task.detached(operation: { Self.probeWritable(path) }).value { return true }
-        return prepare(folder)
     }
 
     /// Whether `folder` could usefully be granted: it exists, is a
@@ -97,30 +103,34 @@ final class FolderAccess {
     /// is not bookmarked, persisted, or scoped, so the caller can tell the
     /// user to pick another one instead of failing mid-job.
     @discardableResult
-    func grant(_ folder: URL) -> Bool {
+    func grant(_ folder: URL) async -> Bool {
         let path = Self.key(for: folder)
-        guard Self.isGrantable(folder) else {
+        let forgets = forgetCount(of: path)
+        let operations = self.operations
+        let granted: (bookmark: Data?, started: Bool)? = await Task.detached(priority: .userInitiated) {
+            guard operations.probe(path) else { return nil }
+            return (operations.makeBookmark(folder), operations.start(folder))
+        }.value
+        guard let granted else {
             log.error("not granting folder that is not writable \(path, privacy: .public)")
             return false
         }
-        do {
-            let bookmark = try folder.bookmarkData(
-                options: .withSecurityScope,
-                includingResourceValuesForKeys: nil,
-                relativeTo: nil)
+        guard forgetCount(of: path) == forgets else {
+            if granted.started { stopInBackground(folder) }
+            return false
+        }
+        if let bookmark = granted.bookmark {
             bookmarks[path] = bookmark
-            UserDefaults.standard.set(bookmarks, forKey: defaultsKey)
-        } catch {
+            persist()
+        } else {
             // Not fatal: access lasts for this launch either way.
-            log.error("could not bookmark \(path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            log.error("could not bookmark \(path, privacy: .public)")
         }
-        if let previous = opened[path] {
-            previous.stopAccessingSecurityScopedResource()
-            opened[path] = nil
-        }
-        if folder.startAccessingSecurityScopedResource() {
-            opened[path] = folder
-        }
+        // The new scope is already open, so access never lapses in between.
+        let previous = opened[path]
+        opened[path] = granted.started ? folder : nil
+        if granted.started { kept.insert(path) } else { kept.remove(path) }
+        if let previous { stopInBackground(previous) }
         return true
     }
 
@@ -131,31 +141,104 @@ final class FolderAccess {
 
     /// Whether a granted folder still opens: it exists, its bookmark
     /// resolves, and the sandbox lets us write there.
-    func isReachable(_ folder: URL) -> Bool {
-        prepare(folder)
+    func isReachable(_ folder: URL) async -> Bool {
+        await prepare(folder)
     }
 
     func forget(_ folder: URL) {
         let path = Self.key(for: folder)
+        forgetCounts[path, default: 0] += 1
         bookmarks[path] = nil
-        UserDefaults.standard.set(bookmarks, forKey: defaultsKey)
-        if let url = opened.removeValue(forKey: path) {
-            url.stopAccessingSecurityScopedResource()
-        }
+        kept.remove(path)
+        persist()
+        if let url = opened.removeValue(forKey: path) { stopInBackground(url) }
     }
 
     func forgetEverything() {
+        forgetEverythingCount += 1
         bookmarks.removeAll()
-        opened.values.forEach { $0.stopAccessingSecurityScopedResource() }
+        kept.removeAll()
+        let urls = Array(opened.values)
         opened.removeAll()
-        UserDefaults.standard.removeObject(forKey: defaultsKey)
+        defaults.removeObject(forKey: defaultsKey)
+        for url in urls { stopInBackground(url) }
+    }
+
+    private func forgetCount(of path: String) -> Int {
+        forgetCounts[path, default: 0] + forgetEverythingCount
+    }
+
+    // MARK: - Opening
+
+    private func open(_ candidate: String, with bookmark: Data) async {
+        if let current = opening[candidate], current.bookmark == bookmark {
+            return await current.task.value
+        }
+        let task = Task { await resolveAndOpen(candidate, with: bookmark) }
+        opening[candidate] = (bookmark, task)
+        await task.value
+        if opening[candidate]?.task == task { opening[candidate] = nil }
+    }
+
+    /// Every step off the main actor is followed by the same question: is this
+    /// still the bookmark we hold? Forgetting removes it and granting replaces
+    /// it, and either one wins over an answer that arrives late.
+    private func resolveAndOpen(_ candidate: String, with bookmark: Data) async {
+        let operations = self.operations
+        let resolved = await Task.detached(priority: .userInitiated) {
+            operations.resolve(bookmark)
+        }.value
+        guard let resolved else {
+            // Keep the bookmark. A folder on an unmounted external or network
+            // volume fails to resolve too, and deleting it here (reachable
+            // from merely opening the Permissions list) cost people their
+            // grant until they re-picked the folder. Only forget(_:) removes.
+            log.error("could not resolve bookmark for \(candidate, privacy: .public)")
+            return
+        }
+        guard bookmarks[candidate] == bookmark else { return }
+        let url = resolved.url
+        let started = await Task.detached(priority: .userInitiated) { operations.start(url) }.value
+        guard started else { return }
+        guard bookmarks[candidate] == bookmark, opened[candidate] == nil else {
+            stopInBackground(url)
+            return
+        }
+        opened[candidate] = url
+        // Refresh only once the scope is open: a stale bookmark made
+        // from a URL we have no access to can fail or lose the scope.
+        guard resolved.stale else { return }
+        let refreshed = await Task.detached(priority: .utility) { operations.makeBookmark(url) }.value
+        guard let refreshed, bookmarks[candidate] == bookmark else { return }
+        bookmarks[candidate] = refreshed
+        persist()
+    }
+
+    /// An ancestor that did not help: don't hold its scope for nothing.
+    private func releaseIfUnused(_ candidate: String) {
+        guard users[candidate, default: 0] == 0, !kept.contains(candidate),
+            let url = opened.removeValue(forKey: candidate)
+        else { return }
+        stopInBackground(url)
+    }
+
+    private func probe(_ path: String) async -> Bool {
+        let probe = operations.probe
+        return await Task.detached(priority: .userInitiated) { probe(path) }.value
+    }
+
+    private func stopInBackground(_ url: URL) {
+        let stop = operations.stop
+        Task.detached(priority: .utility) { stop(url) }
+    }
+
+    private func persist() {
+        defaults.set(bookmarks, forKey: defaultsKey)
     }
 
     // MARK: -
 
-    private func isWritable(_ path: String) -> Bool { Self.probeWritable(path) }
-
-    private nonisolated static func probeWritable(_ path: String) -> Bool {
+    nonisolated static func probeWritable(_ path: String) -> Bool {
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory),
             isDirectory.boolValue
@@ -180,35 +263,5 @@ final class FolderAccess {
             current = current.deletingLastPathComponent()
         }
         return result
-    }
-
-    private func resolve(_ bookmark: Data, for path: String) -> (url: URL, stale: Bool)? {
-        var stale = false
-        guard
-            let url = try? URL(
-                resolvingBookmarkData: bookmark,
-                options: .withSecurityScope,
-                relativeTo: nil,
-                bookmarkDataIsStale: &stale)
-        else {
-            // Keep the bookmark. A folder on an unmounted external or network
-            // volume fails to resolve too, and deleting it here (reachable
-            // from merely opening the Permissions list) cost people their
-            // grant until they re-picked the folder. Only forget(_:) removes.
-            log.error("could not resolve bookmark for \(path, privacy: .public)")
-            return nil
-        }
-        return (url, stale)
-    }
-
-    private func refresh(_ url: URL, for path: String) {
-        if let refreshed = try? url.bookmarkData(
-            options: .withSecurityScope,
-            includingResourceValuesForKeys: nil,
-            relativeTo: nil)
-        {
-            bookmarks[path] = refreshed
-            UserDefaults.standard.set(bookmarks, forKey: defaultsKey)
-        }
     }
 }

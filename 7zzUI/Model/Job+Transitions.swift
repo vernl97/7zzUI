@@ -63,6 +63,7 @@ extension Job {
         currentPath = ""
         note = nil
         state = .finished
+        releaseArchive()
     }
 
     func fail(_ error: any Error) {
@@ -76,6 +77,7 @@ extension Job {
         secondsRemaining = nil
         currentPath = ""
         note = nil
+        releaseArchive()
     }
 
     func attach(_ task: Task<Void, Never>) {
@@ -109,6 +111,7 @@ extension Job {
         switch state {
         case .waiting:
             state = .cancelled
+            releaseArchive()
             onStateChange?()
         case .running, .paused:
             pauseGate.cancel()

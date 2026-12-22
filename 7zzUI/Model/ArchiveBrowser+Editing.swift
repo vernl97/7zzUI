@@ -111,14 +111,15 @@ extension ArchiveBrowser {
         }
 
         let threadLimit = preferences.maxThreadsPerOperation
+        let scope = queue.securityScope
         await edit(title, password: password) { archive, destination, password, activity in
-            let scoped = sources.filter { $0.startAccessingSecurityScopedResource() }
-            defer { scoped.forEach { $0.stopAccessingSecurityScopedResource() } }
-            return try await archive.writeAdding(
-                sources, inFolder: folderPath, onlyIfNewer: onlyIfNewer,
-                to: destination, password: password,
-                threadLimit: threadLimit,
-                onProgress: self.progressSink(activity))
+            try await withSecurityScopedAccess(to: sources, scope: scope) {
+                try await archive.writeAdding(
+                    sources, inFolder: folderPath, onlyIfNewer: onlyIfNewer,
+                    to: destination, password: password,
+                    threadLimit: threadLimit,
+                    onProgress: self.progressSink(activity))
+            }
         }
     }
 
@@ -147,15 +148,17 @@ extension ArchiveBrowser {
             while true {
                 let activity = BrowserActivity(title: title)
                 let attempt = password
-                let result: Result<ArchiveOutcome, any Error> = await self.perform(activity) {
-                    try await editor.apply(title) { destination in
-                        try await write(level.archive, destination, attempt, activity)
+                let result: Result<(outcome: ArchiveOutcome, droppedSteps: [ArchiveEditor.Step]), any Error> =
+                    await self.perform(activity) {
+                        try await editor.apply(title) { destination in
+                            try await write(level.archive, destination, attempt, activity)
+                        }
                     }
-                }
                 switch result {
-                case .success:
+                case .success(let applied):
                     await self.reopen(password: password)
-                    self.registerHistory(title, back: true)
+                    self.forgetHistory(of: applied.droppedSteps)
+                    if let step = editor.undoSteps.last { self.registerHistory(step, back: true) }
                     return
                 case .failure(ArchiveEditError.folderNotWritable(let folder)):
                     guard let interaction = self.interaction,
@@ -165,7 +168,7 @@ extension ArchiveBrowser {
                                     "To change “\(level.title)”, 7zzUI needs permission to write into the folder it is in. Choose “\(folder.lastPathComponent)”."
                             ),
                             suggesting: folder) != nil,
-                        FolderAccess.shared.prepare(folder)
+                        await FolderAccess.shared.prepare(folder)
                     else {
                         self.problem = ArchiveEditError.folderNotWritable(folder).localizedDescription
                         return
@@ -209,7 +212,7 @@ extension ArchiveBrowser {
                     : String(localized: "Could not redo \(title): \(error.localizedDescription)")
                 // History that did not replay is history that cannot be
                 // trusted to replay later either.
-                self.undoManager?.removeAllActions(withTarget: self)
+                self.forgetHistory(of: editor.undoSteps + editor.redoSteps)
             }
         }
     }
@@ -217,13 +220,30 @@ extension ArchiveBrowser {
     /// Tells the window's undo manager how to reverse what just happened.
     /// Registered from inside an undo, the same call becomes the redo —
     /// which is how UndoManager wants it done.
-    private func registerHistory(_ title: String, back: Bool) {
+    private func registerHistory(_ step: ArchiveEditor.Step, back: Bool) {
         guard let undoManager else { return }
-        undoManager.registerUndo(withTarget: self) { browser in
-            browser.registerHistory(title, back: !back)
-            Task { await browser.history(back: back) }
+        // UndoManager does not retain its targets; the action holds on to it.
+        undoManager.registerUndo(withTarget: step.menuTarget) { [weak self, target = step.menuTarget] _ in
+            guard let self, !self.forgottenMenuTargets.contains(where: { $0 === target }) else { return }
+            self.registerHistory(step, back: !back)
+            Task { await self.history(back: back) }
         }
-        undoManager.setActionName(title)
+        undoManager.setActionName(step.title)
+    }
+
+    /// Takes away the menu entries of steps that can no longer be replayed,
+    /// leaving every other one, the text fields' included, where it is.
+    ///
+    /// UndoManager cannot remove actions while a group is open, and it keeps
+    /// one open from the first thing registered until the next click or key.
+    /// Ending that group here would crash when the event ends it again. So an
+    /// entry that cannot go yet goes with the next edit, and until then does
+    /// nothing when chosen.
+    func forgetHistory(of steps: [ArchiveEditor.Step]) {
+        forgottenMenuTargets += steps.map(\.menuTarget)
+        guard let undoManager, undoManager.groupingLevel == 0 else { return }
+        for target in forgottenMenuTargets { undoManager.removeAllActions(withTarget: target) }
+        forgottenMenuTargets = []
     }
 
     /// Reads the archive again after the file under it changed. The stack

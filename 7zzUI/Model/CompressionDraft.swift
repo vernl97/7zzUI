@@ -15,6 +15,9 @@ import SevenZipKit
 final class CompressionDraft: Identifiable {
     let id = UUID()
     let sources: [URL]
+    /// Computed once: the selection cannot change while the sheet is open,
+    /// and asking on every body evaluation did a synchronous stat.
+    let availableFormats: [String]
 
     var formatName: String {
         didSet { profile.format = formatName }
@@ -53,6 +56,7 @@ final class CompressionDraft: Identifiable {
             ArchiveNaming.commonParent(of: sources)
             ?? URL.downloadsDirectory
         let candidates = Self.formats(for: sources)
+        availableFormats = candidates
         let chosen =
             candidates.contains(preferences.defaultFormat)
             ? preferences.defaultFormat
@@ -130,8 +134,6 @@ final class CompressionDraft: Identifiable {
             .sorted { (order.firstIndex(of: $0) ?? .max) < (order.firstIndex(of: $1) ?? .max) }
     }
 
-    var availableFormats: [String] { Self.formats(for: sources) }
-
     /// Only 7z and zip take a password; only 7z can also hide the entry list.
     var supportsPassword: Bool { formatName == "7z" || formatName == "zip" }
     var supportsHeaderEncryption: Bool { formatName == "7z" }
@@ -194,7 +196,7 @@ final class CompressionDraft: Identifiable {
         permissionCheck?.cancel()
         let folder = output.deletingLastPathComponent()
         permissionCheck = Task {
-            let allowed = await FolderAccess.shared.prepareOffMain(folder)
+            let allowed = await FolderAccess.shared.prepare(folder)
             guard !Task.isCancelled else { return }
             needsPermission = !allowed
         }

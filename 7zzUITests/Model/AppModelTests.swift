@@ -193,6 +193,24 @@ final class ExtractionWindowRoutingTests: XCTestCase {
         XCTAssertFalse(model.shouldTerminateAfterProgress)
     }
 
+    /// Its folder is recorded before a compression starts, and by then the
+    /// person may have the next sheet open.
+    func testStartingACompressionLeavesANewerSheetOpen() throws {
+        let output = fixtures.path("old.7z")
+        let older = CompressionDraft(sources: [fixtures.tree], preferences: model.preferences)
+        older.output = output
+        let newer = CompressionDraft(sources: [fixtures.tree], preferences: model.preferences)
+        model.compressionDraft = newer
+
+        model.startCompression(older)
+
+        XCTAssertTrue(model.compressionDraft === newer)
+        XCTAssertEqual(model.queue.jobs.count, 1)
+        model.startCompression(newer)
+        XCTAssertNil(model.compressionDraft)
+        model.queue.cancelAll()
+    }
+
     func testProgressJobsFollowsTrackedIDsAndIgnoresUnknownOnes() {
         let first = Job(.extract(archive: URL(filePath: "/nowhere/first.zip")))
         let second = Job(.extract(archive: URL(filePath: "/nowhere/second.zip")))
