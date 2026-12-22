@@ -11,40 +11,18 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct ChecksumTable: View {
-    let report: HashReport
+    let model: ChecksumModel
     @Binding var selection: Set<HashReport.Item.ID>
-    let isMatch: (HashReport.Item, String) -> Bool
-    let canReveal: Bool
-    let copyDigest: (Set<HashReport.Item.ID>, String) -> Void
-    let copyNames: (Set<HashReport.Item.ID>) -> Void
-    let revealInFinder: (Set<HashReport.Item.ID>) -> Void
-    /// Filtered once, when the table is made for a report, instead of on
-    /// every render of `body`.
-    let files: [HashReport.Item]
-    let methodColumns: [(offset: Int, element: String)]
-
-    init(
-        report: HashReport,
-        selection: Binding<Set<HashReport.Item.ID>>,
-        isMatch: @escaping (HashReport.Item, String) -> Bool,
-        canReveal: Bool,
-        copyDigest: @escaping (Set<HashReport.Item.ID>, String) -> Void,
-        copyNames: @escaping (Set<HashReport.Item.ID>) -> Void,
-        revealInFinder: @escaping (Set<HashReport.Item.ID>) -> Void
-    ) {
-        self.report = report
-        _selection = selection
-        self.isMatch = isMatch
-        self.canReveal = canReveal
-        self.copyDigest = copyDigest
-        self.copyNames = copyNames
-        self.revealInFinder = revealInFinder
-        files = report.items.filter { !$0.isDirectory }
-        methodColumns = Array(report.methods.enumerated())
-    }
 
     var body: some View {
-        Table(files, selection: $selection) {
+        if let report = model.report {
+            table(report)
+        }
+    }
+
+    private func table(_ report: HashReport) -> some View {
+        let methodColumns = Array(report.methods.enumerated())
+        return Table(model.files, selection: $selection) {
             TableColumn("Name") { item in
                 Text(item.path)
                     .lineLimit(1)
@@ -63,7 +41,7 @@ struct ChecksumTable: View {
                 TableColumn(method) { item in
                     DigestCell(
                         digest: position < item.digests.count ? item.digests[position] : "",
-                        isMatch: isMatch(item, method))
+                        isMatch: model.isMatch(item, method: method))
                 }
                 .width(min: 80, ideal: method.hasPrefix("CRC") || method == "XXH64" ? 150 : 320)
             }
@@ -71,7 +49,7 @@ struct ChecksumTable: View {
         .finderTableStyle()
         // ⌘C and the Edit menu copy the selected rows; ⌘A selects all.
         .onCopyCommand {
-            let rows = files.filter { selection.contains($0.id) }
+            let rows = model.files.filter { selection.contains($0.id) }
             guard !rows.isEmpty else { return [] }
             return [
                 NSItemProvider(
@@ -85,18 +63,18 @@ struct ChecksumTable: View {
             if !ids.isEmpty {
                 ForEach(report.methods, id: \.self) { method in
                     Button(report.methods.count == 1 ? "Copy Checksum" : "Copy \(method) Checksum") {
-                        copyDigest(ids, method)
+                        model.copyDigest(of: ids, method: method)
                     }
                 }
-                Button("Copy Name") { copyNames(ids) }
-                if canReveal {
+                Button("Copy Name") { model.copyNames(of: ids) }
+                if model.canReveal {
                     Divider()
-                    Button("Show in Finder") { revealInFinder(ids) }
+                    Button("Show in Finder") { model.revealInFinder(ids) }
                 }
             }
         }
         .overlay {
-            if files.isEmpty {
+            if model.files.isEmpty {
                 ContentUnavailableView(
                     "No files", systemImage: "doc",
                     description: Text("There was nothing to checksum."))

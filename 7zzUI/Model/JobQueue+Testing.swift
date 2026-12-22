@@ -54,7 +54,9 @@ extension JobQueue {
                     threadLimit: threadLimitForOperation(),
                     password: provider(password),
                     onProgress: progressSink(job), qos: job.operationQoS)
-                let testReport = TestReport(archiveName: archiveURL.lastPathComponent, report: report)
+                let testReport = try await TestReport.build(
+                    archiveName: archiveURL.lastPathComponent, report: report)
+                try Task.checkCancellation()
                 // A wrong password shows up as every encrypted entry failing
                 // its check; that is a question to ask again, not a finding.
                 let passwordFailures = report.failures.filter(\.isPasswordProblem)

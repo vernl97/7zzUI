@@ -121,10 +121,6 @@ struct ChecksumView: View {
             .task { if model.report == nil { model.run() } }
             .onChange(of: model.methods) { model.run() }
             .onChange(of: model.report?.items.count) { selection = [] }
-            // The match is found by selecting it rather than by colouring it.
-            .onChange(of: model.matches?.first?.item) { _, item in
-                if let item { selection = [item] }
-            }
             .onDisappear { model.cancel() }
     }
 
@@ -137,24 +133,18 @@ struct ChecksumView: View {
     }
 
     private var footer: some View {
-        ChecksumFooter(
-            report: model.report,
-            matches: model.matches,
-            onClose: onClose,
-            onSave: { model.saveReport() })
+        ChecksumFooterView(model: model, onClose: onClose)
     }
 
     @ViewBuilder
     private var results: some View {
-        if let report = model.report {
-            ChecksumTable(
-                report: report,
-                selection: $selection,
-                isMatch: { item, method in model.isMatch(item, method: method) },
-                canReveal: model.canReveal,
-                copyDigest: { ids, method in model.copyDigest(of: ids, method: method) },
-                copyNames: { ids in model.copyNames(of: ids) },
-                revealInFinder: { ids in model.revealInFinder(ids) })
+        if model.report != nil {
+            ChecksumTable(model: model, selection: $selection)
+                // Observe matches in their own tiny view so the table only
+                // re-diffs on report or selection changes, not each keystroke.
+                .background {
+                    ChecksumMatchObserver(model: model, selection: $selection)
+                }
         } else if let problem = model.problem {
             ContentUnavailableView {
                 Label("Could not compute checksums", systemImage: "exclamationmark.triangle")
@@ -172,24 +162,66 @@ struct ChecksumView: View {
                 Button("Start Again") { model.run() }
             }
         } else {
-            VStack(spacing: 10) {
-                ProgressView(value: model.fractionCompleted)
-                    .frame(width: 240)
-                    .accessibilityLabel(Text("Checksums — \(model.title)"))
-                Group {
-                    if model.totalBytes > 0 {
-                        Text("\(Display.bytes(model.completedBytes)) of \(Display.bytes(model.totalBytes))")
-                    } else {
-                        Text("Reading…")
-                    }
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-                Button("Stop") { model.cancel() }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ChecksumProgressView(model: model)
         }
+    }
+}
+
+/// Watches the compare matches without making the table read them on every
+/// keystroke; a hit selects the row as before.
+private struct ChecksumMatchObserver: View {
+    let model: ChecksumModel
+    @Binding var selection: Set<HashReport.Item.ID>
+
+    var body: some View {
+        Color.clear
+            .frame(width: 0, height: 0)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onChange(of: model.matches?.first?.item) { _, item in
+                if let item { selection = [item] }
+            }
+    }
+}
+
+/// Reads the report and matches here, so typing in the compare field or a
+/// progress tick only invalidates this bar.
+private struct ChecksumFooterView: View {
+    let model: ChecksumModel
+    let onClose: (() -> Void)?
+
+    var body: some View {
+        ChecksumFooter(
+            report: model.report,
+            matches: model.matches,
+            onClose: onClose,
+            onSave: { model.saveReport() })
+    }
+}
+
+/// Reads progress here, so the 15 Hz ticks only invalidate this view instead
+/// of rebuilding the checksum table's parent.
+private struct ChecksumProgressView: View {
+    let model: ChecksumModel
+
+    var body: some View {
+        VStack(spacing: 10) {
+            ProgressView(value: model.fractionCompleted)
+                .frame(width: 240)
+                .accessibilityLabel(Text("Checksums — \(model.title)"))
+            Group {
+                if model.totalBytes > 0 {
+                    Text("\(Display.bytes(model.completedBytes)) of \(Display.bytes(model.totalBytes))")
+                } else {
+                    Text("Reading…")
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .monospacedDigit()
+            Button("Stop") { model.cancel() }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

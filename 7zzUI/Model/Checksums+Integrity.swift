@@ -39,13 +39,31 @@ nonisolated struct TestReport: Sendable, Identifiable {
     var fileCount: Int { rows.count }
     var isHealthy: Bool { failedCount == 0 }
 
+    /// Builds the report off the main actor: a large archive can mean
+    /// hundreds of thousands of rows to collect. Cancellation propagates into
+    /// the detached build so a stopped test never installs a stale report.
+    nonisolated static func build(
+        archiveName: String, report: HashReport, date: Date = .now
+    ) async throws -> TestReport {
+        let build = Task.detached(priority: .userInitiated) {
+            try TestReport(archiveName: archiveName, report: report, date: date)
+        }
+        return try await withTaskCancellationHandler {
+            try await build.value
+        } onCancel: {
+            build.cancel()
+        }
+    }
+
     /// Built from a CRC32 pass over the archive.
-    init(archiveName: String, report: HashReport, date: Date = .now) {
+    init(archiveName: String, report: HashReport, date: Date = .now) throws {
+        try Task.checkCancellation()
         self.archiveName = archiveName
         self.date = date
         var problems: [String: String] = [:]
         var general: [String] = []
         for failure in report.failures {
+            try Task.checkCancellation()
             let reason = failure.archiveDescription
             if let path = failure.userInfo[NSFilePathErrorKey] as? String {
                 problems[path] = reason
@@ -56,6 +74,7 @@ nonisolated struct TestReport: Sendable, Identifiable {
         var rows: [Row] = []
         var seen = Set<String>()
         for item in report.items where !item.isDirectory {
+            try Task.checkCancellation()
             seen.insert(item.path)
             let problem = problems[item.path]
             rows.append(
@@ -69,6 +88,7 @@ nonisolated struct TestReport: Sendable, Identifiable {
         let unseen = problems.filter { !seen.contains($0.key) }
             .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
         for (path, reason) in unseen {
+            try Task.checkCancellation()
             rows.append(Row(id: rows.count, path: path, size: 0, checksum: "", problem: reason))
         }
         self.rows = rows
@@ -76,6 +96,7 @@ nonisolated struct TestReport: Sendable, Identifiable {
         var failed = general.count
         var bytes: UInt64 = 0
         for row in rows {
+            try Task.checkCancellation()
             if row.problem != nil { failed += 1 }
             bytes += row.size
         }
@@ -118,14 +139,19 @@ nonisolated struct TestReport: Sendable, Identifiable {
         panel.nameFieldStringValue = String(localized: "\(archiveName) test report.txt")
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        do {
-            try text.write(to: url, atomically: true, encoding: .utf8)
-        } catch {
-            // The panel has closed by now; without this the person would
-            // believe the report was saved.
-            let alert = NSAlert(error: error)
-            alert.messageText = String(localized: "The report could not be saved.")
-            alert.runModal()
+        let report = self
+        Task {
+            do {
+                try await Task.detached(priority: .userInitiated) {
+                    try report.text.write(to: url, atomically: true, encoding: .utf8)
+                }.value
+            } catch {
+                // The panel has closed by now; without this the person would
+                // believe the report was saved.
+                let alert = NSAlert(error: error)
+                alert.messageText = String(localized: "The report could not be saved.")
+                alert.runModal()
+            }
         }
     }
 }
