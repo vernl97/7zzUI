@@ -39,17 +39,23 @@ std::vector<std::uint32_t> IndicesFromIndexSet(NSIndexSet *_Nullable indexes)
     if (!indexes) {
         return indices;   // empty means "everything"
     }
-    indices.reserve(indexes.count);
-    // Not enumerateIndexesUsingBlock: a block captures a C++ object by const
-    // copy, so nothing written inside it would survive.
-    for (NSUInteger index = indexes.firstIndex; index != NSNotFound;
-         index = [indexes indexGreaterThanIndex:index]) {
-        if (index > UINT32_MAX) {
-            // Truncating would wrap onto some other, valid entry.
-            throw std::out_of_range("entry index out of range");
-        }
-        indices.push_back(static_cast<std::uint32_t>(index));
+    if (indexes.count == 0) {
+        return indices;
     }
+    if (indexes.lastIndex > UINT32_MAX) {
+        // Truncating would wrap onto some other, valid entry.
+        throw std::out_of_range("entry index out of range");
+    }
+    indices.reserve(indexes.count);
+    // A block captures a C++ object by const copy, so hand it a pointer to
+    // the vector rather than the vector itself.
+    auto *out = &indices;
+    [indexes enumerateRangesUsingBlock:^(NSRange range, BOOL *stop) {
+        (void)stop;
+        for (NSUInteger offset = 0; offset < range.length; offset++) {
+            out->push_back(static_cast<std::uint32_t>(range.location + offset));
+        }
+    }];
     return indices;
 }
 

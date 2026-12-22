@@ -128,7 +128,11 @@ HRESULT CUpdateCallback::CheckBreak() { return PollCancel(); }
 HRESULT CUpdateCallback::GetStream(const wchar_t *name, bool isDir, bool /* isAnti */,
                                    UInt32 /* mode */)
 {
-    state_.currentPath = name ? TextFromUString(UString(name)) : Text();
+    if (name) {
+        AssignTextFromWide(state_.currentPath, name);
+    } else {
+        state_.currentPath.clear();
+    }
     state_.currentIsDirectory = isDir;
     if (isDir) {
         outcome_.folders++;
@@ -579,13 +583,14 @@ Result DeleteEntries(const Archive &archive,
     }
 
     CRecordVector<CUpdatePair2> pairs;
+    pairs.ClearAndReserve(static_cast<unsigned>(doomed.size()));
     for (std::uint32_t i = 0; i < doomed.size(); i++) {
         if (doomed[i]) {
             continue;
         }
         CUpdatePair2 pair;
         pair.SetAs_NoChangeArcItem(i);
-        pairs.Add(pair);
+        pairs.AddInReserved(pair);
     }
     return RunUpdate(archive, pairs, nullptr, nullptr, nullptr, options, progress, outcome);
 }
@@ -604,6 +609,7 @@ Result RenameEntries(const Archive &archive,
 
     const CArc &arc = Rewriter::Arc(archive);
     CRecordVector<CUpdatePair2> pairs;
+    pairs.ClearAndReserve(static_cast<unsigned>(archive.entries().size()));
     for (std::uint32_t i = 0; i < archive.entries().size(); i++) {
         CUpdatePair2 pair;
         pair.SetAs_NoChangeArcItem(i);
@@ -617,7 +623,7 @@ Result RenameEntries(const Archive &archive,
             pair.NewNameIndex = static_cast<int>(found->second);
             pair.IsMainRenameItem = true;
         }
-        pairs.Add(pair);
+        pairs.AddInReserved(pair);
     }
     return RunUpdate(archive, pairs, nullptr, nullptr, &newNames, options, progress, outcome);
 }
@@ -681,8 +687,15 @@ Result AddFiles(const Archive &archive,
     // The files already there, named the way CDirItems names its logical
     // paths, so the two lists can be paired up by name.
     CObjectVector<CArcItem> arcItems;
-    for (std::uint32_t i = 0; i < archive.entries().size(); i++) {
-        CArcItem item;
+    const std::size_t entryCount = archive.entries().size();
+    arcItems.ClearAndReserve(static_cast<unsigned>(entryCount));
+    Progress pollState;
+    for (std::uint32_t i = 0; i < entryCount; i++) {
+        if ((i & 0xFFF) == 0 && progress && !progress(pollState)) {
+            result.status = Status::cancelled;
+            return result;
+        }
+        CArcItem &item = arcItems.AddNew();
         item.IndexInServer = i;
         item.Censored = true;   // every entry is in scope for pairing
         if (arc.GetItem_Path2(i, item.Name) != S_OK
@@ -694,7 +707,6 @@ Result AddFiles(const Archive &archive,
             result.message = "the archive would not describe its entries";
             return result;
         }
-        arcItems.Add(item);
     }
 
     CMyComPtr<IOutArchive> outArchive;
