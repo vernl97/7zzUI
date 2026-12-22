@@ -565,13 +565,45 @@ public:
     bool PasswordWasSupplied = false;
     bool PasswordUnavailable = false;
 
+    /// Delivers the final snapshot once the engine has finished its callbacks.
+    HRESULT Finish()
+    {
+        if (Cancelled) {
+            return S_OK;
+        }
+        if (PollControl() != S_OK) {
+            return E_ABORT;
+        }
+        if (state_.totalBytes == 0) {
+            state_.archiveBytesRead = std::min(state_.completedBytes, state_.archiveSize);
+        }
+        if (!progress_.report(state_, true)) {
+            Cancelled = true;
+            return E_ABORT;
+        }
+        return S_OK;
+    }
+
 private:
     HRESULT CheckBreak() const { return Cancelled ? E_ABORT : S_OK; }
+
+    /// Lightweight cancel/pause/QoS check, run at every engine checkpoint.
+    HRESULT PollControl()
+    {
+        if (Cancelled) {
+            return E_ABORT;
+        }
+        if (!progress_.check()) {
+            Cancelled = true;
+            return E_ABORT;
+        }
+        return S_OK;
+    }
 
     /// Reports the current state, letting the handler cancel.
     HRESULT Report()
     {
-        if (Cancelled) {
+        if (PollControl() != S_OK) {
             return E_ABORT;
         }
         // A handler that can't total its output -- gzip learns its sizes
@@ -583,7 +615,7 @@ private:
         if (state_.totalBytes == 0) {
             state_.archiveBytesRead = std::min(state_.completedBytes, state_.archiveSize);
         }
-        if (progress_ && !progress_(state_)) {
+        if (!progress_.report(state_)) {
             Cancelled = true;
             return E_ABORT;
         }
@@ -675,6 +707,11 @@ Z7_COM7F_IMF(CExtractCallback::PrepareOperation(const wchar_t *name, Int32 isFol
     COM_TRY_BEGIN
     UNUSED_VAR(position)
     askMode_ = askExtractMode;
+    if (askExtractMode == NArchive::NExtract::NAskMode::kSkip) {
+        // Solid blocks walk skipped entries one by one. They report no
+        // progress and are not counted, but cancellation must stay prompt.
+        return PollControl();
+    }
     if (name) {
         AssignTextFromWide(state_.currentPath, name);
     } else {
@@ -876,10 +913,8 @@ Result Archive::Extract(const std::vector<std::uint32_t> &indices,
     // Only a single archive: with a sub-archive in the link (a tar opened
     // inside gzip) progress counts the inner one, not this file.
     const std::uint64_t archiveSize = impl_->link.Arcs.Size() == 1 ? arc->FileSize : 0;
-    Progress pollState;
-    pollState.archiveSize = archiveSize;
     const auto pollCancelled = [&]() {
-        return progress && !progress(pollState);
+        return progress && !progress.check();
     };
 
     // PrepareOperation reports the archive-relative path, so this is enough
@@ -1055,6 +1090,7 @@ Result Archive::Extract(const std::vector<std::uint32_t> &indices,
     if (hr == S_OK) {
         hr = closeResult;
     }
+    callbackSpec->Finish();
 
     outcome.bytesProcessed = extractor->UnpackSize;
     if (!options.hashMethods.empty()) {

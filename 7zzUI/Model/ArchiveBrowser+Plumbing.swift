@@ -192,7 +192,6 @@ extension ArchiveBrowser {
     }
 
     func progressSink(_ activity: BrowserActivity?) -> ProgressObserver {
-        let throttle = ProgressThrottle()
         let coalescer = ProgressCoalescer { progress in
             guard let activity else { return }
             if activity.totalBytes != progress.totalBytes { activity.totalBytes = progress.totalBytes }
@@ -201,7 +200,6 @@ extension ArchiveBrowser {
             }
         }
         return { progress in
-            guard throttle.allow() else { return }
             coalescer.offer(progress)
         }
     }

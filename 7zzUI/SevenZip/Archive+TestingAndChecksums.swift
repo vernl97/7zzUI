@@ -48,7 +48,7 @@ nonisolated extension Archive {
         onProgress: ProgressObserver? = nil,
         qos: OperationQoS? = nil
     ) async throws -> ArchiveOutcome {
-        try await run(qos: qos) { archive, progress in
+        try await run(qos: qos, onProgress: onProgress) { archive, progress in
             var outcome: SZKOutcome?
             try archive.test(
                 selection,
@@ -57,8 +57,6 @@ nonisolated extension Archive {
                 passwordProvider: password.map(bridge),
                 outcome: &outcome)
             return outcome
-        } onProgress: {
-            onProgress?($0)
         }
     }
 }
