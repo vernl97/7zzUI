@@ -20,11 +20,7 @@ extension ArchiveBrowser {
         guard let level = current else { return }
         let indexes = selection.isEmpty ? nil : level.tree.entryIndexes(for: selection)
         var password = level.password
-        if password == nil,
-            level.archive.entries.contains(where: {
-                $0.isEncrypted && (indexes?.contains(Int($0.index)) ?? true)
-            })
-        {
+        if password == nil, level.archive.hasEncryptedEntries(at: indexes) {
             guard let answer = await askPassword(for: level.title, incorrect: false) else { return }
             password = answer.password
         }
@@ -89,11 +85,7 @@ extension ArchiveBrowser {
         guard let level = current else { return }
         let indexes = selection.isEmpty ? nil : level.tree.entryIndexes(for: selection)
         var password = level.password
-        if password == nil,
-            level.archive.entries.contains(where: {
-                $0.isEncrypted && (indexes?.contains(Int($0.index)) ?? true)
-            })
-        {
+        if password == nil, level.archive.hasEncryptedEntries(at: indexes) {
             guard let answer = await askPassword(for: level.title, incorrect: false) else { return }
             password = answer.password
         }

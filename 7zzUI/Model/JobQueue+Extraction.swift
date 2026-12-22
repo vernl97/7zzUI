@@ -65,7 +65,7 @@ extension JobQueue {
         // usually sit behind unencrypted ones, and discovering the password
         // problem after writing half the archive is a worse place to be.
         if password == nil,
-            archive.hasEncryptedHeader || archive.entries.contains(where: \.isEncrypted)
+            archive.hasEncryptedHeader || archive.hasEncryptedEntries
         {
             guard let answer = await askPassword(for: archiveURL, job: job, incorrect: false)
             else { throw CancellationError() }

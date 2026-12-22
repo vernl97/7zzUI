@@ -88,6 +88,33 @@ nonisolated extension ArchiveTree {
         }
     }
 
+    /// The selected nodes without those a selected folder brings along, by
+    /// path the way the Finder orders names: what a drag or a copy carries.
+    func topmost(of selection: Set<ArchiveNode.ID>) -> [ArchiveNode] {
+        withoutDescendants(selection.compactMap { nodesByID[$0] }, selectedIDs: selection)
+            .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+    }
+
+    /// The first `limit` selected files, in the tree's own order.
+    func files(in selection: Set<ArchiveNode.ID>, limit: Int) -> [ArchiveNode] {
+        // Select All finds its first files at once by walking the tree; for
+        // a few rows, looking those up beats passing every other node.
+        guard selection.count < allNodes.count / 16 else {
+            return Array(allNodes.lazy.filter { !$0.isDirectory && selection.contains($0.id) }.prefix(limit))
+        }
+        return Array(
+            selection.lazy.compactMap { nodesByID[$0] }.filter { !$0.isDirectory }
+                .sorted { $0.subtreeRange.lowerBound < $1.subtreeRange.lowerBound }
+                .prefix(limit))
+    }
+
+    /// Everything in the folder that holds `node`, itself included. By path
+    /// rather than by `parent`, so a node from before an edit still works.
+    func siblings(of node: ArchiveNode) -> [ArchiveNode] {
+        let parent = (node.path as NSString).deletingLastPathComponent
+        return parent.isEmpty ? roots : folder(at: parent)?.children ?? []
+    }
+
     /// Entry indexes a selection stands for: own entry plus every entry beneath a selected folder.
     func entryIndexes(for selection: some Sequence<ArchiveNode.ID>) -> IndexSet {
         var nodes: [ArchiveNode] = []

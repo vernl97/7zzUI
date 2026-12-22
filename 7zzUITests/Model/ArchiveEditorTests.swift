@@ -105,6 +105,11 @@ final class ArchiveEditorTests: XCTestCase {
         XCTAssertNotNil(browser.validateNewName("a/b", for: hello))
         XCTAssertNotNil(browser.validateNewName("  ", for: hello))
         XCTAssertNil(browser.validateNewName("hello.txt", for: hello), "its own name is fine")
+        XCTAssertNotNil(browser.validateNewName("sub", for: hello), "so does a folder")
+        XCTAssertNil(browser.validateNewName("nested.txt", for: hello), "taken in another folder only")
+        await browser.rename(hello, to: "greeting.txt")
+        let greeting = try node(browser, "tree/greeting.txt")
+        XCTAssertNil(browser.validateNewName("hello.txt", for: greeting), "free again after the rename")
         browser.close()
     }
 

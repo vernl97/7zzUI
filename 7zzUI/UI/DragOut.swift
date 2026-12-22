@@ -121,12 +121,9 @@ final class DragOutController: NSObject, NSDraggingSource {
         // Finder; dragging any other row selects it and takes it alone.
         var nodes: [ArchiveNode]
         if browser.selection.contains(clickedID) {
-            nodes = browser.selection.compactMap { level.tree.node($0) }
             // A folder brings what is inside it; its contents need no
             // promises of their own.
-            let folders = nodes.filter(\.isDirectory).map { $0.path + "/" }
-            nodes.removeAll { node in folders.contains { node.path.hasPrefix($0) } }
-            nodes.sort { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+            nodes = level.tree.topmost(of: browser.selection)
             // The clicked row leads, so the drag image starts under the pointer.
             if let position = nodes.firstIndex(where: { $0 === clicked }) {
                 nodes.insert(nodes.remove(at: position), at: 0)

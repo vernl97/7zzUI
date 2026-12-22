@@ -19,8 +19,7 @@ extension ArchiveBrowser {
     /// the engine, but a person double-clicking one wants to look at it.
     func looksLikeArchive(_ node: ArchiveNode) -> Bool {
         !node.isDirectory
-            && ArchiveNaming.droppedArchiveExtensions.contains(
-                (node.name as NSString).pathExtension.lowercased())
+            && ArchiveNaming.droppedArchiveExtensions.contains(node.lowercasedFileExtension)
     }
 
     /// Opens `node` as an archive and pushes it onto the stack.

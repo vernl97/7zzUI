@@ -40,10 +40,9 @@ extension ArchiveBrowser {
     /// for a file of the entry's type, not for the entry itself.
     func applicationsForOpening(_ node: ArchiveNode) -> [URL] {
         guard !node.isDirectory else { return [] }
-        let ext = (node.name as NSString).pathExtension
+        let ext = node.lowercasedFileExtension
         guard !ext.isEmpty, let type = UTType(filenameExtension: ext) else { return [] }
-        let cacheKey = ext.lowercased()
-        if let cached = openWithApplications[cacheKey] { return cached }
+        if let cached = openWithApplications[ext] { return cached }
 
         // A file, not just a name: Launch Services ignores a URL that is not
         // there. It is gone before the menu closes.
@@ -62,7 +61,7 @@ extension ArchiveBrowser {
             applications = [fallback]
         }
         let result = Array(applications.prefix(Self.applicationLimit))
-        openWithApplications[cacheKey] = result
+        openWithApplications[ext] = result
         return result
     }
 

@@ -40,7 +40,7 @@ extension JobQueue {
             }
         }
 
-        if password == nil, archive.entries.contains(where: \.isEncrypted) {
+        if password == nil, archive.hasEncryptedEntries {
             guard let answer = await askPassword(for: archiveURL, job: job, incorrect: false)
             else { throw CancellationError() }
             password = answer.password

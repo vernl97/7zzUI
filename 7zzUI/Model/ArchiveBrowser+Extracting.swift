@@ -52,10 +52,7 @@ extension ArchiveBrowser {
 
         // Ask now, while the window that needs the answer is in front, rather
         // than from the queue later.
-        let encrypted = level.archive.entries.contains { entry in
-            entry.isEncrypted && (indexes?.contains(Int(entry.index)) ?? true)
-        }
-        if encrypted, password == nil {
+        if password == nil, level.archive.hasEncryptedEntries(at: indexes) {
             guard let answer = await askPassword(for: level.title, incorrect: false) else { return }
             password = answer.password
         }

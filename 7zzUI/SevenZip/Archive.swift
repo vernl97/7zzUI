@@ -144,6 +144,9 @@ nonisolated public final class Archive: @unchecked Sendable {
     public let volumeCount: Int
     public let additionalVolumeURLs: [URL]
     public let entries: [SZKArchiveEntry]
+    /// Whether any entry needs a password. Worked out here, off the main
+    /// actor: every operation asks before it starts.
+    public let hasEncryptedEntries: Bool
     /// For an archive read in place out of another: that archive, which this
     /// one reads through and therefore keeps alive.
     public let parent: Archive?
@@ -173,5 +176,12 @@ nonisolated public final class Archive: @unchecked Sendable {
         volumeCount = Int(archive.volumeCount)
         additionalVolumeURLs = archive.additionalVolumeURLs
         entries = archive.entries
+        hasEncryptedEntries = entries.contains(where: \.isEncrypted)
+    }
+
+    /// Whether any entry at `indexes` needs a password; `nil` is all of them.
+    func hasEncryptedEntries(at indexes: IndexSet?) -> Bool {
+        guard hasEncryptedEntries, let indexes else { return hasEncryptedEntries }
+        return indexes.contains { entries.indices.contains($0) && entries[$0].isEncrypted }
     }
 }

@@ -247,4 +247,30 @@ extension ArchiveNamingTests {
         XCTAssertEqual(
             ArchiveNaming.unique(taken, isReserved: { $0 == taken }).lastPathComponent, "site 2.tar.gz")
     }
+
+    // MARK: - The only top-level entry
+
+    func testTheSoleRootIsTheFirstComponentOfEveryPath() {
+        XCTAssertEqual(ArchiveNaming.soleRoot(of: ["a/b", "a", "a/c/d"]), "a")
+        XCTAssertEqual(ArchiveNaming.soleRoot(of: ["/a/b", "a//c", "//a/"]), "a", "stray slashes name nothing")
+        XCTAssertEqual(ArchiveNaming.soleRoot(of: ["", "/", "a"]), "a", "nor does an empty path")
+        XCTAssertEqual(ArchiveNaming.soleRoot(of: ["./a", "./b"]), ".")
+        XCTAssertEqual(
+            ArchiveNaming.soleRoot(of: ["re\u{301}sume/a", "r\u{E9}sume/b"]), "re\u{301}sume",
+            "one name however its accent is stored")
+        XCTAssertNil(ArchiveNaming.soleRoot(of: ["a/b", "ab"]))
+        XCTAssertNil(ArchiveNaming.soleRoot(of: ["a", "A"]))
+        XCTAssertNil(ArchiveNaming.soleRoot(of: ["", "/"]))
+        XCTAssertNil(ArchiveNaming.soleRoot(of: []))
+    }
+
+    func testATarbombIsKnownByItsFirstEntries() {
+        var read = 0
+        let paths = (0..<1_000).lazy.map { index -> String in
+            read += 1
+            return "file\(index)"
+        }
+        XCTAssertNil(ArchiveNaming.soleRoot(of: paths))
+        XCTAssertEqual(read, 2, "the second top-level name settles it")
+    }
 }

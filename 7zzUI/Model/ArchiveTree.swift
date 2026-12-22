@@ -42,6 +42,10 @@ nonisolated struct ArchiveTree: Sendable {
         var folders: [String: ArchiveNode] = ["": root]
         // Folders invented for a path, which a later explicit entry replaces.
         var implied: Set<ObjectIdentifier> = []
+        // Those replaced already. They stay in their parent's list, skipped,
+        // until the end: finding each one there took a walk per folder. That
+        // also keeps them alive, so no identifier here is used twice.
+        var replaced: Set<ObjectIdentifier> = []
         // Child folders per folder by component: one hit per component, no re-joining.
         var childFolders: [ObjectIdentifier: [Substring: ArchiveNode]] = [:]
 
@@ -107,10 +111,9 @@ nonisolated struct ArchiveTree: Sendable {
                 if let placeholder = existing {
                     // Invented for an earlier child; now named. Keep children, take entry.
                     node.children = placeholder.children
+                    placeholder.children = []
                     for child in node.children { child.parent = node }
-                    if let position = parent.children.firstIndex(where: { $0 === placeholder }) {
-                        parent.children.remove(at: position)
-                    }
+                    replaced.insert(ObjectIdentifier(placeholder))
                     implied.remove(ObjectIdentifier(placeholder))
                     if let moved = childFolders.removeValue(forKey: ObjectIdentifier(placeholder)) {
                         childFolders[ObjectIdentifier(node)] = moved
@@ -123,6 +126,11 @@ nonisolated struct ArchiveTree: Sendable {
                 // Files are never merged: a tar can hold the same path twice, both real.
                 let path = parent.path.isEmpty ? name : "\(parent.path)/\(name)"
                 fileNode(record, name: name, path: path, under: parent)
+            }
+        }
+        if !replaced.isEmpty {
+            for folder in folders.values {
+                folder.children.removeAll { $0.isDirectory && replaced.contains(ObjectIdentifier($0)) }
             }
         }
         var ordered: [ArchiveNode] = []
