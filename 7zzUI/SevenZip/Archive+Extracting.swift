@@ -38,7 +38,8 @@ nonisolated extension Archive {
         options.overwrite = overwrite
         options.threadLimit = ThreadLimit.optionValue(threadLimit)
 
-        return try await run(pauseGate: pauseGate, qos: qos) { archive, progress in
+        return try await run(pauseGate: pauseGate, qos: qos, onProgress: onProgress) {
+            archive, progress in
             var outcome: SZKOutcome?
             try archive.extractIndexes(
                 selection,
@@ -48,8 +49,6 @@ nonisolated extension Archive {
                 overwriteHandler: onOverwrite,
                 outcome: &outcome)
             return outcome
-        } onProgress: {
-            onProgress?($0)
         }
     }
 }

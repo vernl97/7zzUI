@@ -27,15 +27,13 @@ nonisolated extension Archive {
         qos: OperationQoS? = nil,
         onProgress: ProgressObserver? = nil
     ) async throws -> ArchiveOutcome {
-        try await run(qos: qos) { archive, progress in
+        try await run(qos: qos, onProgress: onProgress) { archive, progress in
             var outcome: SZKOutcome?
             try archive.writeDeleting(
                 indexes, to: destination, password: password,
                 threadLimit: ThreadLimit.optionValue(threadLimit),
                 progress: progress, outcome: &outcome)
             return outcome
-        } onProgress: {
-            onProgress?($0)
         }
     }
 
@@ -48,15 +46,13 @@ nonisolated extension Archive {
         onProgress: ProgressObserver? = nil
     ) async throws -> ArchiveOutcome {
         let boxed = Dictionary(uniqueKeysWithValues: newPaths.map { (NSNumber(value: $0.key), $0.value) })
-        return try await run(qos: qos) { archive, progress in
+        return try await run(qos: qos, onProgress: onProgress) { archive, progress in
             var outcome: SZKOutcome?
             try archive.writeRenaming(
                 boxed, to: destination, password: password,
                 threadLimit: ThreadLimit.optionValue(threadLimit),
                 progress: progress, outcome: &outcome)
             return outcome
-        } onProgress: {
-            onProgress?($0)
         }
     }
 
@@ -69,7 +65,7 @@ nonisolated extension Archive {
         qos: OperationQoS? = nil,
         onProgress: ProgressObserver? = nil
     ) async throws -> ArchiveOutcome {
-        try await run(qos: qos) { archive, progress in
+        try await run(qos: qos, onProgress: onProgress) { archive, progress in
             var outcome: SZKOutcome?
             try archive.writeAdding(
                 sources, inFolder: folder, onlyIfNewer: onlyIfNewer,
@@ -77,8 +73,6 @@ nonisolated extension Archive {
                 threadLimit: ThreadLimit.optionValue(threadLimit),
                 progress: progress, outcome: &outcome)
             return outcome
-        } onProgress: {
-            onProgress?($0)
         }
     }
 }

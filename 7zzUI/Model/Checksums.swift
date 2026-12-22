@@ -144,7 +144,6 @@ final class ChecksumModel: Identifiable {
         isRunning = true
         let methods = methods
         let source = source
-        let throttle = ProgressThrottle()
         let model = self
         let coalescer = ProgressCoalescer { progress in
             guard model.generation == run else { return }
@@ -152,7 +151,6 @@ final class ChecksumModel: Identifiable {
             model.totalBytes = progress.totalBytes
         }
         let progress: ProgressObserver = { progress in
-            guard throttle.allow() else { return }
             coalescer.offer(progress)
         }
         task = Task {

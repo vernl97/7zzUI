@@ -14,7 +14,6 @@ extension JobQueue {
     // MARK: - Progress
 
     func progressSink(_ job: Job) -> ProgressObserver {
-        let throttle = ProgressThrottle()
         let coalescer = ProgressCoalescer { progress in
             job.record(progress)
         }
@@ -22,7 +21,6 @@ extension JobQueue {
         // isolated, so all this closure may do with it is hop back — through
         // the coalescer, which keeps at most one drain task per job in flight.
         return { progress in
-            guard throttle.allow() else { return }
             coalescer.offer(progress)
         }
     }

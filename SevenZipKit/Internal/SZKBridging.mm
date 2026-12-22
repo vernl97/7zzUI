@@ -5,6 +5,10 @@
 
 #import "SZKBridging.h"
 
+#include <atomic>
+#include <chrono>
+#include <memory>
+
 NSErrorDomain const SZKErrorDomain = @"SevenZipKitErrorDomain";
 
 #pragma mark - Text and dates
@@ -121,19 +125,59 @@ szk::OpenProgressHandler SZKMakeOpenCancellation(SZKCancellationCheck isCancelle
     return [isCancelled](std::uint64_t, std::uint64_t) { return isCancelled() == NO; };
 }
 
+static SZKProgress *SZKControlProgress(void)
+{
+    static SZKProgress *progress;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        progress = [[SZKProgress alloc] initWithControlCheck];
+    });
+    return progress;
+}
+
 szk::ProgressHandler SZKMakeProgressHandler(SZKProgressHandler handler)
 {
     if (!handler) {
-        return nullptr;
+        return {};
     }
-    return [handler](const szk::Progress &state) {
+    struct Gate {
+        std::atomic<std::int64_t> lastNanoseconds{0};
+        std::atomic<std::uint64_t> lastCompletedBytes{0};
+        std::atomic<bool> hasSnapshot{false};
+    };
+    auto gate = std::make_shared<Gate>();
+    constexpr std::int64_t kSnapshotIntervalNanoseconds = 50 * 1000 * 1000;
+    constexpr std::uint64_t kSnapshotByteStep = 16ULL << 20;
+
+    auto control = [handler]() {
+        return handler(SZKControlProgress()) != NO;
+    };
+    auto report = [handler, gate](const szk::Progress &state, bool isFinal) {
+        const auto now = std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count();
+        const auto lastBytes = gate->lastCompletedBytes.load(std::memory_order_relaxed);
+        const bool bytesAdvanced = state.completedBytes >= lastBytes + kSnapshotByteStep;
+        bool due = isFinal;
+        if (!due) {
+            const bool hadSnapshot = gate->hasSnapshot.load(std::memory_order_relaxed);
+            const auto last = gate->lastNanoseconds.load(std::memory_order_relaxed);
+            if (!hadSnapshot || now - last >= kSnapshotIntervalNanoseconds || bytesAdvanced) {
+                due = true;
+            }
+        }
+        if (!due) {
+            return true;
+        }
+        gate->hasSnapshot.store(true, std::memory_order_relaxed);
+        gate->lastNanoseconds.store(now, std::memory_order_relaxed);
+        gate->lastCompletedBytes.store(state.completedBytes, std::memory_order_relaxed);
         @autoreleasepool {
-            // The engine reports progress hundreds of times for a large
-            // archive; without a pool the SZKProgress objects pile up until
-            // the operation ends.
+            // Snapshots are rare now, but still keep a pool around each one so
+            // a long operation does not accumulate SZKProgress objects.
             return handler([[SZKProgress alloc] initWithState:state]) != NO;
         }
     };
+    return szk::ProgressHandler(std::move(control), std::move(report));
 }
 
 szk::OverwriteHandler SZKMakeOverwriteHandler(SZKOverwriteHandler handler)
@@ -171,6 +215,17 @@ szk::OverwriteHandler SZKMakeOverwriteHandler(SZKOverwriteHandler handler)
         _archiveSize = state.archiveSize;
         _currentPath = SZKStringFromText(state.currentPath);
         _currentIsDirectory = state.currentIsDirectory;
+        _isControlCheck = NO;
+    }
+    return self;
+}
+
+- (instancetype)initWithControlCheck
+{
+    self = [super init];
+    if (self) {
+        _currentPath = @"";
+        _isControlCheck = YES;
     }
     return self;
 }

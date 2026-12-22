@@ -32,6 +32,10 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly, copy) NSString *currentPath;
 @property (nonatomic, readonly) BOOL currentIsDirectory;
 
+/// YES for the lightweight checkpoint passed between snapshots: it carries no
+/// measurements and asks the handler only to check cancellation, pause and QoS.
+@property (nonatomic, readonly) BOOL isControlCheck;
+
 @end
 
 NS_ASSUME_NONNULL_END
