@@ -106,4 +106,44 @@ final class ArchiveSafetyTests: XCTestCase {
             XCTAssertEqual(error.sevenZipCode, .failed)
         }
     }
+
+    // MARK: - Links
+
+    /// Each link looks harmless by its text; only through the first does the
+    /// second leave the destination.
+    func testALinkThroughAnotherLinkCannotWriteOutside() async throws {
+        for alias in ["A/l1", "a/L1"] {
+            let box = fixtures.path("links-\(UUID().uuidString)")
+            let destination = box.appending(component: "dest")
+            let outside = box.appending(component: "outside")
+            try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+            let tar = box.appending(component: "links.tar")
+            try makeTar([
+                TarEntry(name: "T/", data: Data(), isDirectory: true),
+                TarEntry(name: "A/", data: Data(), isDirectory: true),
+                TarEntry(name: "A/l1", data: Data(), symbolicLink: "../T"),
+                TarEntry(name: "\(alias)/l2", data: Data(), symbolicLink: "../../outside"),
+                TarEntry(name: "\(alias)/l2/evil.txt", data: Data("evil".utf8)),
+            ]).write(to: tar)
+
+            // Twice: the second run finds the links the first one made.
+            for _ in 0..<2 {
+                _ = try? await Archive.open(tar).extract(to: destination, overwrite: .overwrite)
+            }
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: outside.path), [], alias)
+        }
+    }
+
+    func testLinksInsideTheDestinationStillWork() async throws {
+        let tar = fixtures.path("framework.tar")
+        try makeTar([
+            TarEntry(name: "F/Versions/A/F", data: Data("code".utf8)),
+            TarEntry(name: "F/Versions/Current", data: Data(), symbolicLink: "A"),
+            TarEntry(name: "F/F", data: Data(), symbolicLink: "Versions/Current/F"),
+        ]).write(to: tar)
+        let destination = fixtures.path("framework")
+        let outcome = try await Archive.open(tar).extract(to: destination)
+        XCTAssertTrue(outcome.entryErrors.isEmpty, "\(outcome.entryErrors)")
+        XCTAssertEqual(try String(contentsOf: destination.appending(path: "F/F"), encoding: .utf8), "code")
+    }
 }

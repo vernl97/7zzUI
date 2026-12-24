@@ -7,6 +7,7 @@
 
 #include "SZKUpdateCore.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <map>
 
@@ -283,6 +284,24 @@ UString NumberToUString(std::uint64_t value)
     return GetUnicodeString(buffer, CP_UTF8);
 }
 
+/// Whether the zip writer takes this password. It answers E_INVALIDARG for
+/// one it does not, the same as for a bad option, so ask first. (The limits
+/// are ZipHandlerOut.cpp's own: printable ASCII, and 99 bytes under AES.)
+bool ZipTakesPassword(const std::string &password, bool aes)
+{
+    return (!aes || password.size() <= 99)
+        && std::all_of(password.begin(), password.end(),
+                       [](char c) { return c >= 0x20 && c < 0x7F; });
+}
+
+Result UnusableZipPassword()
+{
+    Result result;
+    result.status = Status::passwordUnsupported;
+    result.message = "zip passwords are up to 99 printable ASCII characters";
+    return result;
+}
+
 }  // namespace
 
 Result Create(const std::vector<std::string> &inputPaths,
@@ -309,13 +328,26 @@ Result Create(const std::vector<std::string> &inputPaths,
     // Refuse to walk into an existing archive by accident: `Create` means
     // create. Changing an existing one is DeleteEntries, RenameEntries and
     // AddFiles, below.
-    if (NWindows::NFile::NFind::DoesFileOrDirExist(us2fs(archivePath))) {
+    // Split output never lands on the path itself, so its first volume counts.
+    if (NWindows::NFile::NFind::DoesFileOrDirExist(us2fs(archivePath))
+        || (options.volumeSize > 0
+            && NWindows::NFile::NFind::DoesFileOrDirExist(us2fs(archivePath) + ".001"))) {
         result.status = Status::failed;
         result.message = "a file already exists at that path";
         return result;
     }
 
     CObjectVector<COpenType> types;
+    if (options.formatName == "zip") {
+        const bool aes = std::any_of(
+            options.methodProperties.begin(), options.methodProperties.end(),
+            [](const auto &property) {
+                return property.first == "em" && property.second.starts_with("AES");
+            });
+        if (!ZipTakesPassword(options.password, aes)) {
+            return UnusableZipPassword();
+        }
+    }
     if (!options.formatName.empty()) {
         const UString name = GetUnicodeString(options.formatName.c_str(), CP_UTF8);
         if (!ParseOpenTypes(*codecs, name, types)) {
@@ -341,6 +373,10 @@ Result Create(const std::vector<std::string> &inputPaths,
     CUpdateOptions updateOptions;
     updateOptions.SetActionCommand_Add();
     updateOptions.PathMode = NWildcard::k_RelatPath;
+    // Write to exactly the path that was asked for. By default the engine adds
+    // a missing extension on its own, after the check above: creating `backup`
+    // beside an existing `backup.7z` then updated that archive in place.
+    updateOptions.ArcNameMode = k_ArcNameMode_Exact;
     // By default links are stored as links rather than followed, matching
     // what the extraction side restores.
     updateOptions.SymLinks.Val = options.storesSymbolicLinks;
@@ -441,6 +477,40 @@ struct Rewriter {
 
 namespace {
 
+bool IsZip(const Archive &archive)
+{
+    const CArc &arc = Rewriter::Arc(archive);
+    const CCodecs *codecs = SharedCodecs();
+    return codecs && arc.FormatIndex >= 0
+        && codecs->Formats[(unsigned)arc.FormatIndex].Name.IsEqualTo_Ascii_NoCase("zip");
+}
+
+/// The `em` value that encrypts new zip entries the way the archive's others
+/// are, or null for the engine's default, ZipCrypto. An archive with nothing
+/// encrypted yet gets AES.
+const wchar_t *ZipEncryptionForNewEntries(const Archive &archive)
+{
+    IInArchive *inArchive = Rewriter::Arc(archive).Archive;
+    for (const EntryInfo &entry : archive.entries()) {
+        if (!entry.isEncrypted) {
+            continue;
+        }
+        NWindows::NCOM::CPropVariant method;
+        if (inArchive->GetProperty(entry.index, kpidMethod, &method) != S_OK
+            || method.vt != VT_BSTR || !method.bstrVal) {
+            return nullptr;
+        }
+        const UString name (method.bstrVal);
+        for (const wchar_t *aes : { L"AES-128", L"AES-192", L"AES-256" }) {
+            if (name.Find(aes) >= 0) {
+                return aes;
+            }
+        }
+        return nullptr;
+    }
+    return L"AES-256";
+}
+
 /// UpdateProduce reports what it drops; we have nobody to tell.
 struct CSilentProduceCallback Z7_final: public IUpdateProduceCallback {
     HRESULT ShowDeleteFile(unsigned) Z7_override { return S_OK; }
@@ -475,29 +545,35 @@ Result RunUpdate(const Archive &archive,
         return result;
     }
 
-    // Reset the handler's update properties first: the handler keeps what it
-    // read. That is the point for 7z, which otherwise would quietly drop an
-    // encrypted entry list; it keeps one encrypted whenever a password is in
-    // play. When a thread cap is asked for, set the global `mt` property after
-    // the reset. Formats whose handler ignores `mt` (for example tar, which
+    // Setting the handler's update properties resets the others: the handler
+    // keeps what it read. That is the point for 7z, which otherwise would
+    // quietly drop an encrypted entry list; it keeps one encrypted whenever a
+    // password is in play. A thread cap goes in as the global `mt` property.
+    // Formats whose handler ignores `mt` (for example tar, which
     // accepts and ignores it) or has no ISetProperties stay at their own
     // thread defaults; there is no public engine hook to force them lower.
     {
         CMyComPtr<ISetProperties> setProperties;
         outArchive.QueryInterface(IID_ISetProperties, &setProperties);
         if (setProperties) {
-            HRESULT hr = setProperties->SetProperties(nullptr, nullptr, 0);
+            const wchar_t *names[2];
+            NWindows::NCOM::CPropVariant values[2];
+            UInt32 count = 0;
+            if (options.threadLimit > 0) {
+                names[count] = L"mt";
+                values[count++] = static_cast<UInt32>(options.threadLimit);
+            }
+            if (!options.password.empty() && IsZip(archive)) {
+                if (const wchar_t *encryption = ZipEncryptionForNewEntries(archive)) {
+                    names[count] = L"em";
+                    values[count++] = encryption;
+                }
+            }
+            // Every call starts from a clean slate, so all of them go in one.
+            const HRESULT hr = setProperties->SetProperties(
+                count > 0 ? names : nullptr, count > 0 ? values : nullptr, count);
             if (hr != S_OK) {
                 return ResultFromHRESULT(hr, false, false, false);
-            }
-            if (options.threadLimit > 0) {
-                const wchar_t *names[] = { L"mt" };
-                NWindows::NCOM::CPropVariant value;
-                value = static_cast<UInt32>(options.threadLimit);
-                hr = setProperties->SetProperties(names, &value, 1);
-                if (hr != S_OK) {
-                    return ResultFromHRESULT(hr, false, false, false);
-                }
             }
         }
     }
@@ -634,7 +710,7 @@ Result RenameEntries(const Archive &archive,
     return RunUpdate(archive, pairs, nullptr, nullptr, &newNames, options, progress, outcome);
 }
 
-Result AddFiles(const Archive &archive,
+Result AddFiles(Archive &archive,
                 const std::vector<std::string> &inputPaths,
                 const std::string &folderInArchive,
                 AddPolicy policy,
@@ -653,6 +729,19 @@ Result AddFiles(const Archive &archive,
         result.status = Status::unsupported;
         result.message = why;
         return result;
+    }
+
+    if (!options.password.empty()) {
+        if (IsZip(archive)) {
+            const wchar_t *encryption = ZipEncryptionForNewEntries(archive);
+            if (!ZipTakesPassword(options.password, encryption != nullptr)) {
+                return UnusableZipPassword();
+            }
+        }
+        const Result checked = archive.CheckPassword(options.password, progress);
+        if (!checked.ok()) {
+            return checked;
+        }
     }
 
     const CArc &arc = Rewriter::Arc(archive);

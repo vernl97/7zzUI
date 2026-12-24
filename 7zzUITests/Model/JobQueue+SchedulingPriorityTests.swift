@@ -135,4 +135,45 @@ extension JobQueueSchedulingTests {
             XCTAssertEqual(observed, expected)
         }
     }
+
+    // MARK: - Jobs at rest
+
+    func testAPausedJobLetsTheNextOneStart() async throws {
+        preferences.maxConcurrentOperations = 1
+        let jobs = queue.enqueue([extract("first"), extract("second")])
+        try await waitForStarts(1)
+        XCTAssertEqual(jobs[1].state, .waiting)
+        jobs[0].pause()
+        try await waitForStarts(2)
+        XCTAssertEqual(jobs[1].state, .running)
+    }
+
+    func testAnAnsweredJobWaitsForItsPlace() async throws {
+        preferences.maxConcurrentOperations = 1
+        let jobs = queue.enqueue([extract("first"), extract("second")])
+        try await waitForStarts(1)
+        jobs[0].isWaitingForAnswer = true
+        jobs[0].onStateChange?()
+        try await waitForStarts(2)
+
+        var isBack = false
+        let reclaim = Task {
+            await queue.reclaimSlot(for: jobs[0])
+            isBack = true
+        }
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertFalse(isBack, "the second job has the only place")
+        jobs[1].pause()
+        await reclaim.value
+        XCTAssertTrue(jobs[0].occupiesSlot)
+    }
+
+    func testRemovingAFinishedJobTakesItOffTheList() async throws {
+        let job = try XCTUnwrap(queue.enqueue([extract("only")]).first)
+        try await waitForStarts(1)
+        gate.releaseAll()
+        try await finish(job)
+        queue.remove(job)
+        XCTAssertTrue(queue.jobs.isEmpty)
+    }
 }

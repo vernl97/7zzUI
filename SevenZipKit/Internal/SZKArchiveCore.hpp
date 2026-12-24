@@ -33,6 +33,10 @@ enum class Status {
     unreadable,         ///< the file could not be opened or read
     damaged,            ///< a handler recognised it but the data is broken
     unsupported,        ///< recognised, but this build cannot process it
+    diskFull,           ///< no room left where the output goes
+    missing,            ///< the file to read is not there
+    unsafeLink,         ///< a link that would lead outside the destination
+    passwordUnsupported, ///< the format cannot store this password
     failed              ///< anything else; `message` carries the detail
 };
 
@@ -213,6 +217,10 @@ struct EntryFailure {
     Text path;
     Status status = Status::failed;
     std::string message;
+    /// An encrypted entry decoded to garbage: the password may be wrong, or
+    /// the data damaged. `status` says passwordWrong until something proves
+    /// the password right.
+    bool passwordOrDamage = false;
 };
 
 struct ExtractOptions {
@@ -342,6 +350,13 @@ public:
                 const PasswordProvider &password,
                 ExtractOutcome &outcome,
                 std::uint32_t threadLimit = 0);
+
+    /// Whether `password` opens the entries that are encrypted, found out by
+    /// decoding the cheapest of them. Ok when nothing here can tell.
+    ///
+    /// For writing: the engine encrypts new entries with whatever it is given,
+    /// and one mistyped password makes an archive no single password opens.
+    Result CheckPassword(const std::string &password, const ProgressHandler &progress);
 
 private:
     friend struct Rewriter;

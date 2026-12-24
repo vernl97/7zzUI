@@ -41,14 +41,35 @@ nonisolated extension Archive {
         return try await run(pauseGate: pauseGate, qos: qos, onProgress: onProgress) {
             archive, progress in
             var outcome: SZKOutcome?
-            try archive.extractIndexes(
-                selection,
-                options: options,
-                progress: progress,
-                passwordProvider: password.map(bridge),
-                overwriteHandler: onOverwrite,
-                outcome: &outcome)
+            do {
+                try archive.extractIndexes(
+                    selection,
+                    options: options,
+                    progress: progress,
+                    passwordProvider: password.map(bridge),
+                    overwriteHandler: onOverwrite,
+                    outcome: &outcome)
+            } catch {
+                throw error.carrying(outcome)
+            }
             return outcome
         }
+    }
+}
+
+private nonisolated let partialOutcomeKey = "SevenZipPartialOutcome"
+
+nonisolated extension Error {
+    /// What a failed extraction did manage, and which entries it did not.
+    var partialOutcome: ArchiveOutcome? {
+        (self as NSError).userInfo[partialOutcomeKey] as? ArchiveOutcome
+    }
+
+    fileprivate func carrying(_ outcome: SZKOutcome?) -> any Error {
+        guard let outcome else { return self }
+        let error = self as NSError
+        var userInfo = error.userInfo
+        userInfo[partialOutcomeKey] = ArchiveOutcome(outcome)
+        return NSError(domain: error.domain, code: error.code, userInfo: userInfo)
     }
 }

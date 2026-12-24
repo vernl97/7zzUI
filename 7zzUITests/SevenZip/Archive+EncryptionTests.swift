@@ -139,4 +139,47 @@ final class ArchiveEncryptionTests: XCTestCase {
             XCTAssertEqual(error.sevenZipCode, expected, "got \(error)", file: file, line: line)
         }
     }
+
+    // MARK: - Zip encryption and wrong passwords
+
+    func testAZipIsEncryptedWithAESUnlessAskedOtherwise() async throws {
+        for (encryption, name) in [(ZipEncryption.aes256, "AES"), (.zipCrypto, "ZipCrypto")] {
+            let url = fixtures.path("\(name).zip")
+            try await Archive.create(
+                at: url, from: [fixtures.tree], format: "zip", password: "secret", zipEncryption: encryption)
+            // Compression method 99 in a local header is WinZip's AES.
+            let bytes = try Data(contentsOf: url)
+            let usesAES = bytes.range(of: Data([0x01, 0x99, 0x07, 0x00])) != nil
+            XCTAssertEqual(usesAES, encryption == .aes256, name)
+            let outcome = try await Archive.open(url).test(password: { "secret" })
+            XCTAssertTrue(outcome.entryErrors.isEmpty, name)
+        }
+    }
+
+    func testAZipRefusesAPasswordItCannotStore() async throws {
+        do {
+            try await Archive.create(
+                at: fixtures.path("accent.zip"), from: [fixtures.tree], format: "zip", password: "sécret")
+            XCTFail("expected a failure")
+        } catch {
+            XCTAssertEqual(error.sevenZipCode, .passwordUnsupported)
+        }
+    }
+
+    /// The new entry would otherwise be locked with a password nobody meant.
+    func testAddingWithAMistypedPasswordIsRefused() async throws {
+        let url = fixtures.path("locked.7z")
+        try await Archive.create(at: url, from: [fixtures.tree], password: "right")
+        let archive = try await Archive.open(url)
+        let file = fixtures.tree.appending(component: "hello.txt")
+        do {
+            _ = try await archive.writeAdding(
+                [file], inFolder: "new", onlyIfNewer: false, to: fixtures.path("wrong.7z"), password: "wrogn")
+            XCTFail("expected a failure")
+        } catch {
+            XCTAssertEqual(error.sevenZipCode, .passwordWrong)
+        }
+        _ = try await archive.writeAdding(
+            [file], inFolder: "new", onlyIfNewer: false, to: fixtures.path("good.7z"), password: "right")
+    }
 }

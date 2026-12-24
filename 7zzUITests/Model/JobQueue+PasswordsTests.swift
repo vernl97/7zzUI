@@ -100,6 +100,29 @@ final class JobQueuePasswordsTests: XCTestCase {
         XCTAssertEqual(interaction.passwordAsks, 1)
     }
 
+    // MARK: - The saved password
+
+    func testASavedPasswordGoesOnlyOnceAnotherHasWorked() async throws {
+        try XCTSkipUnless(hasSignedTeamIdentifier(), "the login keychain needs a team-signed test host")
+        let archive = try await makeArchive(password: "hunter2", encryptsHeader: true)
+        await PasswordStore.store("old", for: archive)
+        let stored = await PasswordStore.load(for: archive)
+        try XCTSkipIf(stored == nil, "no keychain access in this environment")
+
+        // Refused, and the person gives up: nothing says "old" is wrong.
+        interaction.passwords = []
+        try await finish(try XCTUnwrap(queue.enqueue([.extract(archive: archive)]).first))
+        let afterRefusal = await PasswordStore.load(for: archive)
+        XCTAssertEqual(afterRefusal, "old")
+
+        interaction.passwords = ["hunter2"]
+        let job = try XCTUnwrap(queue.enqueue([.extract(archive: archive)]).first)
+        try await finish(job)
+        XCTAssertEqual(job.state, .finished, job.statusLine)
+        let afterSuccess = await PasswordStore.load(for: archive)
+        XCTAssertNil(afterSuccess)
+    }
+
     // MARK: - Helpers
 
     private func makeArchive(

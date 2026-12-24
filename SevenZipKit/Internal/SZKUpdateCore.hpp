@@ -164,7 +164,7 @@ Result RenameEntries(const Archive &archive,
 ///
 /// `outcome.files` and `folders` count what was taken from disk, which with
 /// `onlyIfNewer` may be less than what was offered.
-Result AddFiles(const Archive &archive,
+Result AddFiles(Archive &archive,
                 const std::vector<std::string> &inputPaths,
                 const std::string &folderInArchive,
                 AddPolicy policy,

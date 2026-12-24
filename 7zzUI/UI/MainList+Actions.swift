@@ -47,13 +47,14 @@ extension MainList {
         }
     }
 
-    /// Delete: gathered items leave the list; jobs still to finish stop.
+    /// Delete: gathered items leave the list; jobs still to finish stop, and
+    /// finished ones leave it too.
     func remove(_ ids: Set<MainRow.ID>) {
         for id in ids {
             switch id {
             case .archive(let url): model.unstageArchive(url)
             case .item(let url): model.unstage(url)
-            case .job(let id): job(id)?.cancel()
+            case .job(let id): if let job = job(id) { model.queue.remove(job) }
             }
         }
         selection.subtract(ids.filter { !$0.isJob })

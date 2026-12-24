@@ -148,7 +148,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if NSClassFromString("XCTestCase") != nil { return .terminateCancel }
         #endif
         let queue = AppModel.shared.queue
-        guard queue.isBusy else { return .terminateNow }
+        guard queue.isBusy else { return offerChangedCopiesThenQuit(sender) }
 
         let alert = NSAlert()
         alert.messageText = String(localized: "A job is still running.")
@@ -164,6 +164,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // had built under a temporary name; gone at once, it stayed behind.
         Task {
             await queue.cancelAllAndWait()
+            for browser in ArchiveBrowser.withChangedCopies { await browser.offerChangedCopies() }
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+
+    private func offerChangedCopiesThenQuit(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        let browsers = ArchiveBrowser.withChangedCopies
+        guard !browsers.isEmpty else { return .terminateNow }
+        Task {
+            for browser in browsers { await browser.offerChangedCopies() }
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater

@@ -52,6 +52,7 @@ struct CompressFilesIntent: AppIntent {
         guard !files.isEmpty else { throw ArchiveIntentError.nothingToCompress }
 
         let threadLimit = await IntentPreferences.threadLimit()
+        let exclusions = await IntentPreferences.exclusions()
         let output = try await IntentScratch.run { scratch in
             // A staging folder keeps relative paths meaningful: `create` stores
             // each source relative to its parent, so the copies named after the
@@ -64,7 +65,8 @@ struct CompressFilesIntent: AppIntent {
             let name = ArchiveNaming.suggestedArchiveName(for: sources)
             let output = scratch.appending(component: "\(name).\(format.fileExtension)")
             try await Archive.create(
-                at: output, from: sources, format: format.rawValue, threadLimit: threadLimit)
+                at: output, from: sources, format: format.rawValue, threadLimit: threadLimit,
+                excluding: exclusions)
             return output
         }
 
@@ -87,9 +89,8 @@ struct TestArchiveIntent: AppIntent {
         let isHealthy = try await IntentScratch.run { scratch in
             // Nothing is handed over, so nothing has to stay.
             defer { try? FileManager.default.removeItem(at: scratch) }
-            let opened = try await Archive.open(IntentScratch.copy(archive, into: scratch))
-            // A run that reaches the end still reports entries it could not decode.
-            return try await opened.test(threadLimit: threadLimit).entryErrors.isEmpty
+            return try await IntentScratch.isIntact(
+                IntentScratch.copy(archive, into: scratch), threadLimit: threadLimit)
         }
         return .result(
             value: isHealthy,

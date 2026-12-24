@@ -38,12 +38,6 @@ extension ArchiveBrowser {
         }
     }
 
-    /// Remembers a copy another app is now reading, so cache eviction never
-    /// pulls the file out from under it.
-    func rememberOpenedExternally(_ url: URL) {
-        openedExternally.insert(url.standardizedFileURL)
-    }
-
     /// Apps that can open `node`, most useful first: Launch Services answers
     /// for a file of the entry's type, not for the entry itself.
     ///

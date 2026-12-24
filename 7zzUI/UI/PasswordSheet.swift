@@ -94,7 +94,9 @@ struct PasswordSheet: View {
 
     private var message: Text {
         prompt.incorrect
-            ? Text("The password for “\(prompt.archiveName)” is incorrect. Try again.")
+            ? Text(
+                "The password for “\(prompt.archiveName)” did not work. If you are sure it is right, the archive may be damaged."
+            )
             : Text("Enter the password for “\(prompt.archiveName)”.")
     }
 }

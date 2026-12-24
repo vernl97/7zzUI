@@ -72,6 +72,7 @@ extension Job {
             state = .cancelled
         } else {
             failure = error
+            outcome = error.partialOutcome
             state = .failed
         }
         secondsRemaining = nil

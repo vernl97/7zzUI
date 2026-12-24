@@ -98,7 +98,7 @@ nonisolated struct TestReport: Sendable, Identifiable {
         for row in rows {
             try Task.checkCancellation()
             if row.problem != nil { failed += 1 }
-            bytes += row.size
+            bytes = bytes.addingSaturated(row.size)
         }
         failedCount = failed
         byteCount = bytes

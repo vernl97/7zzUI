@@ -76,14 +76,6 @@ extension ArchiveBrowser {
         evictExtractedIfNeeded()
     }
 
-    /// Drops the saved password the archive was opened with once the engine
-    /// has turned it down, so it is not tried again next time.
-    func discardStaleKeychainPassword(_ rejected: String?) async {
-        guard let rejected, rejected == loadedKeychainPassword else { return }
-        loadedKeychainPassword = nil
-        await PasswordStore.discard(for: url)
-    }
-
     /// Forgets what was unpacked and deletes it: after an edit its indexes
     /// mean other entries, and nothing would ever reference the files again.
     func discardExtracted() {
@@ -166,7 +158,7 @@ extension ArchiveBrowser {
     }
 
     private var protectedExtractedURLs: Set<URL> {
-        var urls = openedExternally
+        var urls = Set(openedExternally.keys)
         for url in previewURLs { urls.insert(url.standardizedFileURL) }
         if let previewURL { urls.insert(previewURL.standardizedFileURL) }
         urls.formUnion(protectedExtracted)
@@ -264,7 +256,7 @@ extension ArchiveBrowser {
             }
             switch result {
             case .success(let outcome) where outcome.entryErrors.isEmpty:
-                remember(password, for: level)
+                await remember(password, for: level)
                 // The entry lands under its own name — unless the filesystem
                 // would not take that name and the engine had to change it.
                 // A flattened file is then the one thing in the folder.
@@ -289,9 +281,6 @@ extension ArchiveBrowser {
                 problem = String(localized: "“\(node.name)” could not be unpacked: \(reason).")
                 return nil
             case .failure(let error) where error.isPasswordProblem:
-                if level.id == levels.first?.id {
-                    await discardStaleKeychainPassword(password)
-                }
                 incorrect = true
                 guard let answer = await askPassword(for: node.name, incorrect: incorrect) else { return nil }
                 password = answer.password

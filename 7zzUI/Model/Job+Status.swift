@@ -75,7 +75,13 @@ extension Job {
             }
             return parts.joined(separator: " · ")
         case .failed:
-            return failure?.archiveDescription ?? String(localized: "Failed")
+            var parts = [failure?.archiveDescription ?? String(localized: "Failed")]
+            // Most of a damaged archive may well be there.
+            if let outcome, outcome.files > 0, !outcome.entryErrors.isEmpty {
+                parts.append(Display.count(outcome.files, .file))
+                parts.append(String(localized: "\(outcome.entryErrors.count) skipped"))
+            }
+            return parts.joined(separator: " · ")
         case .cancelled:
             return String(localized: "Cancelled")
         }

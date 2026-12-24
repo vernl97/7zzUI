@@ -105,6 +105,33 @@ class DashboardServerTests(unittest.TestCase):
         self.thread.join(timeout=5)
         self._tmp.cleanup()
 
+    def test_other_sites_cannot_reach_it(self):
+        def status(method="POST", path="/api/actions/validate", body=b"{}", **headers):
+            headers = {name.replace("_", "-"): value for name, value in headers.items()}
+            req = urllib.request.Request(
+                f"{self.base}{path}", data=body, headers=headers, method=method
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    return resp.status
+            except urllib.error.HTTPError as exc:
+                exc.close()
+                return exc.code
+
+        as_json = {"Content_Type": "application/json"}
+        allowed = status(**as_json, Origin=self.base, Sec_Fetch_Site="same-origin")
+        self.assertNotIn(allowed, (403, 415))
+        self.assertEqual(status(**as_json, Origin="https://evil.example"), 403)
+        self.assertEqual(status(**as_json, Origin="null"), 403)
+        self.assertEqual(status(**as_json, Sec_Fetch_Site="cross-site"), 403)
+        self.assertEqual(status(**as_json, Host=f"evil.example:{self.port}"), 403)
+        self.assertEqual(status(Content_Type="text/plain"), 415)
+        self.assertEqual(status("GET", "/api/state", None, Host="evil.example"), 403)
+        self.assertEqual(status("GET", "/api/state", None, Host=f"localhost:{self.port}"), 200)
+        self.assertEqual(
+            status("DELETE", "/api/tickets/queue/x", None, Origin="https://evil.example"), 403
+        )
+
     def test_index_and_state_and_reports(self):
         code, html = _http(f"{self.base}/")
         self.assertEqual(code, 200)

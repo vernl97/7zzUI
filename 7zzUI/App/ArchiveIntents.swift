@@ -8,6 +8,7 @@
 import AppIntents
 import Foundation
 import SevenZipCore
+import SevenZipKit
 
 // MARK: - Format
 
@@ -128,6 +129,17 @@ nonisolated enum IntentScratch {
         return destination
     }
 
+    /// Whether every entry of `archive` decodes. Damage is an answer; anything
+    /// else that goes wrong, a password for one, is an error.
+    static func isIntact(_ archive: URL, threadLimit: Int?) async throws -> Bool {
+        do {
+            // A run that reaches the end still reports entries it could not decode.
+            return try await Archive.open(archive).test(threadLimit: threadLimit).entryErrors.isEmpty
+        } catch  where error.sevenZipCode == .damaged {
+            return false
+        }
+    }
+
     /// Every regular file under `directory`, in a stable order, so a shortcut
     /// sees the same list on every run.
     static func files(in directory: URL) -> [URL] {
@@ -162,6 +174,11 @@ nonisolated enum IntentPreferences {
     @MainActor
     static func threadLimit() -> Int? {
         Preferences().maxThreadsPerOperation
+    }
+
+    @MainActor
+    static func exclusions() -> [String] {
+        Preferences().creationExclusions
     }
 
     @MainActor

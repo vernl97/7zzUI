@@ -85,7 +85,7 @@ struct SettingsJobsTab: View {
             }
         }
         .accessibilityLabel(Text(title))
-        .accessibilityValue(Text("\(selection.wrappedValue) operations"))
+        .accessibilityValue(Text("\(selection.wrappedValue)"))
     }
 
     private var threadsValue: Text {

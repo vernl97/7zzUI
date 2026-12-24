@@ -17,6 +17,8 @@ nonisolated struct CompressionRequest: Sendable {
     var formatName: String
     var profile: CompressionProfile
     var password: String?
+    /// What a zip's password encrypts with; other formats have no choice.
+    var zipEncryption: ZipEncryption = .aes256
     /// Save `password` to the Keychain once the archive is built.
     var remembersPassword = false
     var encryptsHeader: Bool
@@ -133,6 +135,10 @@ final class Job: Identifiable {
     var failure: (any Error)?
     /// Filled in while waiting, e.g. "Asking for a password".
     var note: String?
+    /// A question to the person is open.
+    @ObservationIgnored var isWaitingForAnswer = false
+    /// Answered, but another job took its place meanwhile.
+    @ObservationIgnored var isWaitingForSlot = false
 
     var rate = RateEstimate()
     var archiveRate = RateEstimate()
@@ -228,8 +234,11 @@ final class Job: Identifiable {
     }
 
     var isPaused: Bool { state == .paused }
-    /// Running or paused: a job still occupying a scheduler slot.
+    /// Running or paused: started, and not over yet.
     var isActive: Bool { state == .running || state == .paused }
+    /// Counts towards the limit on simultaneous jobs. One that is paused, or
+    /// waits for a password, does no work and lets others go ahead.
+    var occupiesSlot: Bool { state == .running && !isWaitingForAnswer && !isWaitingForSlot }
     var canPause: Bool { (isExtraction || isCompression) && isActive }
 
     var isFinished: Bool {

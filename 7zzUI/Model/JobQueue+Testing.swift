@@ -29,7 +29,6 @@ extension JobQueue {
                     archiveURL, password: provider(password), qos: job.operationQoS)
                 break
             } catch  where error.isPasswordProblem {
-                await discardStale(loaded, ifStill: password, for: archiveURL)
                 guard
                     let answer = await askPassword(
                         for: archiveURL, job: job,
@@ -64,10 +63,13 @@ extension JobQueue {
                     throw NSError(domain: SZKErrorDomain, code: SZKError.Code.passwordWrong.rawValue)
                 }
                 job.testReport = testReport
-                if remember, let password { await PasswordStore.store(password, for: archiveURL) }
+                // Entries that still refuse it leave the password unproven.
+                if passwordFailures.isEmpty {
+                    await settleKeychain(
+                        worked: password, remember: remember, loaded: loaded, for: archiveURL)
+                }
                 return (ArchiveOutcome(files: report.files, bytes: report.bytes), archiveURL)
             } catch  where error.isPasswordProblem {
-                await discardStale(loaded, ifStill: password, for: archiveURL)
                 // Only "incorrect" when a password was actually tried: an
                 // archive without encrypted headers fails the first time
                 // with none, and that is a plain request.

@@ -25,10 +25,6 @@ struct SettingsPermissionsTab: View {
             }
             Section {
                 if let permissions {
-                    if permissions.folderChecks.isEmpty {
-                        Text("No folders allowed yet")
-                            .foregroundStyle(.secondary)
-                    }
                     ForEach(permissions.folderChecks) { permissionRow($0) }
                     FolderAccessButtons(
                         homeGranted: permissions.homeGranted,

@@ -53,6 +53,10 @@ static SZKError SZKCodeFromStatus(szk::Status status)
         case szk::Status::unreadable:       return SZKErrorUnreadable;
         case szk::Status::damaged:          return SZKErrorDamaged;
         case szk::Status::unsupported:      return SZKErrorUnsupported;
+        case szk::Status::diskFull:         return SZKErrorDiskFull;
+        case szk::Status::missing:          return SZKErrorFileMissing;
+        case szk::Status::unsafeLink:       return SZKErrorUnsafeLink;
+        case szk::Status::passwordUnsupported: return SZKErrorPasswordUnsupported;
         case szk::Status::failed:           return SZKErrorFailed;
     }
     return SZKErrorFailed;
@@ -69,6 +73,10 @@ static NSString *SZKDescriptionForStatus(szk::Status status)
         case szk::Status::unreadable:       return @"The file could not be read, or the destination could not be written.";
         case szk::Status::damaged:          return @"The archive is damaged.";
         case szk::Status::unsupported:      return @"The engine cannot do this with this format.";
+        case szk::Status::diskFull:         return @"There is not enough free space on the disk.";
+        case szk::Status::missing:          return @"The file is not there any more.";
+        case szk::Status::unsafeLink:       return @"A link that leads outside the destination was left out.";
+        case szk::Status::passwordUnsupported: return @"Zip archives only take passwords of up to 99 unaccented letters, digits and symbols.";
         case szk::Status::failed:           return @"The operation failed.";
     }
     return @"The operation failed.";

@@ -122,6 +122,7 @@ extension JobQueue {
             format: request.formatName,
             level: request.profile.compressionLevel,
             password: request.password,
+            zipEncryption: request.zipEncryption,
             encryptsHeader: request.encryptsHeader,
             volumeSize: request.volumeSize,
             methodProperties: request.profile.methodProperties,

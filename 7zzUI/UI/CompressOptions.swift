@@ -23,7 +23,7 @@ struct CompressOptions: View {
 
     /// Every label either grid can show.
     static let labels: [LocalizedStringKey] = [
-        "Format:", "Preset:", "Password:", "Level:", "Method:", "Dictionary:",
+        "Format:", "Preset:", "Password:", "Verify:", "Encryption:", "Level:", "Method:", "Dictionary:",
         "Model size:", "Solid blocks:", "Threads:", "Volumes:", "Parameters:",
     ]
     let layout: PanelLayout
@@ -99,7 +99,7 @@ struct CompressOptions: View {
                             .onChange(of: customVolumeUnit) { applyCustomVolume() }
                         }
                     }
-                    if VolumeSize.parse(customVolumeText, unit: customVolumeUnit) == nil {
+                    if draft.hasInvalidVolumeSize {
                         FormRow {
                             Text("Enter a size greater than zero.")
                                 .font(.caption)
@@ -174,6 +174,7 @@ struct CompressOptions: View {
                 case .preset(let bytes):
                     usesCustomVolume = false
                     draft.volumeSize = bytes
+                    draft.hasInvalidVolumeSize = false
                 case .custom:
                     if draft.volumeSize > 0 {
                         let (text, unit) = VolumeSize.decompose(draft.volumeSize)
@@ -182,9 +183,9 @@ struct CompressOptions: View {
                     } else {
                         customVolumeText = "50"
                         customVolumeUnit = .mb
-                        draft.volumeSize = VolumeSize.parse(customVolumeText, unit: customVolumeUnit) ?? 0
                     }
                     usesCustomVolume = true
+                    applyCustomVolume()
                 }
             }
         )
@@ -192,7 +193,11 @@ struct CompressOptions: View {
 
     private func applyCustomVolume() {
         guard usesCustomVolume else { return }
-        draft.volumeSize = VolumeSize.parse(customVolumeText, unit: customVolumeUnit) ?? 0
+        // 0 would mean "one file", which is not what was asked for; the panel
+        // does not go through while the size makes no sense.
+        let size = VolumeSize.parse(customVolumeText, unit: customVolumeUnit)
+        draft.volumeSize = size ?? 0
+        draft.hasInvalidVolumeSize = size == nil
     }
 
     private var parametersBinding: Binding<String> {

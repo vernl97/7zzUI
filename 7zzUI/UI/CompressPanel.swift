@@ -152,11 +152,11 @@ final class CompressPanel: NSObject, NSOpenSavePanelDelegate {
             // work runs off the main actor; the job waits for it below.
             Task { @MainActor in
                 await FolderAccess.shared.grant(chosen.deletingLastPathComponent())
-                draft.output = chosen
                 // The panel only lets a taken name through after asking.
-                draft.replacesExisting = await Task.detached(priority: .utility) {
+                let exists = await Task.detached(priority: .utility) {
                     FileManager.default.fileExists(atPath: chosen.path(percentEncoded: false))
                 }.value
+                draft.accept(chosen, exists: exists)
                 model.startCompression(draft)
             }
         }
@@ -234,10 +234,28 @@ final class CompressPanel: NSObject, NSOpenSavePanelDelegate {
 
     // MARK: NSOpenSavePanelDelegate
 
+    /// Completes a bare name before the panel looks whether it is taken.
+    /// `allowsOtherFileTypes` leaves the extension to whoever types.
+    func panel(_ sender: Any, userEnteredFilename filename: String, confirmed okFlag: Bool) -> String? {
+        draft.completedFileName(filename)
+    }
+
+    /// Keeps the panel open, with the reason, while the options below do not
+    /// add up.
+    func panel(_ sender: Any, validate url: URL) throws {
+        if let problem = draft.problem { throw CompressionDraftProblem(message: problem) }
+    }
+
     /// Following the browser keeps the permission note about the folder the
     /// person is looking at, not the one the panel opened in.
     func panel(_ sender: Any, didChangeToDirectoryURL url: URL?) {
         guard let url else { return }
         draft.output = url.appending(component: draft.output.lastPathComponent)
     }
+}
+
+/// What the panel shows when its options cannot be used as they are.
+private struct CompressionDraftProblem: LocalizedError {
+    let message: String
+    var errorDescription: String? { message }
 }

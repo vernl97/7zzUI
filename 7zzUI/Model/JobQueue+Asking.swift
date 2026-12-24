@@ -61,12 +61,22 @@ extension JobQueue {
         return chosen
     }
 
-    /// A password the Keychain handed us that the archive then refused is
-    /// stale. Dropping it now keeps it from failing again on every open when
-    /// the person does not tick "Remember" for the replacement.
-    func discardStale(_ loaded: String?, ifStill password: String?, for archive: URL) async {
-        guard let loaded, loaded == password else { return }
-        await PasswordStore.discard(for: archive)
+    /// Brings the Keychain in line once `password` has worked: saved when the
+    /// person asked for that, and a saved one it proved wrong dropped, so that
+    /// does not fail again on every open.
+    ///
+    /// Never sooner. A refused password is not proof on its own: a damaged
+    /// archive, or a file of the same name put in its place, refuses the right
+    /// one just the same, and the saved copy may be the only one there is.
+    func settleKeychain(
+        worked password: String?, remember: Bool, loaded: String?, for archive: URL
+    ) async {
+        guard let password else { return }
+        if remember {
+            await PasswordStore.store(password, for: archive)
+        } else if let loaded, loaded != password {
+            await PasswordStore.discard(for: archive)
+        }
     }
 
     func askPassword(
@@ -76,9 +86,15 @@ extension JobQueue {
         guard let interaction else { return nil }
         job.note =
             incorrect ? String(localized: "That password did not work") : String(localized: "Waiting for a password")
-        defer { job.note = nil }
-        return await interaction.askPassword(
+        // Others may work while this one waits for a person.
+        job.isWaitingForAnswer = true
+        job.onStateChange?()
+        let answer = await interaction.askPassword(
             for: archive, incorrect: incorrect,
             offersKeychain: offersKeychain)
+        job.note = answer == nil ? nil : String(localized: "Waiting")
+        await reclaimSlot(for: job)
+        job.note = nil
+        return answer
     }
 }

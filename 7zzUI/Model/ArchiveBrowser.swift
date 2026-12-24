@@ -145,13 +145,14 @@ final class ArchiveBrowser {
     let scratch: URL
     /// Level id + node id → extracted copy, so a second look is instant.
     var extracted: [String: ExtractedCopy] = [:]
-    /// Password retrieved from Keychain when opening the root archive, so a
-    /// later entry-level failure on an unencrypted-header archive can drop it.
+    /// Password retrieved from Keychain when opening the root archive, so
+    /// it can be dropped once another one turns out to be right.
     var loadedKeychainPassword: String?
     /// Scratch subfolders queued for deletion once active drags finish reading.
     var deferredDeletions: [URL] = []
-    /// Copies handed to another app; eviction never deletes their files.
-    @ObservationIgnored var openedExternally: Set<URL> = []
+    /// Copies handed to another app, as they were then; eviction never
+    /// deletes their files.
+    @ObservationIgnored var openedExternally: [URL: FileStamp] = [:]
     /// Copies being gathered for one Quick Look session, protected from eviction.
     @ObservationIgnored var protectedExtracted: Set<URL> = []
     @ObservationIgnored var extractedUseSequence: UInt64 = 0

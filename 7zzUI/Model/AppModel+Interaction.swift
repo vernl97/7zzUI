@@ -108,6 +108,33 @@ extension AppModel {
         }
         return chosen
     }
+
+    func offerToKeep(_ files: [URL], archiveName: String) async {
+        while true {
+            let alert = NSAlert()
+            alert.messageText =
+                files.count == 1
+                ? String(localized: "“\(files[0].lastPathComponent)” was changed in another app.")
+                : String(localized: "\(files.count) files were changed in another app.")
+            alert.informativeText = String(
+                localized: "The changes are not in “\(archiveName)” and will be lost unless you save a copy.")
+            alert.addButton(withTitle: String(localized: "Save a Copy…"))
+            alert.addButton(withTitle: String(localized: "Discard Changes")).hasDestructiveAction = true
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+            // Backing out of the panel is not an answer to the question.
+            guard
+                let folder = await askWritableFolder(
+                    message: String(localized: "Choose where to save the changed files."), suggesting: nil)
+            else { continue }
+            do {
+                let saved = try await ArchiveBrowser.save(files, into: folder)
+                NSWorkspace.shared.activateFileViewerSelecting(saved)
+                return
+            } catch {
+                NSAlert(error: error).runModal()
+            }
+        }
+    }
 }
 
 /// Hands the prompt to a cancellation handler, which cannot see inside the
