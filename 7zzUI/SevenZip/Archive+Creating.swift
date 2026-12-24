@@ -8,6 +8,15 @@
 import Foundation
 @preconcurrency import SevenZipKit
 
+/// How the entries of a password-protected zip are encrypted. The raw value is
+/// the engine's name for it.
+nonisolated public enum ZipEncryption: String, CaseIterable, Sendable {
+    /// Strong, and what every current archiver reads.
+    case aes256 = "AES256"
+    /// Broken since the nineties, but old tools know nothing else.
+    case zipCrypto = "ZipCrypto"
+}
+
 nonisolated extension Archive {
     // MARK: - Creating
     /// Creates an archive at `url` from `sources`, scanning folders recursively.
@@ -23,6 +32,7 @@ nonisolated extension Archive {
         format: String? = nil,
         level: SZKCompressionLevel = .normal,
         password: String? = nil,
+        zipEncryption: ZipEncryption = .aes256,
         encryptsHeader: Bool = false,
         volumeSize: UInt64 = 0,
         methodProperties: [String: String]? = nil,
@@ -43,6 +53,14 @@ nonisolated extension Archive {
         options.password = password
         options.encryptsHeader = encryptsHeader
         options.volumeSize = volumeSize
+        var methodProperties = methodProperties
+        // Left to itself the engine encrypts a zip with ZipCrypto. An `em`
+        // among the parameters is the person's own choice and stands.
+        if password?.isEmpty == false, (format ?? url.pathExtension.lowercased()) == "zip",
+            methodProperties?["em"] == nil
+        {
+            methodProperties = (methodProperties ?? [:]).merging(["em": zipEncryption.rawValue]) { $1 }
+        }
         options.methodProperties = ThreadLimit.cappedMethodProperties(
             methodProperties, limit: threadLimit)
         options.threadLimit = ThreadLimit.optionValue(threadLimit)

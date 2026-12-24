@@ -30,7 +30,11 @@
 #include <string_view>
 #include <unordered_map>
 
+#include <cerrno>
+#include <fcntl.h>
+#include <sys/stat.h>
 #include <sys/sysctl.h>
+#include <unistd.h>
 
 #include "Common/ComTry.h"
 
@@ -88,14 +92,16 @@ constexpr std::int64_t kTicksBetween1601And1970 = 116444736000000000LL;
 
 bool FileTimeToUnixNanoseconds(const FILETIME &time, std::int64_t &nanoseconds)
 {
-    const std::int64_t ticks =
-        (static_cast<std::int64_t>(time.dwHighDateTime) << 32) |
-        static_cast<std::int64_t>(time.dwLowDateTime);
+    const std::uint64_t ticks =
+        (static_cast<std::uint64_t>(time.dwHighDateTime) << 32) | time.dwLowDateTime;
     if (ticks == 0) {
         return false;  // 7-Zip uses an all-zero FILETIME for "not set".
     }
-    nanoseconds = (ticks - kTicksBetween1601And1970) * 100;
-    return true;
+    // Any 64 bits can be in the archive. A date that nanoseconds cannot reach
+    // -- before 1677 or after 2262 -- counts as not set.
+    std::int64_t since1970 = 0;
+    return !__builtin_sub_overflow(ticks, kTicksBetween1601And1970, &since1970)
+        && !__builtin_mul_overflow(since1970, 100, &nanoseconds);
 }
 
 bool ReadTime(IInArchive *archive, UInt32 index, PROPID propID, std::int64_t &nanoseconds)
@@ -110,6 +116,7 @@ bool ReadTime(IInArchive *archive, UInt32 index, PROPID propID, std::int64_t &na
 /// Maps a per-entry extraction result. `kDataError` on an encrypted entry is
 /// how 7-Zip says "wrong password": with the data itself encrypted it cannot
 /// distinguish a bad key from corruption, so the encrypted flag is the signal.
+/// See IsPasswordOrDamage and SettlePasswordFailures for when it is damage.
 Status StatusFromOperationResult(Int32 opRes, bool encrypted)
 {
     namespace Op = NArchive::NExtract::NOperationResult;
@@ -126,6 +133,14 @@ Status StatusFromOperationResult(Int32 opRes, bool encrypted)
         case Op::kWrongPassword:         return Status::passwordWrong;
         default:                         return Status::failed;
     }
+}
+
+/// Whether this result leaves it open which of the two it was. A handler that
+/// can check the password first says kWrongPassword, which does not.
+bool IsPasswordOrDamage(Int32 opRes, bool encrypted)
+{
+    namespace Op = NArchive::NExtract::NOperationResult;
+    return encrypted && (opRes == Op::kDataError || opRes == Op::kCRCError);
 }
 
 const char *DescribeOperationResult(Int32 opRes)
@@ -220,6 +235,20 @@ Result ResultFromHRESULT(HRESULT hr, bool passwordWasAsked, bool passwordWasSupp
         result.message = "out of memory";
         return result;
     }
+    // Off Windows the engine wraps errno in a facility of its own, and all of
+    // those are about a file it could not open, read or write.
+    constexpr unsigned kErrnoFacility = 0x800;
+    if (((static_cast<unsigned>(hr) >> 16) & 0x1FFF) == kErrnoFacility) {
+        const int code = static_cast<int>(static_cast<unsigned>(hr) & 0xFFFF);
+        switch (code) {
+            case ENOSPC:
+            case EDQUOT: result.status = Status::diskFull; break;
+            case ENOENT: result.status = Status::missing; break;
+            default:     result.status = Status::unreadable; break;
+        }
+        result.message = std::strerror(code);
+        return result;
+    }
 
     result.status = Status::failed;
     char buffer[32];
@@ -288,8 +317,15 @@ public:
             return E_ABORT;
         }
         PasswordWasSupplied = true;
+        Wipe(Supplied);
+        Supplied = supplied;
         return PasswordToBstr(supplied, password);
     }
+
+    ~COpenCallback() { Wipe(Supplied); }
+
+    /// The last password handed over; the right one once opening succeeds.
+    std::string Supplied;
 
 private:
     const PasswordProvider &password_;
@@ -352,6 +388,9 @@ std::unique_ptr<Archive> Archive::Open(const std::string &path,
         result = ResultFromHRESULT(hr, callback.PasswordWasAsked, callback.PasswordWasSupplied,
                                    callback.PasswordUnavailable);
         return nullptr;
+    }
+    if (callback.PasswordWasAsked && callback.PasswordWasSupplied) {
+        impl->provenPassword = callback.Supplied;
     }
     return Finish(std::move(impl),
                   callback.PasswordWasAsked && callback.PasswordWasSupplied, progress, result);
@@ -501,6 +540,9 @@ std::unique_ptr<Archive> Archive::OpenEntry(std::uint32_t index,
                                    callback.PasswordUnavailable);
         return nullptr;
     }
+    if (callback.PasswordWasAsked && callback.PasswordWasSupplied) {
+        impl->provenPassword = callback.Supplied;
+    }
     return Finish(std::move(impl),
                   callback.PasswordWasAsked && callback.PasswordWasSupplied, progress, result);
 }
@@ -603,8 +645,14 @@ void Archive::ReleaseEntryStorage()
 
 namespace {
 
-/// Archive-relative path bytes (UTF-32LE on disk, matching wchar_t) to size.
-using SizeByPath = std::unordered_map<std::string_view, std::uint64_t>;
+/// What the callback needs to know about the entry it is told about by name.
+struct SelectedEntry {
+    std::uint64_t size = 0;
+    std::uint32_t index = 0;
+};
+
+/// By archive-relative path bytes (UTF-32LE on disk, matching wchar_t).
+using SelectedByPath = std::unordered_map<std::string_view, SelectedEntry>;
 
 std::string_view ViewOfText(const Text &text)
 {
@@ -640,19 +688,37 @@ public:
     CExtractCallback(const ProgressHandler &progress,
                      const PasswordProvider &password,
                      const OverwriteHandler &overwrite,
-                     const SizeByPath &sizeByPath,
+                     const SelectedByPath &selectedByPath,
                      ExtractOutcome &outcome,
                      std::uint64_t archiveSize)
         : progress_(progress), password_(password), overwrite_(overwrite),
-          sizeByPath_(sizeByPath), outcome_(outcome)
+          selectedByPath_(selectedByPath), outcome_(outcome)
     {
         state_.archiveSize = archiveSize;
     }
+
+    ~CExtractCallback() { Wipe(Supplied); }
 
     bool Cancelled = false;
     bool PasswordWasAsked = false;
     bool PasswordWasSupplied = false;
     bool PasswordUnavailable = false;
+    /// The last password handed over, and whether an encrypted entry with
+    /// something in it then decoded and passed its check.
+    std::string Supplied;
+    bool PasswordProven = false;
+
+    /// Records a link that was left out because it leads outside.
+    HRESULT RefuseLink(const UString &path, const UString &target)
+    {
+        EntryFailure failure;
+        failure.path = TextFromUString(path);
+        failure.status = Status::unsafeLink;
+        failure.message = "leads outside the destination: ";
+        failure.message += UnicodeStringToMultiByte(target, CP_UTF8).Ptr();
+        outcome_.failures.push_back(std::move(failure));
+        return CheckBreak();
+    }
 
     /// Delivers the final snapshot once the engine has finished its callbacks.
     HRESULT Finish()
@@ -714,7 +780,7 @@ private:
     const ProgressHandler &progress_;
     const PasswordProvider &password_;
     const OverwriteHandler &overwrite_;
-    const SizeByPath &sizeByPath_;
+    const SelectedByPath &selectedByPath_;
     ExtractOutcome &outcome_;
 
     Progress state_;
@@ -822,6 +888,12 @@ Z7_COM7F_IMF(CExtractCallback::MessageError(const wchar_t *message))
     if (message) {
         failure.message = UnicodeStringToMultiByte(UString(message), CP_UTF8).Ptr();
     }
+    // The engine has only the sentence to say which kind it was.
+    if (failure.message.starts_with("Dangerous link")) {
+        failure.status = Status::unsafeLink;
+    } else if (failure.message.find(std::strerror(ENOSPC)) != std::string::npos) {
+        failure.status = Status::diskFull;
+    }
     outcome_.failures.push_back(std::move(failure));
     return CheckBreak();
     COM_TRY_END
@@ -848,9 +920,13 @@ Z7_COM7F_IMF(CExtractCallback::ReportExtractResult(Int32 opRes, Int32 encrypted,
                 outcome_.folders++;
             } else {
                 outcome_.files++;
-                const auto found = sizeByPath_.find(ViewOfText(state_.currentPath));
-                if (found != sizeByPath_.end()) {
-                    outcome_.bytes += found->second;
+                const auto found = selectedByPath_.find(ViewOfText(state_.currentPath));
+                if (found != selectedByPath_.end()) {
+                    outcome_.bytes += found->second.size;
+                    // An empty entry decodes under any password.
+                    if (encrypted != 0 && found->second.size > 0) {
+                        PasswordProven = true;
+                    }
                 }
             }
         }
@@ -865,6 +941,7 @@ Z7_COM7F_IMF(CExtractCallback::ReportExtractResult(Int32 opRes, Int32 encrypted,
     }
     failure.status = StatusFromOperationResult(opRes, encrypted != 0);
     failure.message = DescribeOperationResult(opRes);
+    failure.passwordOrDamage = IsPasswordOrDamage(opRes, encrypted != 0);
     outcome_.failures.push_back(std::move(failure));
     return CheckBreak();
     COM_TRY_END
@@ -884,6 +961,8 @@ Z7_COM7F_IMF(CExtractCallback::CryptoGetTextPassword(BSTR *password))
         return E_ABORT;
     }
     PasswordWasSupplied = true;
+    Wipe(Supplied);
+    Supplied = supplied;
     return PasswordToBstr(supplied, password);
     COM_TRY_END
 }
@@ -891,17 +970,15 @@ Z7_COM7F_IMF(CExtractCallback::CryptoGetTextPassword(BSTR *password))
 }  // namespace
 
 // ---------------------------------------------------------------------------
-// The file a cancelled extraction was in the middle of
+// What CArchiveExtractCallback keeps to itself
 // ---------------------------------------------------------------------------
 
 namespace {
 
-/// CArchiveExtractCallback knows which file it is writing and whether it has
-/// finished it, and tells nobody. Guessing the path from the entry's name is
-/// not an option -- after an auto-rename that name belongs to a file of the
-/// person's own -- and upstream is never patched, so read the two members.
-/// An explicit instantiation may name a private member; that is all this is.
-/// Should upstream rename one, this stops compiling rather than misbehaving.
+/// Upstream is never patched, and two jobs below need members it keeps
+/// private. An explicit instantiation may name a private member; that is all
+/// this is. Should upstream rename one, this stops compiling rather than
+/// misbehaving.
 template <typename Tag, typename Tag::Member Pointer>
 struct PrivateMember {
     friend typename Tag::Member MemberPointer(Tag) { return Pointer; }
@@ -915,16 +992,210 @@ struct DiskPathTag {
     using Member = FString CArchiveExtractCallback::*;
     friend Member MemberPointer(DiskPathTag);
 };
+struct PostLinksTag {
+    using Member = CObjectVector<CPostLink> CArchiveExtractCallback::*;
+    friend Member MemberPointer(PostLinksTag);
+};
+struct SetPostLinksTag {
+    using Member = HRESULT (CArchiveExtractCallback::*)() const;
+    friend Member MemberPointer(SetPostLinksTag);
+};
+struct CloseReparseAndFileTag {
+    using Member = HRESULT (CArchiveExtractCallback::*)();
+    friend Member MemberPointer(CloseReparseAndFileTag);
+};
 template struct PrivateMember<OpenFileTag, &CArchiveExtractCallback::_outFileStream>;
 template struct PrivateMember<DiskPathTag, &CArchiveExtractCallback::_diskFilePath>;
+template struct PrivateMember<PostLinksTag, &CArchiveExtractCallback::_postLinks>;
+template struct PrivateMember<SetPostLinksTag, &CArchiveExtractCallback::SetPostLinks>;
+template struct PrivateMember<CloseReparseAndFileTag,
+                              &CArchiveExtractCallback::CloseReparseAndFile>;
 
 /// The file the extractor still has open, or empty. The engine closes each
 /// one as it completes, so one left open has only part of its contents.
+/// A cancelled extraction deletes it: guessing the path from the entry's name
+/// is not an option, because after an auto-rename that name belongs to a file
+/// of the person's own.
 FString UnfinishedFile(const CArchiveExtractCallback &extractor)
 {
     const CMyComPtr<ISequentialOutStream> &stream = extractor.*MemberPointer(OpenFileTag{});
     return stream ? extractor.*MemberPointer(DiskPathTag{}) : FString();
 }
+
+// ---------------------------------------------------------------------------
+// Links that stay inside the destination
+// ---------------------------------------------------------------------------
+
+/// How many folders deep `path`'s parent folder lies below `root`, following
+/// whatever symbolic links are really on the disk; -1 when it is not inside.
+///
+/// Walks up from the folder comparing identities rather than comparing path
+/// strings: names that differ only in case or in Unicode normalisation are the
+/// same folder on most Mac volumes, and an archive can use that to hide one
+/// link behind another. The walk never looks above `root` for a folder that is
+/// inside it, so it also works with a sandbox grant for `root` alone.
+int DepthOfParentBelow(const struct stat &root, const FString &path)
+{
+    FString folder = path;
+    const int slash = folder.ReverseFind_PathSepar();
+    if (slash < 0) {
+        return -1;
+    }
+    folder.DeleteFrom(static_cast<unsigned>(slash) + 1);
+
+    int fd = ::open(folder, O_SEARCH | O_CLOEXEC);
+    int depth = -1;
+    struct stat previous = {};
+    for (int level = 0; fd >= 0; level++) {
+        struct stat current;
+        if (::fstat(fd, &current) != 0) {
+            break;
+        }
+        if (current.st_dev == root.st_dev && current.st_ino == root.st_ino) {
+            depth = level;
+            break;
+        }
+        // The top of the file system is its own parent.
+        if (level > 0 && current.st_dev == previous.st_dev
+            && current.st_ino == previous.st_ino) {
+            break;
+        }
+        previous = current;
+        const int parent = ::openat(fd, "..", O_SEARCH | O_CLOEXEC);
+        ::close(fd);
+        fd = parent;
+    }
+    if (fd >= 0) {
+        ::close(fd);
+    }
+    return depth;
+}
+
+/// The number of `..` a relative link target starts with, or -1 when one comes
+/// after a named folder, where it could undo a link instead of a folder.
+int LeadingParentSteps(const FString &target)
+{
+    int steps = 0;
+    bool named = false;
+    const std::string_view text(target.Ptr(), target.Len());
+    for (std::size_t start = 0; start <= text.size();) {
+        const std::size_t end = std::min(text.find('/', start), text.size());
+        const std::string_view part = text.substr(start, end - start);
+        if (part == "..") {
+            if (named) {
+                return -1;
+            }
+            steps++;
+        } else if (!part.empty() && part != ".") {
+            named = true;
+        }
+        start = end + 1;
+    }
+    return steps;
+}
+
+/// Whether creating this link now keeps both it and what it leads to inside
+/// `destination`.
+///
+/// The engine's own check works out where a link leads from the names in the
+/// archive. That is wrong once a folder in the link's path is itself a link
+/// this archive made: `a -> ../x` moves everything below `a` up a level, and
+/// the `..` of the next link then climbs out. So look at the real folder.
+/// Every link passing this holds the next extraction into the same folder
+/// inside too, since all of them resolve within it.
+bool LinkStaysInside(const CPostLink &link, const FString &destination)
+{
+    struct stat root;
+    if (::stat(destination, &root) != 0) {
+        return false;
+    }
+    const int depth = DepthOfParentBelow(root, link.fullProcessedPath_from);
+    if (depth < 0) {
+        return false;
+    }
+    const FString target = us2fs(link.LinkInfo.LinkPath);
+    const int climbs = LeadingParentSteps(target);
+    if (climbs < 0) {
+        return false;
+    }
+    if (link.LinkInfo.Is_AnySymLink() && link.LinkInfo.isRelative) {
+        return climbs <= depth;
+    }
+    // Anything else is a path from the destination. For a hard link, what it
+    // names has to be inside as well: it becomes a second name for that file.
+    return climbs == 0
+        && (link.LinkInfo.Is_AnySymLink()
+            || DepthOfParentBelow(root, destination + target) >= 0);
+}
+
+/// Finishes an extraction the way CArchiveExtractCallback_Closer does, except
+/// that every link is checked against the disk right before it is made.
+///
+/// Extract() alone does not finish the job. CloseArc() flushes the last file,
+/// creates the symbolic and hard links that had to wait until their targets
+/// existed, and stamps folder times. Without it symlinks land as empty regular
+/// files and folder timestamps are whatever the OS left.
+class CheckedCloser {
+public:
+    CheckedCloser(CArchiveExtractCallback &extractor, CExtractCallback &callback,
+                  const FString &destination)
+        : extractor_(extractor), callback_(callback), destination_(destination) {}
+    CheckedCloser(const CheckedCloser &) = delete;
+    CheckedCloser &operator=(const CheckedCloser &) = delete;
+
+    /// If Extract throws, unwinding still closes.
+    ~CheckedCloser()
+    {
+        try {
+            Close();
+        } catch (...) {
+        }
+    }
+
+    HRESULT Close()
+    {
+        if (closed_) {
+            return S_OK;
+        }
+        closed_ = true;
+        // Closing the last file can add one more link, so it comes first;
+        // CloseArc() finds nothing left to close.
+        HRESULT result = (extractor_.*MemberPointer(CloseReparseAndFileTag{}))();
+        const HRESULT linked = CreateLinks();
+        if (result == S_OK) {
+            result = linked;
+        }
+        const HRESULT finished = extractor_.CloseArc();
+        return result == S_OK ? finished : result;
+    }
+
+private:
+    /// Hands the engine its links one at a time: whether a link is safe
+    /// depends on the ones made before it.
+    HRESULT CreateLinks()
+    {
+        CObjectVector<CPostLink> &pending = extractor_.*MemberPointer(PostLinksTag{});
+        const CObjectVector<CPostLink> links = pending;
+        pending.Clear();
+        FOR_VECTOR (i, links) {
+            const CPostLink &link = links[i];
+            if (!LinkStaysInside(link, destination_)) {
+                RINOK(callback_.RefuseLink(link.item_Path, link.LinkInfo.LinkPath))
+                continue;
+            }
+            pending.Add(link);
+            const HRESULT made = (extractor_.*MemberPointer(SetPostLinksTag{}))();
+            pending.Clear();
+            RINOK(made)
+        }
+        return S_OK;
+    }
+
+    CArchiveExtractCallback &extractor_;
+    CExtractCallback &callback_;
+    const FString destination_;
+    bool closed_ = false;
+};
 
 }  // namespace
 
@@ -1005,29 +1276,30 @@ Result Archive::Extract(const std::vector<std::uint32_t> &indices,
     };
 
     // PrepareOperation reports the archive-relative path, so this is enough
-    // to total the bytes we write. Entry paths are not retained after boxing,
+    // to total the bytes we write and to look an entry up again. Entry paths are not retained after boxing,
     // so ask the engine for them again -- only for the selected entries, and
     // reading each path once.
-    SizeByPath sizeByPath;
+    SelectedByPath selectedByPath;
     std::vector<Text> pathStorage;
     const std::size_t mapCount = indices.empty() ? entries_.size() : indices.size();
-    sizeByPath.reserve(mapCount);
+    selectedByPath.reserve(mapCount);
     pathStorage.reserve(mapCount);
     UString itemPath;
-    const auto addSize = [&](std::uint32_t index) {
+    const auto addEntry = [&](std::uint32_t index) {
         const EntryInfo &entry = entries_[index];
         if (!entry.hasSize || entry.isDirectory
             || arc->GetItem_Path(index, itemPath) != S_OK) {
             return;
         }
         Text path = TextFromUString(itemPath);
-        const auto found = sizeByPath.find(ViewOfText(path));
-        if (found != sizeByPath.end()) {
-            found->second = entry.size;  // duplicate path: later entry wins, as before
+        const SelectedEntry selected {entry.size, index};
+        const auto found = selectedByPath.find(ViewOfText(path));
+        if (found != selectedByPath.end()) {
+            found->second = selected;  // duplicate path: later entry wins, as before
             return;
         }
         pathStorage.push_back(std::move(path));
-        sizeByPath.emplace(ViewOfText(pathStorage.back()), entry.size);
+        selectedByPath.emplace(ViewOfText(pathStorage.back()), selected);
     };
     if (indices.empty()) {
         for (std::size_t i = 0; i < entries_.size(); i++) {
@@ -1035,7 +1307,7 @@ Result Archive::Extract(const std::vector<std::uint32_t> &indices,
                 result.status = Status::cancelled;
                 return result;
             }
-            addSize(static_cast<std::uint32_t>(i));
+            addEntry(static_cast<std::uint32_t>(i));
         }
     } else {
         for (std::size_t n = 0; n < indices.size(); n++) {
@@ -1043,12 +1315,12 @@ Result Archive::Extract(const std::vector<std::uint32_t> &indices,
                 result.status = Status::cancelled;
                 return result;
             }
-            addSize(indices[n]);
+            addEntry(indices[n]);
         }
     }
 
     CMyComPtr2_Create<IArchiveExtractCallback, CArchiveExtractCallback> extractor;
-    auto *callbackSpec = new CExtractCallback(progress, password, overwrite, sizeByPath, outcome,
+    auto *callbackSpec = new CExtractCallback(progress, password, overwrite, selectedByPath, outcome,
                                               archiveSize);
     CMyComPtr<IFolderArchiveExtractCallback> callback (callbackSpec);
 
@@ -1059,8 +1331,9 @@ Result Archive::Extract(const std::vector<std::uint32_t> &indices,
     // macOS .framework bundle uses chained relative symlinks (e.g. Foo ->
     // Versions/Current/Foo where Versions/Current -> A), so the default drops
     // them and reports an error. Level 10 allows relative and chained links
-    // while keeping the < 20 guards: absolute targets are re-rooted under the
-    // extraction root and paths escaping it stay blocked.
+    // and keeps the < 20 guards, which re-root absolute targets under the
+    // destination and refuse a target that leaves it by name. Leaving it by
+    // way of another link is what CheckedCloser below is for.
     ntOptions.SymLinks_DangerousLevel = 10;
 
     NExtract::NPathMode::EEnum pathMode = (options.paths == PathPolicy::flatten)
@@ -1154,21 +1427,19 @@ Result Archive::Extract(const std::vector<std::uint32_t> &indices,
     const UInt32 indexCount = indices.empty() ? (UInt32)(Int32)-1
                                               : static_cast<UInt32>(indices.size());
 
-    // Extract() alone does not finish the job. CloseArc() flushes the last
-    // file, creates the symbolic and hard links that had to wait until their
-    // targets existed, and stamps directory times. Without it symlinks land as
-    // empty regular files and folder timestamps are whatever the OS left.
     // Built before Extract so that if Extract throws, unwinding still closes.
-    CArchiveExtractCallback_Closer closer (extractor.ClsPtr());
+    CheckedCloser closer (*extractor.ClsPtr(), *callbackSpec, destination);
 
     HRESULT hr = inArchive->Extract(indexList, indexCount,
                                     options.testOnly ? 1 : 0, extractor.Interface());
 
     // Closing gives that file its size, date and permissions, and from then on
-    // it passes for the whole thing. Only for a cancel: what could be read of
-    // a damaged archive is worth keeping.
-    const FString unfinished =
-        callbackSpec->Cancelled ? UnfinishedFile(*extractor.ClsPtr()) : FString();
+    // it passes for the whole thing. Only for a cancel or a full disk: what
+    // could be read of a damaged archive is worth keeping.
+    const bool ranOutOfSpace =
+        ResultFromHRESULT(hr, false, false, false).status == Status::diskFull;
+    const FString unfinished = callbackSpec->Cancelled || ranOutOfSpace
+        ? UnfinishedFile(*extractor.ClsPtr()) : FString();
 
     const HRESULT closeResult = closer.Close();
     if (!unfinished.IsEmpty()) {
@@ -1186,10 +1457,42 @@ Result Archive::Extract(const std::vector<std::uint32_t> &indices,
         outcome.hashSums = hash.DataSums();
     }
 
+    // The same password proved right before: by opening the entry list, or in
+    // an earlier run.
+    const bool passwordIsRight = callbackSpec->PasswordProven
+        || (callbackSpec->PasswordWasSupplied && !impl_->provenPassword.empty()
+            && callbackSpec->Supplied == impl_->provenPassword);
+    if (callbackSpec->PasswordProven) {
+        Wipe(impl_->provenPassword);
+        impl_->provenPassword = callbackSpec->Supplied;
+    }
+    const auto checksPasswordFirst = [&](const EntryFailure &failure) {
+        // AES in a zip comes with two bytes to check the password against, so
+        // a wrong one gets as far as the data once in 65,536 tries.
+        const auto found = selectedByPath.find(ViewOfText(failure.path));
+        if (found == selectedByPath.end()) {
+            return false;
+        }
+        CPropVariant method;
+        return inArchive->GetProperty(found->second.index, kpidMethod, &method) == S_OK
+            && method.vt == VT_BSTR && method.bstrVal
+            && UString(method.bstrVal).Find(L"AES-") >= 0
+            && arc->FormatIndex >= 0
+            && SharedCodecs()->Formats[(unsigned)arc->FormatIndex].Name.IsEqualTo_Ascii_NoCase("zip");
+    };
+    for (EntryFailure &failure : outcome.failures) {
+        if (failure.passwordOrDamage && (passwordIsRight || checksPasswordFirst(failure))) {
+            failure.status = Status::damaged;
+        }
+    }
+
     if (hr != S_OK) {
         result = ResultFromHRESULT(hr, callbackSpec->PasswordWasAsked,
                                    callbackSpec->PasswordWasSupplied,
                                    callbackSpec->PasswordUnavailable);
+        if (result.status == Status::passwordWrong && passwordIsRight) {
+            result.status = Status::damaged;
+        }
         return result;
     }
     if (callbackSpec->Cancelled) {
@@ -1217,6 +1520,62 @@ Result Archive::Test(const std::vector<std::uint32_t> &indices,
     options.testOnly = true;
     options.threadLimit = threadLimit;
     return Extract(indices, options, progress, password, nullptr, outcome);
+}
+
+Result Archive::CheckPassword(const std::string &password, const ProgressHandler &progress)
+{
+    if (!impl_->provenPassword.empty() && impl_->provenPassword == password) {
+        return {};
+    }
+
+    // An entry in a solid block costs everything before it in that block.
+    IInArchive *inArchive = impl_->link.GetArc()->Archive;
+    std::vector<std::pair<std::uint64_t, std::uint32_t>> candidates;
+    std::uint32_t currentBlock = UINT32_MAX;
+    std::uint64_t blockBytes = 0;
+    for (std::uint32_t i = 0; i < entries_.size(); i++) {
+        const EntryInfo &entry = entries_[i];
+        if (entry.isDirectory || !entry.isEncrypted || !entry.hasSize || entry.size == 0) {
+            continue;
+        }
+        std::uint64_t cost = entry.size;
+        std::uint32_t block = 0;
+        if (ReadUInt32(inArchive, i, kpidBlock, block)) {
+            blockBytes = (block == currentBlock) ? blockBytes : 0;
+            currentBlock = block;
+            // Sizes come from the archive, and only order the candidates.
+            blockBytes = (UINT64_MAX - blockBytes < cost) ? UINT64_MAX : blockBytes + cost;
+            cost = blockBytes;
+        }
+        candidates.emplace_back(cost, i);
+    }
+
+    // More than one, because the cheapest may be the damaged one, or a zip
+    // entry with a password of its own.
+    constexpr std::size_t kAttempts = 3;
+    const std::size_t attempts = std::min(candidates.size(), kAttempts);
+    std::partial_sort(candidates.begin(), candidates.begin() + static_cast<std::ptrdiff_t>(attempts),
+                      candidates.end());
+    // Cancelling works; the bytes are not part of the work being shown.
+    const ProgressHandler control ([&progress] { return progress.check(); }, nullptr);
+    const PasswordProvider provider = [&password](std::string &supplied) {
+        supplied = password;
+        return true;
+    };
+    Result result;
+    for (std::size_t n = 0; n < attempts; n++) {
+        ExtractOutcome outcome;
+        result = Test({candidates[n].second}, control, provider, outcome);
+        // Damaged is an answer too: that is only said of a password known to
+        // be right.
+        if (result.ok() || result.status == Status::damaged) {
+            return {};
+        }
+        if (result.status == Status::cancelled) {
+            return result;
+        }
+    }
+    return result;
 }
 
 }  // namespace szk

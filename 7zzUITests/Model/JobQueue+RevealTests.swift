@@ -173,8 +173,16 @@ final class JobQueueRevealTests: XCTestCase {
         // An entry failed: the archive may still hold the only copy of what
         // did not come out, so it stays.
         XCTAssertFalse(
-            queue.trashesSourceArchive(after: ArchiveOutcome(files: 9, entryErrors: [skipped])))
-        XCTAssertTrue(queue.trashesSourceArchive(after: ArchiveOutcome(files: 9)))
+            queue.trashesSourceArchive(after: ArchiveOutcome(files: 9, entryErrors: [skipped]), of: 9))
+        XCTAssertTrue(queue.trashesSourceArchive(after: ArchiveOutcome(files: 9), of: 9))
+    }
+
+    /// The archive holds the only copy of what "Skip" left out.
+    func testExtractionThatSkippedFilesKeepsTheSourceArchive() {
+        preferences.trashesArchiveAfterExtracting = true
+        preferences.overwritePolicy = .skip
+        XCTAssertFalse(queue.trashesSourceArchive(after: ArchiveOutcome(files: 8), of: 9))
+        XCTAssertTrue(queue.trashesSourceArchive(after: ArchiveOutcome(files: 9), of: 9))
     }
 
     func testFailedExtractionKeepsTheSourceArchive() async throws {

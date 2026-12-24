@@ -16,12 +16,21 @@
 #include "7zip/UI/Common/OpenArchive.h"
 
 #include "SZKArchiveCore.hpp"
+#include "SZKStatus.hpp"
 
 namespace szk {
 
 class Archive::Impl {
 public:
+    Impl() = default;
+    ~Impl() { Wipe(provenPassword); }
+    Impl(const Impl &) = delete;
+    Impl &operator=(const Impl &) = delete;
+
     CArchiveLink link;
+    /// The last password that decoded something of this archive correctly, so
+    /// that a later failure under it is known to be damage. Empty until then.
+    std::string provenPassword;
 };
 
 }  // namespace szk

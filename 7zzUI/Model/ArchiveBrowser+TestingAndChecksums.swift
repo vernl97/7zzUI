@@ -40,16 +40,13 @@ extension ArchiveBrowser {
             case .success(let report):
                 let failures = report.failures.filter(\.isPasswordProblem)
                 if !failures.isEmpty, failures.count == report.failures.count {
-                    if level.id == levels.first?.id {
-                        await discardStaleKeychainPassword(password)
-                    }
                     incorrect = true
                     guard let answer = await askPassword(for: level.title, incorrect: incorrect)
                     else { return }
                     password = answer.password
                     continue
                 }
-                remember(password, for: level)
+                if failures.isEmpty { await remember(password, for: level) }
                 do {
                     let testReport = try await TestReport.build(
                         archiveName: level.title, report: report)
@@ -64,9 +61,6 @@ extension ArchiveBrowser {
                 }
                 return
             case .failure(let error) where error.isPasswordProblem:
-                if level.id == levels.first?.id {
-                    await discardStaleKeychainPassword(password)
-                }
                 incorrect = true
                 guard let answer = await askPassword(for: level.title, incorrect: incorrect) else { return }
                 password = answer.password

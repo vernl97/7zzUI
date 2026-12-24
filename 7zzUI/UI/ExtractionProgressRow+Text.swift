@@ -33,7 +33,9 @@ extension ExtractionProgressRow {
 
     /// The engine's reason for a failure; for skips, which entries and why.
     var problemReason: String {
-        if job.state == .failed { return job.statusLine }
+        if job.state == .failed {
+            return [job.statusLine, job.skippedDetail].compactMap(\.self).joined(separator: "\n")
+        }
         return job.skippedDetail ?? job.statusLine
     }
 

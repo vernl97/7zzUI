@@ -91,8 +91,7 @@ public struct ArchivePreviewTree: Sendable {
                 var size: UInt64 = 0
                 for child in nodes[index].children {
                     count += nodes[child].fileCount
-                    let (sum, overflow) = size.addingReportingOverflow(nodes[child].totalSize)
-                    size = overflow ? UInt64.max : sum
+                    size = size.addingSaturated(nodes[child].totalSize)
                 }
                 nodes[index].fileCount = count
                 nodes[index].totalSize = size

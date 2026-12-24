@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import SevenZipCore
 import SevenZipKit
 import UniformTypeIdentifiers
 
@@ -149,10 +150,10 @@ nonisolated struct ArchiveTree: Sendable {
             var subtreeCount = 1
             for child in node.children {
                 files += child.fileCount
-                size += child.size ?? 0
+                size = size.addingSaturated(child.size ?? 0)
                 subtreeCount += child.subtreeRange.count
                 // Known only if every child reports one; a partial sum lies.
-                packed = packed.flatMap { sum in child.packedSize.map { sum + $0 } }
+                packed = packed.flatMap { sum in child.packedSize.map { sum.addingSaturated($0) } }
             }
             return (files, size, packed, subtreeCount)
         }
@@ -193,7 +194,7 @@ nonisolated struct ArchiveTree: Sendable {
                 countedFolders += node.isDirectory ? 1 : 0
                 countedFiles += node.isDirectory ? 0 : 1
                 if !node.isDirectory {
-                    countedBytes += node.size ?? 0
+                    countedBytes = countedBytes.addingSaturated(node.size ?? 0)
                     if node.packedSize == nil { hasUnpackedFile = true }
                     if !node.children.isEmpty { consistent = false }
                 }

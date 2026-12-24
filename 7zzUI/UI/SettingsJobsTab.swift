@@ -11,16 +11,8 @@ import SwiftUI
 struct SettingsJobsTab: View {
     @Bindable var preferences: Preferences
 
-    private static let concurrencyFooter: LocalizedStringKey =
-        "These limits cap how many jobs may run at once. The overall maximum covers every kind of job; extractions and compressions also have their own caps."
     private static let queueFooter: LocalizedStringKey =
-        "When on, extraction jobs wait in their own queue and are scheduled independently from compression jobs. Both queues make progress fairly, and extractions can still run alongside compressions when the overall, extraction, and compression limits allow. Extractions still count toward the overall maximum."
-    private static let threadsFooter: LocalizedStringKey =
-        "Automatic lets each operation use every active processor. Choosing a number caps threads per operation; some formats may ignore the cap."
-    private static let priorityFooter: LocalizedStringKey =
-        "Lower priorities leave more of the processor and disk to other apps. Higher ones finish sooner, but the Mac may feel slower while jobs run."
-    private static let batteryFooter: LocalizedStringKey =
-        "While on battery power, jobs use the lowest priority, overriding the configured task priority. Your configured priority returns on AC power."
+        "Waiting extractions and compressions take turns."
 
     private static let priorities: [JobPriority] = [.lowest, .low, .normal, .high, .highest]
 
@@ -41,15 +33,12 @@ struct SettingsJobsTab: View {
                     range: 1...Preferences.maxConcurrentCompressionsLimit)
             } header: {
                 Text("Concurrency")
-            } footer: {
-                Text(Self.concurrencyFooter)
             }
 
             Section {
                 Toggle("Queue extractions separately", isOn: $preferences.separateExtractionQueue)
                     .accessibilityLabel(Text("Queue extractions separately"))
                     .accessibilityHint(Text(Self.queueFooter))
-                    .help(Text(Self.queueFooter))
             } footer: {
                 Text(Self.queueFooter)
             }
@@ -63,12 +52,8 @@ struct SettingsJobsTab: View {
                 }
                 .accessibilityLabel(Text("Threads per operation"))
                 .accessibilityValue(threadsValue)
-                .accessibilityHint(Text(Self.threadsFooter))
-                .help(Text(Self.threadsFooter))
             } header: {
                 Text("Threads")
-            } footer: {
-                Text(Self.threadsFooter)
             }
 
             Section {
@@ -79,18 +64,11 @@ struct SettingsJobsTab: View {
                 }
                 .accessibilityLabel(Text("Task priority"))
                 .accessibilityValue(Text(preferences.jobPriority.localizedTitle))
-                .accessibilityHint(Text(Self.priorityFooter))
-                .help(Text(Self.priorityFooter))
 
                 Toggle("Use lowest priority on battery", isOn: $preferences.useLowestPriorityOnBattery)
                     .accessibilityLabel(Text("Use lowest priority on battery"))
-                    .accessibilityHint(Text(Self.batteryFooter))
-                    .help(Text(Self.batteryFooter))
             } header: {
                 Text("Priority")
-            } footer: {
-                Text(Self.priorityFooter)
-                Text(Self.batteryFooter)
             }
         }
         .formStyle(.grouped)
@@ -107,8 +85,7 @@ struct SettingsJobsTab: View {
             }
         }
         .accessibilityLabel(Text(title))
-        .accessibilityValue(Text("\(selection.wrappedValue) operations"))
-        .accessibilityHint(Text(Self.concurrencyFooter))
+        .accessibilityValue(Text("\(selection.wrappedValue)"))
     }
 
     private var threadsValue: Text {

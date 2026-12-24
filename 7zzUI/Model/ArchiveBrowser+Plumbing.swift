@@ -165,9 +165,19 @@ extension ArchiveBrowser {
         matchesGeneration += 1
     }
 
-    func remember(_ password: String?, for level: Level) {
+    /// Keeps a password that has just worked for the rest of the window.
+    func remember(_ password: String?, for level: Level) async {
         guard let password, let position = levels.firstIndex(where: { $0.id == level.id }) else { return }
         levels[position].password = password
+        if position == 0 { await dropSavedPassword(disprovedBy: password) }
+    }
+
+    /// The saved password is dropped only once another one has worked: being
+    /// refused may as well mean a damaged archive.
+    func dropSavedPassword(disprovedBy password: String?) async {
+        guard let password, let loaded = loadedKeychainPassword, loaded != password else { return }
+        loadedKeychainPassword = nil
+        await PasswordStore.discard(for: url)
     }
 
     /// Runs `work` as one of the browser's activities, so the window can show

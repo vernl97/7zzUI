@@ -22,11 +22,18 @@ import Foundation
 nonisolated enum ArchiveEditError: LocalizedError {
     /// The sandbox will not let us write the folder the archive is in.
     case folderNotWritable(URL)
+    /// Another app wrote to the archive since it was read.
+    case changedOnDisk(URL)
 
     var errorDescription: String? {
         switch self {
         case .folderNotWritable(let folder):
             String(localized: "7zzUI is not allowed to write into “\(folder.lastPathComponent)”.")
+        case .changedOnDisk(let url):
+            String(
+                localized:
+                    "“\(url.lastPathComponent)” was changed outside this window, so nothing was done. The window now shows the current contents."
+            )
         }
     }
 }
@@ -66,6 +73,8 @@ final class ArchiveEditor {
     private let limits: Limits
     private(set) var undoSteps: [Step] = []
     private(set) var redoSteps: [Step] = []
+    /// The archive as this editor last saw it.
+    private var stamp: FileStamp?
 
     /// `scratch` is the browser window's folder, and goes with it: an undo
     /// history outliving the window that shows it would be undo nobody can
@@ -74,6 +83,7 @@ final class ArchiveEditor {
         self.url = url
         snapshots = scratch.appending(component: "undo", directoryHint: .isDirectory)
         self.limits = limits
+        stamp = FileStamp(of: url)
         assert(
             !url.lastPathComponent.isEmpty && url.lastPathComponent != "/",
             "ArchiveEditor.init for \(url.path); an archive needs a file name to snapshot by")
@@ -88,6 +98,7 @@ final class ArchiveEditor {
         _ title: String,
         write: (URL) async throws -> ArchiveOutcome
     ) async throws -> (outcome: ArchiveOutcome, droppedSteps: [Step]) {
+        try await checkUnchanged()
         let incoming = try await temporarySibling()
         let outcome: ArchiveOutcome
         do {
@@ -102,6 +113,8 @@ final class ArchiveEditor {
         let snapshot: URL
         let snapshotBytes: UInt64
         do {
+            // Again: writing a large archive takes long enough for that.
+            try await checkUnchanged()
             (snapshot, snapshotBytes) = try await snapshotOfCurrent()
         } catch {
             await removeFile(incoming)
@@ -177,6 +190,7 @@ final class ArchiveEditor {
     private func step(back: Bool) async throws -> String? {
         let stepCount = undoSteps.count + redoSteps.count
         guard let step = back ? undoSteps.last : redoSteps.last else { return nil }
+        try await checkUnchanged()
         // The present becomes the other side's snapshot before it is replaced.
         // Checked first: if the folder is not writable there is nothing to
         // swap, and a snapshot taken beforehand would be left behind.
@@ -230,8 +244,9 @@ final class ArchiveEditor {
         guard await FolderAccess.shared.prepare(folder) else {
             throw ArchiveEditError.folderNotWritable(folder)
         }
-        let sibling =
-            folder.appending(component: ".\(url.lastPathComponent).7zzUI-\(UUID().uuidString.prefix(8))")
+        let prefix = ".\(url.lastPathComponent).7zzUI-"
+        await Self.removeLeftovers(named: prefix, in: folder)
+        let sibling = folder.appending(component: prefix + UUID().uuidString.prefix(8))
         assert(
             sibling.deletingLastPathComponent() == folder,
             "ArchiveEditor.temporarySibling; the incoming file must sit beside the archive so the swap is one rename")
@@ -239,6 +254,32 @@ final class ArchiveEditor {
             sibling != url,
             "ArchiveEditor.temporarySibling; the incoming file must never be the archive itself")
         return sibling
+    }
+
+    private func checkUnchanged() async throws {
+        let url = url
+        let now = await Task.detached(priority: .userInitiated) { FileStamp(of: url) }.value
+        guard now == stamp else { throw ArchiveEditError.changedOnDisk(url) }
+    }
+
+    /// Half-written archives an edit left behind when the app was killed under
+    /// it. Only old ones: another window may be writing one right now.
+    nonisolated static func removeLeftovers(
+        named prefix: String, in folder: URL, olderThan age: TimeInterval = 24 * 60 * 60
+    ) async {
+        await Task.detached(priority: .utility) {
+            let limit = Date.now.addingTimeInterval(-age)
+            let names =
+                (try? FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))) ?? []
+            for name in names where name.hasPrefix(prefix) && name.count == prefix.count + 8 {
+                let file = folder.appending(component: name)
+                let values = try? file.resourceValues(forKeys: [.contentModificationDateKey, .isRegularFileKey])
+                guard values?.isRegularFile == true, let modified = values?.contentModificationDate,
+                    modified < limit
+                else { continue }
+                try? FileManager.default.removeItem(at: file)
+            }
+        }.value
     }
 
     private func snapshotOfCurrent() async throws -> (url: URL, bytes: UInt64) {
@@ -293,6 +334,7 @@ final class ArchiveEditor {
         try await Task.detached(priority: .userInitiated) {
             _ = try FileManager.default.replaceItemAt(destination, withItemAt: incoming)
         }.value
+        stamp = FileStamp(of: url)
     }
 
     private func clear(_ steps: inout [Step]) {

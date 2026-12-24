@@ -259,6 +259,32 @@ final class ArchiveExtractionTests: XCTestCase {
             // The dangerous link was refused: that is the expected outcome.
         }
     }
+
+    // MARK: - Partial failures
+
+    func testAPartlyDamagedArchiveSaysWhatItLost() async throws {
+        let box = fixtures.path("parts")
+        try FileManager.default.createDirectory(at: box, withIntermediateDirectories: true)
+        for name in ["a", "b", "c"] {
+            try Data(repeating: UInt8(name.utf8.first!), count: 4096).write(to: box.appending(component: name))
+        }
+        let url = fixtures.path("parts.zip")
+        try await Archive.create(at: url, from: [box], format: "zip", level: .store)
+        var bytes = try Data(contentsOf: url)
+        let middle = try XCTUnwrap(bytes.range(of: Data(repeating: UInt8(ascii: "b"), count: 64)))
+        bytes[middle.lowerBound + 32] ^= 0xFF
+        try bytes.write(to: url)
+
+        do {
+            _ = try await Archive.open(url).extract(to: fixtures.path("parts-out"))
+            XCTFail("expected a failure")
+        } catch {
+            XCTAssertEqual(error.sevenZipCode, .damaged)
+            let outcome = try XCTUnwrap(error.partialOutcome)
+            XCTAssertEqual(outcome.files, 2)
+            XCTAssertEqual(outcome.entryErrors.count, 1)
+        }
+    }
 }
 
 /// Progress arrives on the archive's queue; collect it behind a lock.

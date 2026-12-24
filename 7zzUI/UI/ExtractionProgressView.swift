@@ -16,6 +16,7 @@ import UniformTypeIdentifiers
 struct ExtractionProgressView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @State private var confirmsCancelAll = false
 
     var body: some View {
         @Bindable var model = model
@@ -66,13 +67,24 @@ struct ExtractionProgressView: View {
         .background {
             // Esc, which the Finder's window has no button for either.
             Button("Cancel All") {
-                if isActive { model.cancelProgressJobs() } else { dismiss() }
+                if jobs.count(where: { !$0.isFinished }) > 1 {
+                    confirmsCancelAll = true
+                } else if isActive {
+                    model.cancelProgressJobs()
+                } else {
+                    dismiss()
+                }
             }
             .keyboardShortcut(.cancelAction)
             .accessibilityIdentifier(AccessibilityID.Progress.cancelAllButton)
             .focusable(false)
             .opacity(0)
             .accessibilityHidden(true)
+        }
+        // One stray key must not end every job in the list.
+        .confirmationDialog("Cancel all jobs?", isPresented: $confirmsCancelAll) {
+            Button("Cancel All", role: .destructive) { model.cancelProgressJobs() }
+            Button("Keep Going", role: .cancel) {}
         }
         // Queued prompts appear here one after another as each finishes.
         .sheet(item: $model.progressPasswordPrompt) { PasswordSheet(prompt: $0) }

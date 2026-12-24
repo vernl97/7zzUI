@@ -162,4 +162,40 @@ final class CompressionDraftTests: XCTestCase {
             draft.output.deletingLastPathComponent().path(percentEncoded: false),
             fixtures.tree.path(percentEncoded: false) + "/")
     }
+
+    func testABareNameGetsTheFormatsExtension() {
+        let draft = CompressionDraft(sources: [fixtures.tree], preferences: Preferences())
+        draft.formatName = "7z"
+        XCTAssertEqual(draft.completedFileName("backup"), "backup.7z")
+        XCTAssertEqual(draft.completedFileName("backup.7z"), "backup.7z")
+        XCTAssertEqual(draft.completedFileName("v1.2"), "v1.2.7z")
+    }
+
+    /// Replacing was confirmed for the name as typed, not for the completed one.
+    func testACompletedNameNeverReplacesAFile() {
+        let draft = CompressionDraft(sources: [fixtures.tree], preferences: Preferences())
+        draft.formatName = "7z"
+        draft.accept(fixtures.path("backup"), exists: true)
+        XCTAssertEqual(draft.output.lastPathComponent, "backup.7z")
+        XCTAssertFalse(draft.replacesExisting)
+        draft.accept(fixtures.path("backup.7z"), exists: true)
+        XCTAssertTrue(draft.replacesExisting)
+    }
+
+    func testAMistypedPasswordOrVolumeSizeIsAProblem() {
+        let draft = CompressionDraft(sources: [fixtures.tree], preferences: Preferences())
+        draft.formatName = "zip"
+        XCTAssertNil(draft.problem)
+        draft.password = "secret"
+        XCTAssertNotNil(draft.problem, "not confirmed yet")
+        draft.passwordConfirmation = "secret"
+        XCTAssertNil(draft.problem)
+        draft.password = "sécret"
+        draft.showsPassword = true
+        XCTAssertNotNil(draft.problem, "zip cannot take an accent")
+        draft.formatName = "7z"
+        XCTAssertNil(draft.problem)
+        draft.hasInvalidVolumeSize = true
+        XCTAssertNotNil(draft.problem)
+    }
 }

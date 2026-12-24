@@ -56,7 +56,7 @@ struct ChecksumTable: View {
                     object: ChecksumModel.text(
                         of: HashReport(
                             methods: report.methods, items: rows, dataSums: [], files: UInt64(rows.count),
-                            bytes: rows.reduce(0) { $0 + $1.size }, failures: [])) as NSString)
+                            bytes: rows.reduce(0) { $0.addingSaturated($1.size) }, failures: [])) as NSString)
             ]
         }
         .contextMenu(forSelectionType: HashReport.Item.ID.self) { ids in

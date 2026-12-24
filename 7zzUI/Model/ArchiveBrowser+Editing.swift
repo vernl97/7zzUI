@@ -144,7 +144,6 @@ extension ArchiveBrowser {
                 let level = self.levels.first
             else { return }
             var password = initial ?? level.password
-            var incorrect = false
             while true {
                 let activity = BrowserActivity(title: title)
                 let attempt = password
@@ -156,6 +155,7 @@ extension ArchiveBrowser {
                     }
                 switch result {
                 case .success(let applied):
+                    await self.dropSavedPassword(disprovedBy: password)
                     await self.reopen(password: password)
                     self.forgetHistory(of: applied.droppedSteps)
                     if let step = editor.undoSteps.last { self.registerHistory(step, back: true) }
@@ -173,11 +173,13 @@ extension ArchiveBrowser {
                         self.problem = ArchiveEditError.folderNotWritable(folder).localizedDescription
                         return
                     }
+                case .failure(ArchiveEditError.changedOnDisk):
+                    await self.reloadAfterOutsideChange()
+                    return
                 case .failure(let error) where error.isPasswordProblem:
-                    guard let answer = await self.askPassword(for: level.title, incorrect: incorrect)
+                    guard let answer = await self.askPassword(for: level.title, incorrect: password != nil)
                     else { return }
                     password = answer.password
-                    incorrect = true
                 case .failure(let error) where error is CancellationError || error.sevenZipCode == .cancelled:
                     return
                 case .failure(let error):
@@ -205,6 +207,8 @@ extension ArchiveBrowser {
             switch result {
             case .success:
                 await self.reopen(password: self.levels.first?.password)
+            case .failure(ArchiveEditError.changedOnDisk):
+                await self.reloadAfterOutsideChange()
             case .failure(let error):
                 self.problem =
                     back
@@ -244,6 +248,20 @@ extension ArchiveBrowser {
         guard let undoManager, undoManager.groupingLevel == 0 else { return }
         for target in forgottenMenuTargets { undoManager.removeAllActions(withTarget: target) }
         forgottenMenuTargets = []
+    }
+
+    /// Something else wrote to the archive while it was open here. An edit of
+    /// the old contents, or an undo to them, would silently throw that away:
+    /// show what is there now, and let the person decide again.
+    private func reloadAfterOutsideChange() async {
+        if let editor {
+            forgetHistory(of: editor.undoSteps + editor.redoSteps)
+            editor.discardHistory()
+        }
+        let changed = ArchiveEditor(url: url, scratch: scratch, limits: editorLimits)
+        await reopen(password: levels.first?.password)
+        editor = changed
+        problem = ArchiveEditError.changedOnDisk(url).localizedDescription
     }
 
     /// Reads the archive again after the file under it changed. The stack

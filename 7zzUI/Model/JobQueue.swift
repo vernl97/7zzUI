@@ -28,6 +28,13 @@ protocol JobInteraction: AnyObject {
     /// Presents an open panel and records the grant. `nil` means the user
     /// backed out.
     func askWritableFolder(message: String, suggesting: URL?) async -> URL?
+    /// Copies out of an archive that another app changed and that are about to
+    /// be deleted: offers to save them somewhere.
+    func offerToKeep(_ files: [URL], archiveName: String) async
+}
+
+extension JobInteraction {
+    func offerToKeep(_ files: [URL], archiveName: String) async {}
 }
 
 @MainActor @Observable
@@ -110,6 +117,11 @@ final class JobQueue {
         onEnqueue?(new)
         pumpIfNeeded()
         return new
+    }
+
+    /// Takes finished jobs off the list and stops the others.
+    func remove(_ job: Job) {
+        if job.isFinished { jobs.removeAll { $0 === job } } else { job.cancel() }
     }
 
     func clearFinished() {

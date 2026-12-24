@@ -34,11 +34,18 @@ final class CompressionDraft: Identifiable {
         }
     }
     var password = ""
+    /// Typed a second time, unless the first can be read on screen: a slip in
+    /// a hidden password locks the archive for good.
+    var passwordConfirmation = ""
+    var showsPassword = false
+    var zipEncryption: ZipEncryption = .aes256
     /// Saves the password to the Keychain once the archive is built.
     var rememberPassword = false
     var encryptsHeader = false
     /// Bytes per volume; 0 for one file.
     var volumeSize: UInt64 = 0
+    /// What was typed as a volume size is not one.
+    var hasInvalidVolumeSize = false
     /// Set when the save panel confirmed replacing the file at `output`.
     var replacesExisting = false
 
@@ -172,6 +179,7 @@ final class CompressionDraft: Identifiable {
         if isProposed { proposedName = output.lastPathComponent }
         if !supportsPassword {
             password = ""
+            passwordConfirmation = ""
             rememberPassword = false
         }
         if !supportsHeaderEncryption { encryptsHeader = false }
@@ -202,6 +210,52 @@ final class CompressionDraft: Identifiable {
         }
     }
 
+    // MARK: Leaving the panel
+
+    /// `name` with the format's extension added when it has none the format
+    /// goes by: `backup` becomes `backup.7z`, `book.epub` stays for a zip.
+    func completedFileName(_ name: String) -> String {
+        let known = SevenZip.format(named: formatName)?.fileExtensions ?? []
+        let typed = (name as NSString).pathExtension.lowercased()
+        if !typed.isEmpty, known.contains(where: { $0.lowercased() == typed }) { return name }
+        var stem = Substring(name)
+        while stem.hasSuffix("."), stem.count > 1 { stem.removeLast() }
+        return "\(stem).\(Self.fileExtension(for: formatName))"
+    }
+
+    /// Takes the save panel's answer. The panel completes the name itself and
+    /// then asks before replacing a file; should a bare name still arrive, the
+    /// question was about another file, and a taken name steps aside instead.
+    func accept(_ chosen: URL, exists: Bool) {
+        let name = completedFileName(chosen.lastPathComponent)
+        let isAsChosen = name == chosen.lastPathComponent
+        output = isAsChosen ? chosen : chosen.deletingLastPathComponent().appending(component: name)
+        replacesExisting = isAsChosen && exists
+    }
+
+    var passwordsDiffer: Bool {
+        supportsPassword && !password.isEmpty && !showsPassword && passwordConfirmation != password
+    }
+
+    /// Why this cannot be compressed as it stands, or `nil` when it can.
+    var problem: String? {
+        if hasInvalidVolumeSize {
+            return String(localized: "The volume size is not valid. Enter a size greater than zero.")
+        }
+        if passwordsDiffer {
+            return String(localized: "The passwords do not match. Type the same password in both fields.")
+        }
+        if formatName == "zip", !Self.zipAccepts(password) {
+            return SZKError(.passwordUnsupported).archiveDescription + "."
+        }
+        return nil
+    }
+
+    /// The zip format's own limits, as the engine applies them.
+    static func zipAccepts(_ password: String) -> Bool {
+        password.utf8.count <= 99 && password.utf8.allSatisfy { (0x20..<0x7F).contains($0) }
+    }
+
     var request: CompressionRequest {
         CompressionRequest(
             sources: sources,
@@ -209,6 +263,7 @@ final class CompressionDraft: Identifiable {
             formatName: formatName,
             profile: profile,
             password: password.isEmpty ? nil : password,
+            zipEncryption: zipEncryption,
             remembersPassword: rememberPassword && supportsPassword && !password.isEmpty,
             encryptsHeader: encryptsHeader && supportsHeaderEncryption,
             volumeSize: volumeSize,

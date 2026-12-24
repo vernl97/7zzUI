@@ -44,6 +44,50 @@ final class ArchiveEditorTests: XCTestCase {
         try await super.tearDown()
     }
 
+    // MARK: - Changes from outside
+
+    func testAnArchiveChangedOutsideIsReloadedNotOverwritten() async throws {
+        let url = try await make("tree.7z")
+        let browser = try await open(url)
+        await browser.delete([try node(browser, "tree/blob.bin").id])
+
+        let other = fixtures.path("other.txt")
+        try Data("other".utf8).write(to: other)
+        try FileManager.default.removeItem(at: url)
+        try await Archive.create(at: url, from: [other])
+
+        await browser.undo()
+        XCTAssertNotNil(browser.problem)
+        XCTAssertFalse(browser.canUndo)
+        let kept = try await paths(in: url)
+        XCTAssertEqual(kept, ["other.txt"])
+        XCTAssertEqual(browser.roots.map(\.name), ["other.txt"])
+
+        browser.problem = nil
+        await browser.rename(try node(browser, "other.txt"), to: "new.txt")
+        XCTAssertNil(browser.problem)
+        let renamed = try await paths(in: url)
+        XCTAssertEqual(renamed, ["new.txt"])
+        browser.close()
+    }
+
+    func testOnlyOldLeftoversAreRemoved() async throws {
+        let folder = fixtures.path("leftovers")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let prefix = ".a.7z.7zzUI-"
+        for name in [prefix + "00000000", prefix + "11111111", "a.7z"] {
+            try Data().write(to: folder.appending(component: name))
+        }
+        for name in [prefix + "00000000", "a.7z"] {
+            try FileManager.default.setAttributes(
+                [.modificationDate: Date.now.addingTimeInterval(-3 * 24 * 60 * 60)],
+                ofItemAtPath: folder.appending(component: name).path)
+        }
+        await ArchiveEditor.removeLeftovers(named: prefix, in: folder)
+        XCTAssertEqual(
+            Set(try FileManager.default.contentsOfDirectory(atPath: folder.path)), [prefix + "11111111", "a.7z"])
+    }
+
     // MARK: - Delete
 
     func testDeletingAFileLeavesEverythingElseIntact() async throws {

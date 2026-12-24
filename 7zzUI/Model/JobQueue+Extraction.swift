@@ -46,7 +46,6 @@ extension JobQueue {
                     archiveURL, password: provider(password), qos: job.operationQoS)
                 break
             } catch  where error.isPasswordProblem {
-                await discardStale(loaded, ifStill: password, for: archiveURL)
                 guard
                     let answer = await askPassword(
                         for: archiveURL, job: job,
@@ -101,16 +100,16 @@ extension JobQueue {
                         pauseGate: job.pauseGate,
                         onProgress: progressSink(job))
                 }
-                if remember, let password { await PasswordStore.store(password, for: archiveURL) }
+                await settleKeychain(
+                    worked: password, remember: remember, loaded: loaded, for: archiveURL)
                 // While the security scope is still open: the archive is the
                 // resource, and moving it after `defer` ran may be denied.
-                if trashesSourceArchive(after: outcome) {
+                if trashesSourceArchive(after: outcome, of: archive.entries.count { !$0.isDirectory }) {
                     await trashSourceArchiveIfPresent(
                         archiveURL, volumes: archive.additionalVolumeURLs)
                 }
                 return (outcome, target.result)
             } catch  where error.isPasswordProblem {
-                await discardStale(loaded, ifStill: password, for: archiveURL)
                 // Only "incorrect" when a password was actually tried: an
                 // archive without encrypted headers fails the first time
                 // with none, and that is a plain request.
@@ -127,9 +126,11 @@ extension JobQueue {
     /// Whether the archive an extraction just read should now go to the Trash.
     /// Only a clean run counts: an entry that failed may be the only copy of
     /// something the archive still holds, and moving the archive away would
-    /// take that with it.
-    func trashesSourceArchive(after outcome: ArchiveOutcome) -> Bool {
-        preferences.trashesArchiveAfterExtracting && outcome.entryErrors.isEmpty
+    /// take that with it. So does one left out because the folder already had
+    /// a file of that name: "Skip" is no failure, and the engine does not say.
+    func trashesSourceArchive(after outcome: ArchiveOutcome, of fileCount: Int) -> Bool {
+        guard preferences.trashesArchiveAfterExtracting, outcome.entryErrors.isEmpty else { return false }
+        return preferences.overwritePolicy != .skip || outcome.files >= UInt64(fileCount)
     }
 
     /// One job at a time per archive, so two jobs finishing an extraction of

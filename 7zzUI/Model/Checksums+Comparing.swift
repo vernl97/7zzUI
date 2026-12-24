@@ -57,12 +57,22 @@ extension ChecksumModel {
 
     /// The pasted checksum without the decoration it tends to come with:
     /// spaces, a `sha256:` prefix, a trailing file name as `shasum` prints,
-    /// or a leading one as `md5` and `shasum --tag` do.
+    /// a leading one as `md5`, `openssl` and `shasum --tag` do, or the digits
+    /// in groups.
     nonisolated static func normalized(_ checksum: String) -> String {
         var text = checksum.trimmingCharacters(in: .whitespacesAndNewlines)
-        // `MD5 (disk.iso) = d41d…`. The last one: the name may hold its own.
-        if let tag = text.range(of: ") = ", options: .backwards) {
-            text = String(text[tag.upperBound...])
+        // `MD5 (disk.iso) = d41d…`, `SHA2-256(disk.iso)= …`, `SHA-256 = …`.
+        // Up to the last `) =`: the name may hold its own.
+        if let tag = text.prefixMatch(of: #/[A-Za-z0-9\-\/]+\s*(\(.*\))?\s*=\s*/#) {
+            text = String(text[tag.range.upperBound...])
+        } else if let label = text.prefixMatch(of: #/[A-Za-z0-9\-\/]+:\s+/#) {
+            text = String(text[label.range.upperBound...])
+        }
+        let groups = text.split { $0.isWhitespace || $0 == ":" }
+        if groups.count >= 4, let length = groups.first?.count,
+            groups.allSatisfy({ $0.count == length && $0.allSatisfy(\.isHexDigit) })
+        {
+            return groups.joined().lowercased()
         }
         if let first = text.split(whereSeparator: \.isWhitespace).first { text = String(first) }
         if let colon = text.lastIndex(of: ":") { text = String(text[text.index(after: colon)...]) }

@@ -12,6 +12,8 @@ struct TarEntry {
     let name: String
     let data: Data
     var isDirectory = false
+    /// Where a symbolic link leads; it has no data then.
+    var symbolicLink: String?
 }
 
 func makeTar(_ entries: [TarEntry]) -> Data {
@@ -28,6 +30,11 @@ func makeTar(_ entries: [TarEntry]) -> Data {
         putOctal(0, width: 12, at: 136, in: &header)
         for offset in 148..<156 { header[offset] = 0x20 }
         header[156] = entry.isDirectory ? 0x35 : 0x30
+        if let target = entry.symbolicLink {
+            precondition(target.utf8.count < 100 && entry.data.isEmpty)
+            header[156] = 0x32
+            header.replaceSubrange(157..<(157 + target.utf8.count), with: Array(target.utf8))
+        }
         let magic = Array("ustar\0".utf8)
         header.replaceSubrange(257..<(257 + magic.count), with: magic)
         header.replaceSubrange(263..<265, with: [0x30, 0x30])

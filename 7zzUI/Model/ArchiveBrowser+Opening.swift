@@ -31,7 +31,12 @@ extension ArchiveBrowser {
         while true {
             do {
                 let archive = try await Archive.open(url, password: provider(password))
-                if remember, let password { await PasswordStore.store(password, for: url) }
+                if remember, let password {
+                    await PasswordStore.store(password, for: url)
+                    loadedKeychainPassword = password
+                } else if archive.hasEncryptedHeader {
+                    await dropSavedPassword(disprovedBy: password)
+                }
                 // Kept for encrypted entries too, not just an encrypted
                 // header: otherwise a remembered zip password was read and
                 // dropped, and every extract or preview asked again. Not
@@ -50,9 +55,6 @@ extension ArchiveBrowser {
                 if editor == nil { editor = ArchiveEditor(url: url, scratch: scratch, limits: editorLimits) }
                 break
             } catch  where error.isPasswordProblem {
-                // A saved password the archive refused is stale; drop it so
-                // it does not fail again on every open.
-                await discardStaleKeychainPassword(password)
                 guard
                     let answer = await askPassword(
                         for: url.lastPathComponent, incorrect: incorrect,

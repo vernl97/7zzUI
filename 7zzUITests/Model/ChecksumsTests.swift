@@ -145,4 +145,16 @@ final class ChecksumsTests: XCTestCase {
         XCTAssertEqual(try summary(files: 1), String(localized: "The file is intact (\(Display.bytes(1)))."))
         XCTAssertNotEqual(try summary(files: 2), String(localized: "The file is intact (\(Display.bytes(2)))."))
     }
+
+    func testAChecksumIsReadInEveryUsualNotation() {
+        let sha = "1314722d0d80cc674db6626bcaa2f2cd7fc3822fd4103cd16fdd3d6d747b55fc"
+        let grouped = stride(from: 0, to: 64, by: 8).map { String(sha.dropFirst($0).prefix(8)) }
+        for text in [
+            "SHA2-256(disk.iso)= \(sha)", "SHA256(a (1) = b.iso)= \(sha)", "SHA256: \(sha)",
+            "SHA-256 = \(sha)", "sha256:\(sha)", "\(sha)  disk.iso", "\(sha) *cafe",
+            grouped.joined(separator: " "), grouped.joined(separator: ":").uppercased(),
+        ] {
+            XCTAssertEqual(ChecksumModel.normalized(text), sha, text)
+        }
+    }
 }

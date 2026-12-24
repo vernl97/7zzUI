@@ -1,6 +1,328 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "7zzUI asks when it needs one." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7zzUI fragt, wenn es einen braucht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7zzUI pregunta cuando necesita una."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7zzUI demande quand il en a besoin."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7zzUI chiede quando ne serve una."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7zzUI vraagt het als er een nodig is."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7zzUI zapyta, gdy będzie jakiegoś potrzebować."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O 7zzUI pergunta quando precisar de uma."
+          }
+        }
+      }
+    },
+    "a link that points outside the folder was blocked" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ein Link, der aus dem Ordner hinausführt, wurde blockiert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "se ha bloqueado un enlace que apunta fuera de la carpeta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un lien pointant hors du dossier a été bloqué"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un link che punta fuori dalla cartella è stato bloccato"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "een koppeling die buiten de map wijst, is geblokkeerd"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "zablokowano dowiązanie prowadzące poza folder"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "foi bloqueada uma ligação que aponta para fora da pasta"
+          }
+        }
+      }
+    },
+    "Add to 7z Archive and Add to Zip Archive use your last preset, without a password." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Zum 7z-Archiv hinzufügen“ und „Zum Zip-Archiv hinzufügen“ verwenden deine letzte Voreinstellung, ohne Passwort."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Añadir al archivo 7z» y «Añadir al archivo zip» usan tu último preajuste, sin contraseña."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Ajouter à l’archive 7z » et « Ajouter à l’archive zip » utilisent votre dernier préréglage, sans mot de passe."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Aggiungi all’archivio 7z” e “Aggiungi all’archivio zip” usano l’ultimo preset, senza password."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘Toevoegen aan 7z-archief’ en ‘Toevoegen aan zip-archief’ gebruiken je laatste voorinstelling, zonder wachtwoord."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Dodaj do archiwum 7z” i „Dodaj do archiwum zip” używają ostatniego ustawienia, bez hasła."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Adicionar ao arquivo 7z» e «Adicionar ao arquivo zip» usam a sua última predefinição, sem palavra-passe."
+          }
+        }
+      }
+    },
+    "Allow your home folder once, and 7zzUI can write anywhere inside it without asking again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erlaube deinen Benutzerordner einmal, dann kann 7zzUI überall darin schreiben, ohne erneut zu fragen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permite tu carpeta de inicio una vez y 7zzUI podrá escribir en cualquier lugar dentro de ella sin volver a preguntar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorisez votre dossier de départ une fois, et 7zzUI pourra écrire partout à l’intérieur sans redemander."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorizza una volta la tua cartella Inizio e 7zzUI potrà scrivere ovunque al suo interno senza chiedere di nuovo."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sta je thuismap één keer toe, dan kan 7zzUI er overal in schrijven zonder het opnieuw te vragen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zezwól raz na katalog domowy, a 7zzUI będzie mógł zapisywać wszędzie w jego wnętrzu bez ponownego pytania."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorize uma vez a sua pasta pessoal e o 7zzUI poderá escrever em qualquer lugar dentro dela sem voltar a perguntar."
+          }
+        }
+      }
+    },
+    "Cancel all jobs?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Vorgänge abbrechen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cancelar todas las tareas?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuler toutes les tâches ?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annullare tutte le operazioni?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle taken annuleren?"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anulować wszystkie zadania?"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar todas as tarefas?"
+          }
+        }
+      }
+    },
+    "Choose where to save the changed files." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle, wo die geänderten Dateien gesichert werden sollen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige dónde guardar los archivos modificados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez où enregistrer les fichiers modifiés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli dove salvare i file modificati."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies waar je de gewijzigde bestanden wilt bewaren."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz, gdzie zachować zmienione pliki."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha onde guardar os ficheiros alterados."
+          }
+        }
+      }
+    },
+    "Discard Changes" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Änderungen verwerfen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descartar cambios"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignorer les modifications"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignora modifiche"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wijzigingen verwijderen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odrzuć zmiany"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descartar alterações"
+          }
+        }
+      }
+    },
     "Dock icon" : {
       "localizations" : {
         "de" : {
@@ -93,6 +415,52 @@
         }
       }
     },
+    "Encryption:" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verschlüsselung:"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cifrado:"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiffrement :"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cifratura:"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versleuteling:"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Szyfrowanie:"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cifragem:"
+          }
+        }
+      }
+    },
     "Only if configuration windows are open" : {
       "localizations" : {
         "de" : {
@@ -181,144 +549,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nunca"
-          }
-        }
-      }
-    },
-    "The Dock icon is always shown." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Dock-Symbol wird immer angezeigt."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El icono del Dock se muestra siempre."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’icône du Dock est toujours affichée."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’icona del Dock viene sempre mostrata."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Het Dock-pictogram wordt altijd weergegeven."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ikona Docka jest zawsze widoczna."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O ícone do Dock é sempre mostrado."
-          }
-        }
-      }
-    },
-    "The Dock icon stays hidden during normal use and appears while a configuration window, such as Settings or 7-Zip Engine, is open." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Dock-Symbol bleibt im normalen Gebrauch verborgen und erscheint, während ein Konfigurationsfenster wie Einstellungen oder 7-Zip-Engine geöffnet ist."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El icono del Dock permanece oculto durante el uso normal y aparece mientras una ventana de configuración, como Ajustes o el Motor de 7-Zip, está abierta."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’icône du Dock reste masquée pendant l’usage normal et apparaît lorsqu’une fenêtre de configuration, comme Réglages ou Moteur 7-Zip, est ouverte."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’icona del Dock rimane nascosta durante il normale utilizzo e appare mentre è aperta una finestra di configurazione, come Impostazioni o Motore 7-Zip."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Het Dock-pictogram blijft verborgen tijdens normaal gebruik en verschijnt terwijl een configuratievenster, zoals Instellingen of de 7-Zip-engine, is geopend."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ikona Docka pozostaje ukryta podczas normalnego użytkowania i pojawia się, gdy otwarte jest okno konfiguracji, na przykład Ustawienia lub Silnik 7-Zip."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O ícone do Dock fica oculto durante a utilização normal e aparece enquanto uma janela de configuração, como Definições ou Motor 7-Zip, estiver aberta."
-          }
-        }
-      }
-    },
-    "The Dock icon is never shown. Progress and other windows still appear." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Dock-Symbol wird nie angezeigt. Fortschritt und andere Fenster erscheinen weiterhin."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El icono del Dock nunca se muestra. El progreso y otras ventanas siguen apareciendo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’icône du Dock n’est jamais affichée. La progression et les autres fenêtres continuent d’apparaître."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’icona del Dock non viene mai mostrata. L’avanzamento e le altre finestre continuano ad apparire."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Het Dock-pictogram wordt nooit weergegeven. Voortgang en andere vensters blijven verschijnen."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ikona Docka nigdy się nie pojawia. Postęp i inne okna nadal się pojawiają."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O ícone do Dock nunca é mostrado. O progresso e outras janelas continuam a aparecer."
           }
         }
       }
@@ -503,6 +733,1202 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : ", ligação simbólica"
+          }
+        }
+      }
+    },
+    "Always allowed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immer erlaubt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siempre permitida"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toujours autorisé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sempre autorizzata"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altijd toegestaan"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zawsze dozwolony"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sempre autorizada"
+          }
+        }
+      }
+    },
+    "Choose a folder 7zzUI may use without asking, including everything inside it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle einen Ordner, den 7zzUI samt Inhalt ohne Nachfrage verwenden darf."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige una carpeta que 7zzUI pueda usar sin preguntar, con todo lo que contiene."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez un dossier que 7zzUI peut utiliser sans demander, avec tout ce qu’il contient."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli una cartella che 7zzUI può usare senza chiedere, con tutto ciò che contiene."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies een map die 7zzUI zonder te vragen mag gebruiken, met alles erin."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz katalog, którego 7zzUI może używać bez pytania, wraz z całą zawartością."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha uma pasta que o 7zzUI pode usar sem perguntar, com tudo o que contém."
+          }
+        }
+      }
+    },
+    "Choose your home folder to let 7zzUI write anywhere inside it, including Desktop, Documents and Downloads." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle deinen Benutzerordner, damit 7zzUI überall darin schreiben kann, auch in Schreibtisch, Dokumente und Downloads."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige tu carpeta de inicio para que 7zzUI pueda escribir en cualquier lugar dentro de ella, incluidos Escritorio, Documentos y Descargas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez votre dossier de départ pour que 7zzUI puisse écrire partout à l’intérieur, y compris dans Bureau, Documents et Téléchargements."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli la tua cartella Inizio affinché 7zzUI possa scrivere ovunque al suo interno, comprese Scrivania, Documenti e Download."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies je thuismap zodat 7zzUI er overal in kan schrijven, ook in Bureaublad, Documenten en Downloads."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz katalog domowy, aby 7zzUI mógł zapisywać wszędzie w jego wnętrzu, także w katalogach Pulpit, Dokumenty i Pobrane."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha a sua pasta pessoal para que o 7zzUI possa escrever em qualquer lugar dentro dela, incluindo Área de Trabalho, Documentos e Descargas."
+          }
+        }
+      }
+    },
+    "Common archives like .zip, .7z and .rar will open here when you double-click them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gängige Archive wie .zip, .7z und .rar werden per Doppelklick hier geöffnet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los archivos comprimidos habituales, como .zip, .7z y .rar, se abrirán aquí al hacer doble clic."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les archives courantes comme .zip, .7z et .rar s’ouvriront ici d’un double-clic."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gli archivi comuni come .zip, .7z e .rar si apriranno qui con un doppio clic."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gangbare archieven zoals .zip, .7z en .rar worden hier geopend als je erop dubbelklikt."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Popularne archiwa, takie jak .zip, .7z i .rar, będą otwierane tutaj po dwukrotnym kliknięciu."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os arquivos comuns, como .zip, .7z e .rar, abrem aqui com um duplo clique."
+          }
+        }
+      }
+    },
+    "External drives need their own permission." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Externe Laufwerke brauchen eine eigene Erlaubnis."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las unidades externas necesitan su propio permiso."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les disques externes ont besoin de leur propre autorisation."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le unità esterne richiedono un’autorizzazione propria."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Externe schijven hebben eigen toestemming nodig."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dyski zewnętrzne wymagają osobnego zezwolenia."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As unidades externas precisam da sua própria autorização."
+          }
+        }
+      }
+    },
+    "If the Finder shows 7zzUI's icon on volumes in the sidebar, turn off external volumes." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt der Finder in der Seitenleiste das Symbol von 7zzUI bei Volumes, schalte externe Volumes aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si el Finder muestra el icono de 7zzUI en los volúmenes de la barra lateral, desactiva los volúmenes externos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si le Finder affiche l’icône de 7zzUI sur des volumes dans la barre latérale, désactivez les volumes externes."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se il Finder mostra l’icona di 7zzUI sui volumi nella barra laterale, disattiva i volumi esterni."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toont de Finder het pictogram van 7zzUI bij volumes in de zijbalk, zet externe volumes dan uit."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeśli Finder pokazuje ikonę 7zzUI przy woluminach na pasku bocznym, wyłącz woluminy zewnętrzne."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se o Finder mostrar o ícone do 7zzUI nos volumes da barra lateral, desative os volumes externos."
+          }
+        }
+      }
+    },
+    "Includes everything inside it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einschließlich allem darin"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incluye todo lo que contiene"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inclut tout ce qu’il contient"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Include tutto ciò che contiene"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inclusief alles erin"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obejmuje całą zawartość"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inclui tudo o que contém"
+          }
+        }
+      }
+    },
+    "macOS checks the extracted files like any other download." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS prüft die entpackten Dateien wie jeden anderen Download."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS comprueba los archivos extraídos como cualquier otra descarga."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS vérifie les fichiers extraits comme tout autre téléchargement."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS controlla i file estratti come qualsiasi altro download."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS controleert de uitgepakte bestanden zoals elke andere download."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS sprawdza rozpakowane pliki tak jak każde inne pobrane pliki."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O macOS verifica os ficheiros extraídos como qualquer outra descarga."
+          }
+        }
+      }
+    },
+    "Menu missing? Turn it on in Permissions." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menü fehlt? Aktiviere es unter „Berechtigungen“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Falta el menú? Actívalo en Permisos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menu absent ? Activez-le dans Autorisations."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manca il menu? Attivalo in Permessi."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ontbreekt het menu? Zet het aan onder Toegangsrechten."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brak menu? Włącz je w Uprawnieniach."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta o menu? Ative-o em Permissões."
+          }
+        }
+      }
+    },
+    "Moved, deleted or no longer allowed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewegt, gelöscht oder nicht mehr erlaubt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Movida, eliminada o ya no permitida"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déplacé, supprimé ou plus autorisé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spostata, eliminata o non più autorizzata"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verplaatst, verwijderd of niet meer toegestaan"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przeniesiony, usunięty lub już niedozwolony"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Movida, eliminada ou já não autorizada"
+          }
+        }
+      }
+    },
+    "Right-click files to extract, open, test or compress them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klicke mit der rechten Maustaste auf Dateien, um sie zu entpacken, zu öffnen, zu testen oder zu komprimieren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic derecho en los archivos para extraerlos, abrirlos, probarlos o comprimirlos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faites un clic droit sur des fichiers pour les extraire, les ouvrir, les tester ou les compresser."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fai clic destro sui file per estrarli, aprirli, verificarli o comprimerli."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klik met de rechtermuisknop op bestanden om ze uit te pakken, te openen, te testen of te comprimeren."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kliknij pliki prawym przyciskiem, aby je rozpakować, otworzyć, przetestować lub skompresować."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clique com o botão direito em ficheiros para os extrair, abrir, testar ou comprimir."
+          }
+        }
+      }
+    },
+    "Save a Copy…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopie sichern …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar una copia…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer une copie…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salva una copia…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewaar een kopie…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zachowaj kopię…"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar uma cópia…"
+          }
+        }
+      }
+    },
+    "The changes are not in “%@” and will be lost unless you save a copy." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Änderungen sind nicht in „%@“ enthalten und gehen verloren, wenn du keine Kopie sicherst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los cambios no están en “%@” y se perderán si no guardas una copia."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les modifications ne sont pas dans « %@ » et seront perdues si vous n’enregistrez pas de copie."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le modifiche non sono in “%@” e andranno perse se non salvi una copia."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De wijzigingen staan niet in ‘%@’ en gaan verloren als je geen kopie bewaart."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zmian nie ma w „%@” i zostaną utracone, jeśli nie zachowasz kopii."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As alterações não estão em “%@” e perder-se-ão se não guardar uma cópia."
+          }
+        }
+      }
+    },
+    "the file is not there any more" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "die Datei ist nicht mehr vorhanden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el archivo ya no está ahí"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "le fichier n’est plus là"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "il file non è più presente"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "het bestand is er niet meer"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pliku już tam nie ma"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "o ficheiro já não existe"
+          }
+        }
+      }
+    },
+    "The menu cannot reach the app. Reinstalling 7zzUI should fix it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Menü erreicht die App nicht. Eine Neuinstallation von 7zzUI sollte das beheben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El menú no puede comunicarse con la app. Reinstalar 7zzUI debería solucionarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le menu ne peut pas communiquer avec l’app. Réinstaller 7zzUI devrait régler le problème."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il menu non riesce a comunicare con l’app. Reinstallare 7zzUI dovrebbe risolvere."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het menu kan de app niet bereiken. 7zzUI opnieuw installeren zou dit moeten oplossen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menu nie może połączyć się z aplikacją. Ponowna instalacja 7zzUI powinna to naprawić."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O menu não consegue comunicar com a app. Reinstalar o 7zzUI deverá resolver."
+          }
+        }
+      }
+    },
+    "The password for “%@” did not work. If you are sure it is right, the archive may be damaged." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Passwort für „%@“ hat nicht funktioniert. Wenn es sicher stimmt, ist das Archiv möglicherweise beschädigt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La contraseña de “%@” no ha funcionado. Si es correcta, puede que el archivo comprimido esté dañado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le mot de passe de « %@ » n’a pas fonctionné. S’il est bien correct, l’archive est peut-être endommagée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La password di “%@” non ha funzionato. Se è sicuramente corretta, l’archivio potrebbe essere danneggiato."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het wachtwoord voor ‘%@’ werkte niet. Als het zeker klopt, is het archief mogelijk beschadigd."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasło do „%@” nie zadziałało. Jeśli na pewno jest poprawne, archiwum może być uszkodzone."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A palavra-passe de “%@” não funcionou. Se tem a certeza de que está certa, o arquivo pode estar danificado."
+          }
+        }
+      }
+    },
+    "The passwords do not match. Type the same password in both fields." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Passwörter stimmen nicht überein. Gib in beide Felder dasselbe Passwort ein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las contraseñas no coinciden. Escribe la misma contraseña en ambos campos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les mots de passe ne correspondent pas. Saisissez le même mot de passe dans les deux champs."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le password non corrispondono. Inserisci la stessa password in entrambi i campi."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De wachtwoorden komen niet overeen. Typ in beide velden hetzelfde wachtwoord."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasła nie są zgodne. Wpisz to samo hasło w obu polach."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As palavras-passe não coincidem. Escreva a mesma palavra-passe em ambos os campos."
+          }
+        }
+      }
+    },
+    "The volume size is not valid. Enter a size greater than zero." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Teilgröße ist ungültig. Gib eine Größe über null ein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El tamaño de volumen no es válido. Introduce un tamaño mayor que cero."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La taille de volume n’est pas valide. Saisissez une taille supérieure à zéro."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dimensione del volume non è valida. Inserisci una dimensione maggiore di zero."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De volumegrootte is ongeldig. Voer een grootte groter dan nul in."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rozmiar woluminu jest nieprawidłowy. Podaj rozmiar większy od zera."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O tamanho do volume não é válido. Introduza um tamanho superior a zero."
+          }
+        }
+      }
+    },
+    "there is not enough free space on the disk" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "auf dem Volume ist nicht genügend Speicherplatz frei"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no hay suficiente espacio libre en el disco"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "l’espace libre sur le disque est insuffisant"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "non c’è abbastanza spazio libero sul disco"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "er is niet genoeg vrije ruimte op de schijf"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "na dysku jest za mało wolnego miejsca"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "não há espaço livre suficiente no disco"
+          }
+        }
+      }
+    },
+    "Turn on 7zzUI in System Settings, under Login Items & Extensions." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktiviere 7zzUI in den Systemeinstellungen unter „Anmeldeobjekte & Erweiterungen“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa 7zzUI en Ajustes del Sistema, en Ítems de inicio y extensiones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activez 7zzUI dans Réglages Système, sous Ouverture et extensions."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attiva 7zzUI in Impostazioni di Sistema, in Elementi login ed estensioni."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schakel 7zzUI in via Systeeminstellingen, onder ‘Inlogonderdelen en extensies’."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Włącz 7zzUI w Ustawieniach systemowych, w sekcji Rzeczy otwierane podczas logowania i rozszerzenia."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ative o 7zzUI em Definições do Sistema, em Itens de início de sessão e extensões."
+          }
+        }
+      }
+    },
+    "Turned off" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deaktiviert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désactivée"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disattivata"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uitgeschakeld"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyłączone"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desativada"
+          }
+        }
+      }
+    },
+    "Verify:" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestätigen:"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificar:"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification :"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifica:"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bevestig:"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Potwierdź:"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificar:"
+          }
+        }
+      }
+    },
+    "Waiting extractions and compressions take turns." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wartende Entpack- und Komprimiervorgänge wechseln sich ab."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las extracciones y compresiones en espera se alternan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les extractions et compressions en attente s’alternent."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le estrazioni e le compressioni in attesa si alternano."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wachtende extracties en compressies wisselen elkaar af."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oczekujące rozpakowywania i kompresje są wykonywane na zmianę."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As extrações e compressões em espera alternam entre si."
+          }
+        }
+      }
+    },
+    "When off, archives with a single top-level item are extracted without a subfolder." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn aus, werden Archive mit nur einem Objekt auf oberster Ebene ohne Unterordner entpackt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si está desactivado, los archivos comprimidos con un solo elemento de nivel superior se extraen sin subcarpeta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si désactivé, les archives avec un seul élément de premier niveau sont extraites sans sous-dossier."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se disattivato, gli archivi con un solo elemento di primo livello vengono estratti senza sottocartella."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als dit uit staat, worden archieven met één onderdeel op het hoogste niveau zonder submap uitgepakt."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Po wyłączeniu archiwa z jednym elementem najwyższego poziomu są rozpakowywane bez podfolderu."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando desativado, os arquivos com um só elemento de nível superior são extraídos sem subpasta."
+          }
+        }
+      }
+    },
+    "When off, saved passwords are ignored too. Moving an archive forgets its password." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn aus, werden auch gesicherte Passwörter ignoriert. Wird ein Archiv bewegt, geht sein Passwort verloren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si está desactivado, también se ignoran las contraseñas guardadas. Al mover un archivo comprimido se olvida su contraseña."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si désactivé, les mots de passe enregistrés sont aussi ignorés. Déplacer une archive fait oublier son mot de passe."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se disattivato, anche le password salvate vengono ignorate. Se sposti un archivio, la sua password viene dimenticata."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als dit uit staat, worden bewaarde wachtwoorden ook genegeerd. Verplaats je een archief, dan is het wachtwoord weg."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Po wyłączeniu zapisane hasła też są pomijane. Przeniesienie archiwum powoduje zapomnienie jego hasła."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando desativado, as palavras-passe guardadas também são ignoradas. Mover um arquivo faz esquecer a sua palavra-passe."
+          }
+        }
+      }
+    },
+    "You can change this later in Settings." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst das später in den Einstellungen ändern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puedes cambiarlo más tarde en Ajustes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous pourrez le changer plus tard dans les Réglages."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puoi cambiarlo più tardi nelle Impostazioni."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je kunt dit later wijzigen in Instellingen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Możesz to zmienić później w Ustawieniach."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pode alterar isto mais tarde nas Definições."
           }
         }
       }
@@ -2077,6 +3503,52 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld files were changed in another app." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Dateien wurden in einer anderen App geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se han modificado %lld archivos en otra app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld fichiers ont été modifiés dans une autre app."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld file sono stati modificati in un’altra app."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld bestanden zijn in een andere app gewijzigd."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liczba plików zmienionych w innej aplikacji: %lld."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ficheiros foram alterados noutra app."
           }
         }
       }
@@ -4156,52 +5628,6 @@
         }
       }
     },
-    "7zzUI asks the first time it needs a folder, and remembers it. Allowing your home folder covers everything in it." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "7zzUI fragt, wenn es einen Ordner zum ersten Mal braucht, und merkt ihn sich. Wenn du deinen Benutzerordner erlaubst, ist alles darin abgedeckt."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "7zzUI pregunta la primera vez que necesita una carpeta y la recuerda. Permitir tu carpeta de inicio cubre todo lo que contiene."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "7zzUI demande la première fois qu’il a besoin d’un dossier, puis s’en souvient. Autoriser votre dossier de départ couvre tout ce qu’il contient."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "7zzUI chiede la prima volta che gli serve una cartella e se la ricorda. Autorizzare la cartella Inizio copre tutto ciò che contiene."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "7zzUI vraagt het de eerste keer dat het een map nodig heeft en onthoudt die. Als je je thuismap toestaat, valt alles daarin eronder."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "7zzUI pyta za pierwszym razem, gdy potrzebuje katalogu, i zapamiętuje go. Zezwolenie na katalog domowy obejmuje wszystko, co się w nim znajduje."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O 7zzUI pergunta na primeira vez que precisa de uma pasta e memoriza-a. Autorizar a sua pasta pessoal abrange tudo o que está dentro dela."
-          }
-        }
-      }
-    },
     "7zzUI can only write to folders you have allowed." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -5214,52 +6640,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "é necessária uma palavra-passe"
-          }
-        }
-      }
-    },
-    "A password is saved only if you tick the box in the prompt. Turning this off also ignores saved passwords. They are tied to the archive's path, so moving the file forgets it." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ein Passwort wird nur gesichert, wenn du das Feld in der Abfrage markierst. Deaktivieren ignoriert auch bereits gesicherte Passwörter. Sie sind an den Pfad des Archivs gebunden: Wird die Datei bewegt, geht das Passwort verloren."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una contraseña solo se guarda si marcas la casilla en el aviso. Al desactivarlo también se ignoran las ya guardadas. Están ligadas a la ruta del archivo: si lo mueves, se olvidan."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un mot de passe n’est enregistré que si tu coches la case dans la demande. Désactiver cette option ignore aussi ceux déjà enregistrés. Ils sont liés au chemin de l’archive : déplacer le fichier les fait oublier."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una password viene salvata solo se spunti la casella nella richiesta. Disattivando, anche quelle già salvate vengono ignorate. Sono legate al percorso dell’archivio: se sposti il file, vengono dimenticate."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Een wachtwoord wordt alleen bewaard als je het vakje in de vraag aanvinkt. Uitzetten negeert ook al bewaarde wachtwoorden. Ze zijn gekoppeld aan het pad van het archief: verplaats je het bestand, dan zijn ze weg."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hasło jest zapisywane tylko po zaznaczeniu pola w oknie zapytania. Wyłączenie tej opcji pomija też zapisane hasła. Są powiązane ze ścieżką archiwum: po przeniesieniu pliku są zapomniane."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uma palavra-passe só é guardada se marcares a caixa no pedido. Desativar também ignora as já guardadas. Estão ligadas ao caminho do arquivo: se moveres o ficheiro, são esquecidas."
           }
         }
       }
@@ -6386,52 +7766,6 @@
         }
       }
     },
-    "Add to 7z Archive and Add to Zip Archive compress at once, with the preset you used last and no password." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "„Zum 7z-Archiv hinzufügen“ und „Zum Zip-Archiv hinzufügen“ komprimieren sofort, mit der zuletzt verwendeten Voreinstellung und ohne Passwort."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "«Añadir al archivo 7z» y «Añadir al archivo zip» comprimen al instante, con el último preajuste usado y sin contraseña."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "« Ajouter à l’archive 7z » et « Ajouter à l’archive zip » compressent immédiatement, avec le dernier préréglage utilisé et sans mot de passe."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“Aggiungi all’archivio 7z” e “Aggiungi all’archivio zip” comprimono subito, con l’ultimo preset usato e senza password."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "‘Toevoegen aan 7z-archief’ en ‘Toevoegen aan zip-archief’ comprimeren direct, met de laatst gebruikte voorinstelling en zonder wachtwoord."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "„Dodaj do archiwum 7z” i „Dodaj do archiwum zip” kompresują od razu, według ostatnio użytego ustawienia i bez hasła."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "«Adicionar ao arquivo 7z» e «Adicionar ao arquivo zip» comprimem de imediato, com a última predefinição usada e sem palavra-passe."
-          }
-        }
-      }
-    },
     "Add to Zip Archive" : {
       "localizations" : {
         "de" : {
@@ -6899,52 +8233,6 @@
         }
       }
     },
-    "Allowed, with everything inside it." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erlaubt, mit allem darin."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Permitida, con todo lo que contiene."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autorisé, avec tout ce qu’il contient."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autorizzata, con tutto ciò che contiene."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toegestaan, met alles erin."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dozwolony, wraz z całą zawartością."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autorizada, com tudo o que contém."
-          }
-        }
-      }
-    },
     "Also hide the list of files" : {
       "localizations" : {
         "de" : {
@@ -6987,52 +8275,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ocultar também a lista de ficheiros"
-          }
-        }
-      }
-    },
-    "Always allowed: 7zzUI never asks for it." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Immer erlaubt: 7zzUI fragt nie danach."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Siempre permitida: 7zzUI nunca la pide."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toujours autorisé : 7zzUI ne le demande jamais."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sempre autorizzata: 7zzUI non la chiede mai."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Altijd toegestaan: 7zzUI vraagt er nooit om."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zawsze dozwolony: 7zzUI nigdy o niego nie pyta."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sempre autorizada: o 7zzUI nunca pede acesso."
           }
         }
       }
@@ -8189,52 +9431,6 @@
         }
       }
     },
-    "Changes show the next time you right-click in the Finder. Turn on 7zzUI's Finder extension in Permissions if the menu is missing." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Änderungen erscheinen beim nächsten Rechtsklick im Finder. Falls das Menü fehlt, aktiviere die Finder-Erweiterung von 7zzUI unter „Berechtigungen“."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los cambios se ven la próxima vez que hagas clic derecho en el Finder. Si falta el menú, activa la extensión del Finder de 7zzUI en Permisos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les modifications apparaissent au prochain clic droit dans le Finder. Si le menu est absent, activez l’extension Finder de 7zzUI dans Autorisations."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le modifiche appaiono al prossimo clic destro nel Finder. Se il menu manca, attiva l’estensione Finder di 7zzUI in Permessi."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wijzigingen verschijnen de volgende keer dat je in de Finder met de rechtermuisknop klikt. Ontbreekt het menu, zet dan de Finder-extensie van 7zzUI aan onder Toegangsrechten."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zmiany będą widoczne przy następnym kliknięciu prawym przyciskiem w Finderze. Jeśli menu nie ma, włącz rozszerzenie Findera 7zzUI w Uprawnieniach."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "As alterações aparecem na próxima vez que clicar com o botão direito no Finder. Se o menu não aparecer, ative a extensão do Finder do 7zzUI em Permissões."
-          }
-        }
-      }
-    },
     "Check Again" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -8831,52 +10027,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escolher"
-          }
-        }
-      }
-    },
-    "Choose a folder 7zzUI may use without asking. Everything inside it is included: your home folder covers almost everything." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wähle einen Ordner, den 7zzUI ohne Nachfrage verwenden darf. Alles darin ist eingeschlossen: Dein Benutzerordner deckt fast alles ab."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elige una carpeta que 7zzUI pueda usar sin preguntar. Se incluye todo lo que contiene: tu carpeta de inicio cubre casi todo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisissez un dossier que 7zzUI peut utiliser sans demander. Tout ce qu’il contient est inclus : votre dossier de départ couvre presque tout."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scegli una cartella che 7zzUI può usare senza chiedere. È compreso tutto ciò che contiene: la cartella Inizio copre quasi tutto."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kies een map die 7zzUI zonder te vragen mag gebruiken. Alles erin hoort erbij: je thuismap dekt bijna alles."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wybierz katalog, którego 7zzUI może używać bez pytania. Obejmuje to całą jego zawartość: katalog domowy obejmuje niemal wszystko."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Escolha uma pasta que o 7zzUI pode usar sem perguntar. Está incluído tudo o que contém: a sua pasta pessoal abrange quase tudo."
           }
         }
       }
@@ -9524,52 +10674,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escolha que somas de verificação calcular"
-          }
-        }
-      }
-    },
-    "Choose your home folder so 7zzUI can write beside archives anywhere inside it. Everything in it is included: Desktop, Documents and Downloads too." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wähle deinen Benutzerordner, damit 7zzUI überall darin neben Archiven schreiben kann. Alles darin ist eingeschlossen: auch Schreibtisch, Dokumente und Downloads."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elige tu carpeta de inicio para que 7zzUI pueda escribir junto a los archivos en cualquier lugar dentro de ella. Todo lo que contiene está incluido: Escritorio, Documentos y Descargas también."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisissez votre dossier de départ pour que 7zzUI puisse écrire à côté des archives partout à l’intérieur. Tout ce qu’il contient est inclus : Bureau, Documents et Téléchargements aussi."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scegli la tua cartella Inizio affinché 7zzUI possa scrivere accanto agli archivi ovunque al suo interno. È compreso tutto ciò che contiene: anche Scrivania, Documenti e Download."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kies je thuismap zodat 7zzUI er overal naast archieven kan schrijven. Alles erin hoort erbij: ook Bureaublad, Documenten en Downloads."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wybierz katalog domowy, aby 7zzUI mógł zapisywać obok archiwów wszędzie w jego wnętrzu. Obejmuje to całą jego zawartość: także Pulpit, Dokumenty i Pobrane."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Escolha a sua pasta pessoal para que o 7zzUI possa escrever ao lado dos arquivos em qualquer lugar dentro dela. Está incluído tudo o que contém: Área de Trabalho, Documentos e Descargas também."
           }
         }
       }
@@ -10402,48 +11506,48 @@
         }
       }
     },
-    "Compression and extraction bring 7zzUI and its window forward, even when they start from the Finder." : {
+    "Connected" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Komprimieren und Entpacken bringen 7zzUI und sein Fenster nach vorne, auch wenn sie aus dem Finder gestartet werden."
+            "value" : "Verbunden"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Comprimir y extraer ponen 7zzUI y su ventana delante, incluso cuando empiezan desde el Finder."
+            "value" : "Conectado"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La compression et l’extraction font passer 7zzUI et sa fenêtre au premier plan, même lorsqu’elles démarrent depuis le Finder."
+            "value" : "Connecté"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Compressione ed estrazione portano 7zzUI e la sua finestra in primo piano, anche quando iniziano dal Finder."
+            "value" : "Connesso"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Comprimeren en uitpakken halen 7zzUI en het venster naar voren, ook als ze vanuit de Finder starten."
+            "value" : "Verbonden"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kompresja i rozpakowywanie przenoszą 7zzUI i jego okno na pierwszy plan, nawet gdy rozpoczynają się z poziomu Findera."
+            "value" : "Połączono"
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A compressão e a extração colocam o 7zzUI e a sua janela em primeiro plano, mesmo quando começam a partir do Finder."
+            "value" : "Ligado"
           }
         }
       }
@@ -12168,52 +13272,6 @@
         }
       }
     },
-    "Double-clicking a .zip, .7z, .rar or other common archive will open it here. Disc images keep opening as they do now." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ein Doppelklick auf eine .zip-, .7z-, .rar- oder eine andere gängige Archivdatei öffnet sie hier. Disk-Images werden weiterhin wie bisher geöffnet."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Al hacer doble clic en un .zip, .7z, .rar u otro archivo comprimido habitual, se abrirá aquí. Las imágenes de disco se siguen abriendo como hasta ahora."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un double-clic sur un .zip, un .7z, un .rar ou une autre archive courante l’ouvrira ici. Les images disque continuent de s’ouvrir comme maintenant."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Facendo doppio clic su un .zip, .7z, .rar o un altro archivio comune, si aprirà qui. Le immagini disco continuano ad aprirsi come adesso."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Als je dubbelklikt op een .zip, .7z, .rar of een ander gangbaar archief, wordt het hier geopend. Schijfkopieën worden nog steeds geopend zoals nu."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dwukrotne kliknięcie pliku .zip, .7z, .rar lub innego popularnego archiwum otworzy go tutaj. Obrazy dysków będą otwierane tak jak dotąd."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fazer duplo clique num .zip, .7z, .rar ou noutro arquivo comum irá abri-lo aqui. As imagens de disco continuam a abrir como até agora."
-          }
-        }
-      }
-    },
     "Downloads" : {
       "localizations" : {
         "de" : {
@@ -12854,98 +13912,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Extensões"
-          }
-        }
-      }
-    },
-    "External drives are not inside your home folder, so each drive needs its own grant once." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Externe Laufwerke befinden sich nicht in deinem Benutzerordner, daher braucht jedes Laufwerk einmal seine eigene Erlaubnis."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las unidades externas no están dentro de tu carpeta de inicio, por lo que cada unidad necesita su propio permiso una vez."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les disques externes ne se trouvent pas dans votre dossier de départ, donc chaque disque a besoin de sa propre autorisation une fois."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le unità esterne non si trovano nella tua cartella Inizio, quindi ogni unità necessita di un’autorizzazione propria una volta."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Externe schijven staan niet in je thuismap, dus elke schijf heeft eenmaal zijn eigen toestemming nodig."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dyski zewnętrzne nie znajdują się w katalogu domowym, więc każdy dysk potrzebuje własnego zezwolenia raz."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "As unidades externas não estão dentro da sua pasta pessoal, por isso cada unidade precisa da sua própria autorização uma vez."
-          }
-        }
-      }
-    },
-    "External drives are not inside your home folder; you can allow one when 7zzUI first needs it." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Externe Laufwerke befinden sich nicht in deinem Benutzerordner; du kannst eines erlauben, sobald 7zzUI es zum ersten Mal braucht."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las unidades externas no están dentro de tu carpeta de inicio; puedes permitir una cuando 7zzUI la necesite por primera vez."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les disques externes ne se trouvent pas dans votre dossier de départ ; vous pouvez en autoriser un lorsque 7zzUI en a besoin pour la première fois."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le unità esterne non si trovano nella tua cartella Inizio; puoi autorizzarne una quando 7zzUI ne ha bisogno per la prima volta."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Externe schijven staan niet in je thuismap; je kunt er een toestaan wanneer 7zzUI die voor het eerst nodig heeft."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dyski zewnętrzne nie znajdują się w katalogu domowym; możesz zezwolić na jeden, gdy 7zzUI będzie go potrzebować po raz pierwszy."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "As unidades externas não estão dentro da sua pasta pessoal; pode autorizar uma quando o 7zzUI precisar dela pela primeira vez."
           }
         }
       }
@@ -13704,52 +14670,6 @@
         }
       }
     },
-    "Extracting has to write files beside the archive. Allowing your home folder once lets 7zzUI write anywhere inside it — Desktop, Documents, Downloads and the rest — without asking again." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entpacken muss Dateien neben dem Archiv schreiben. Wenn du deinen Benutzerordner einmal erlaubst, kann 7zzUI überall darin schreiben — Schreibtisch, Dokumente, Downloads und der Rest —, ohne erneut zu fragen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Extraer debe escribir archivos junto al archivo comprimido. Permitir tu carpeta de inicio una vez permite a 7zzUI escribir en cualquier lugar dentro de ella — Escritorio, Documentos, Descargas y el resto — sin volver a preguntar."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’extraction doit écrire des fichiers à côté de l’archive. Autoriser votre dossier de départ une fois permet à 7zzUI d’écrire partout à l’intérieur — Bureau, Documents, Téléchargements et le reste — sans demander à nouveau."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’estrazione deve scrivere file accanto all’archivio. Autorizzare una volta la tua cartella Inizio consente a 7zzUI di scrivere ovunque al suo interno — Scrivania, Documenti, Download e il resto — senza chiedere di nuovo."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uitpakken moet bestanden naast het archief schrijven. Als je je thuismap eenmaal toestaat, kan 7zzUI er overal in schrijven — Bureaublad, Documenten, Downloads en de rest — zonder het opnieuw te vragen."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rozpakowywanie musi zapisywać pliki obok archiwum. Zezwolenie na katalog domowy raz pozwala 7zzUI zapisywać wszędzie w jego wnętrzu — Pulpit, Dokumenty, Pobrane i reszta — bez ponownego pytania."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Extrair tem de escrever ficheiros ao lado do arquivo. Autorizar uma vez a sua pasta pessoal permite ao 7zzUI escrever em qualquer lugar dentro dela — Área de Trabalho, Documentos, Descargas e o resto — sem voltar a perguntar."
-          }
-        }
-      }
-    },
     "Extraction Failed" : {
       "localizations" : {
         "de" : {
@@ -14437,52 +15357,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pastas"
-          }
-        }
-      }
-    },
-    "Folders protected by macOS itself, such as the Photos library, stay closed to every app whatever you allow here. 7zzUI skips them and says so." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Von macOS selbst geschützte Ordner wie die Fotos-Mediathek bleiben für alle Apps gesperrt, egal was du hier erlaubst. 7zzUI überspringt sie und weist darauf hin."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las carpetas protegidas por el propio macOS, como la fototeca, siguen cerradas para todas las apps, permitas lo que permitas aquí. 7zzUI las omite y lo indica."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les dossiers protégés par macOS lui-même, comme la photothèque, restent fermés à toutes les apps quoi que vous autorisiez ici. 7zzUI les ignore et le signale."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le cartelle protette da macOS stesso, come la libreria di Foto, restano chiuse a tutte le app qualunque cosa autorizzi qui. 7zzUI le salta e lo segnala."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mappen die door macOS zelf worden beschermd, zoals de Foto's-bibliotheek, blijven voor elke app gesloten, wat je hier ook toestaat. 7zzUI slaat ze over en meldt dat."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Katalogi chronione przez sam macOS, takie jak biblioteka Zdjęć, pozostają zamknięte dla wszystkich aplikacji, niezależnie od tego, na co tu zezwolisz. 7zzUI je pomija i informuje o tym."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "As pastas protegidas pelo próprio macOS, como a fototeca da app Fotografias, ficam fechadas para todas as apps, seja o que for que autorize aqui. O 7zzUI ignora-as e avisa."
           }
         }
       }
@@ -15638,52 +16512,6 @@
         }
       }
     },
-    "Items dropped on the window are gathered to extract or compress. File › Open… always shows contents." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auf das Fenster gezogene Objekte werden zum Entpacken oder Komprimieren gesammelt. „Ablage“ › „Öffnen …“ zeigt immer den Inhalt."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los elementos que sueltas en la ventana se reúnen para extraerlos o comprimirlos. Archivo › Abrir… siempre muestra el contenido."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les éléments déposés sur la fenêtre sont rassemblés pour être extraits ou compressés. Fichier › Ouvrir… affiche toujours le contenu."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gli elementi trascinati sulla finestra vengono raccolti per estrarli o comprimerli. File › Apri… mostra sempre il contenuto."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Onderdelen die je op het venster zet, worden verzameld om uit te pakken of te comprimeren. Archief › Open… toont altijd de inhoud."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elementy przeciągnięte na okno są zbierane do rozpakowania lub spakowania. Plik › Otwórz… zawsze pokazuje zawartość."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Os itens largados na janela são reunidos para extrair ou comprimir. Ficheiro › Abrir… mostra sempre o conteúdo."
-          }
-        }
-      }
-    },
     "Keep both" : {
       "localizations" : {
         "de" : {
@@ -16375,52 +17203,6 @@
         }
       }
     },
-    "Links are stored as links." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Links werden als Links gespeichert."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los enlaces se guardan como enlaces."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les liens sont stockés comme liens."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I link vengono salvati come link."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Links worden als links opgeslagen."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dowiązania są zapisywane jako dowiązania."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "As ligações são guardadas como ligações."
-          }
-        }
-      }
-    },
     "Loaded by the Finder" : {
       "localizations" : {
         "de" : {
@@ -16559,52 +17341,6 @@
         }
       }
     },
-    "macOS asks you to allow this yourself: in System Settings, under Login Items & Extensions, turn on 7zzUI’s Finder extension, then come back here." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS verlangt, dass du dies selbst erlaubst: Aktiviere in den Systemeinstellungen unter „Anmeldeobjekte & Erweiterungen“ die Finder-Erweiterung von 7zzUI und kehre dann hierher zurück."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS pide que lo permitas tú: en Ajustes del Sistema, en Ítems de inicio y extensiones, activa la extensión del Finder de 7zzUI y vuelve aquí."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS vous demande de l’autoriser vous-même : dans Réglages Système, sous Ouverture et extensions, activez l’extension Finder de 7zzUI, puis revenez ici."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS chiede che sia tu a consentirlo: in Impostazioni di Sistema, sotto Elementi login ed estensioni, attiva l’estensione Finder di 7zzUI, poi torna qui."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS vraagt je dit zelf toe te staan: schakel in Systeeminstellingen, onder ‘Inlogonderdelen en extensies’, de Finder-extensie van 7zzUI in en kom dan hier terug."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS wymaga Twojej zgody: w Ustawieniach systemowych, w sekcji Rzeczy otwierane podczas logowania i rozszerzenia, włącz rozszerzenie Findera 7zzUI, a następnie wróć tutaj."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O macOS pede que seja o próprio utilizador a autorizar isto: em Definições do Sistema, em Itens de início de sessão e extensões, ative a extensão do Finder do 7zzUI e depois volte aqui."
-          }
-        }
-      }
-    },
     "macOS asks you to confirm each archive type separately: %lld in all." : {
       "localizations" : {
         "de" : {
@@ -16652,7 +17388,6 @@
       }
     },
     "macOS asks you to confirm each archive type separately." : {
-      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -16694,52 +17429,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O macOS pede-lhe que confirme cada tipo de arquivo em separado."
-          }
-        }
-      }
-    },
-    "macOS asks you to confirm each archive type separately. Unticked formats go back to the app that opened them before." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS bittet dich, jeden Archivtyp einzeln zu bestätigen. Abgewählte Formate gehen an die App zurück, die sie zuvor geöffnet hat."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS te pide confirmar cada tipo de archivo por separado. Los formatos desmarcados vuelven a la app que los abría antes."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS vous demande de confirmer chaque type d’archive séparément. Les formats décochés reviennent à l’app qui les ouvrait auparavant."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS chiede di confermare ogni tipo di archivio separatamente. I formati deselezionati tornano all’app che li apriva prima."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS vraagt je elk archieftype apart te bevestigen. Uitgevinkte indelingen gaan terug naar de app die ze eerder opende."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS prosi o osobne potwierdzenie każdego typu archiwum. Odznaczone formaty wracają do aplikacji, która otwierała je wcześniej."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O macOS pede-lhe para confirmar cada tipo de arquivo em separado. Os formatos desmarcados voltam à app que os abria antes."
           }
         }
       }
@@ -17440,98 +18129,6 @@
         }
       }
     },
-    "Mounted disk images count as external volumes. If Finder shows 7zzUI's icon for a volume in the sidebar, turn this off." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eingebundene Disk-Images zählen als externe Volumes. Wenn der Finder in der Seitenleiste das Symbol von 7zzUI für ein Volume zeigt, schalte diese Option aus."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las imágenes de disco montadas cuentan como volúmenes externos. Si el Finder muestra el icono de 7zzUI para un volumen en la barra lateral, desactiva esta opción."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les images disque montées comptent comme des volumes externes. Si le Finder affiche l’icône de 7zzUI pour un volume dans la barre latérale, désactivez cette option."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le immagini disco montate contano come volumi esterni. Se il Finder mostra l’icona di 7zzUI per un volume nella barra laterale, disattiva questa opzione."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aangekoppelde schijfkopieën gelden als externe volumes. Als Finder in de zijbalk het pictogram van 7zzUI voor een volume toont, zet je deze optie uit."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zamontowane obrazy dysków liczą się jako woluminy zewnętrzne. Jeśli Finder na pasku bocznym pokazuje ikonę 7zzUI dla woluminu, wyłącz tę opcję."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "As imagens de disco montadas contam como volumes externos. Se o Finder mostrar o ícone do 7zzUI para um volume na barra lateral, desative esta opção."
-          }
-        }
-      }
-    },
-    "Files without a known archive extension are checked for an archive signature before they are sorted." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dateien ohne bekannte Archivdateiendung werden auf eine Archivsignatur geprüft, bevor sie einsortiert werden."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los archivos sin una extensión de archivo conocida se comprueban en busca de una firma de archivo comprimido antes de clasificarlos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les fichiers dont l’extension d’archive n’est pas connue sont examinés à la recherche d’une signature d’archive avant d’être triés."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I file senza un’estensione di archivio nota vengono controllati alla ricerca di una firma di archivio prima di essere ordinati."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bestanden zonder bekende archievextensie worden gecontroleerd op een archiefhandtekening voordat ze worden gesorteerd."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pliki bez znanego rozszerzenia archiwum są sprawdzane pod kątem sygnatury archiwum, zanim zostaną posortowane."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Os ficheiros sem uma extensão de arquivo conhecida são verificados quanto a uma assinatura de arquivo antes de serem ordenados."
-          }
-        }
-      }
-    },
     "Move archive to Trash after extracting" : {
       "localizations" : {
         "de" : {
@@ -17988,98 +18585,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nenhum ficheiro"
-          }
-        }
-      }
-    },
-    "No folders allowed yet" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Noch keine Ordner erlaubt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aún no hay carpetas permitidas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun dossier autorisé pour l’instant"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ancora nessuna cartella autorizzata"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nog geen mappen toegestaan"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Brak dozwolonych katalogów"
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ainda não há pastas autorizadas"
-          }
-        }
-      }
-    },
-    "No longer usable: the folder was moved or deleted, or the permission was withdrawn." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nicht mehr verwendbar: Der Ordner wurde bewegt oder gelöscht, oder die Erlaubnis wurde widerrufen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ya no se puede usar: la carpeta se ha movido o eliminado, o se ha retirado el permiso."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "N’est plus utilisable : le dossier a été déplacé ou supprimé, ou l’autorisation a été retirée."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non più utilizzabile: la cartella è stata spostata o eliminata, oppure il permesso è stato revocato."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Niet meer bruikbaar: de map is verplaatst of verwijderd, of de toestemming is ingetrokken."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nie można już użyć: katalog został przeniesiony lub usunięty albo uprawnienie zostało cofnięte."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Já não utilizável: a pasta foi movida ou apagada, ou a permissão foi revogada."
           }
         }
       }
@@ -22579,52 +23084,6 @@
         }
       }
     },
-    "Right-click files in the Finder to extract, open, test or compress them with 7zzUI." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Klicke im Finder mit der rechten Maustaste auf Dateien, um sie mit 7zzUI zu entpacken, zu öffnen, zu testen oder zu komprimieren."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Haz clic derecho en los archivos del Finder para extraerlos, abrirlos, probarlos o comprimirlos con 7zzUI."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Faites un clic droit sur des fichiers dans le Finder pour les extraire, les ouvrir, les tester ou les compresser avec 7zzUI."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fai clic destro sui file nel Finder per estrarli, aprirli, verificarli o comprimerli con 7zzUI."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Klik met de rechtermuisknop op bestanden in de Finder om ze met 7zzUI uit te pakken, te openen, te testen of te comprimeren."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kliknij pliki prawym przyciskiem w Finderze, aby je rozpakować, otworzyć, przetestować lub skompresować za pomocą 7zzUI."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clique com o botão direito em ficheiros no Finder para os extrair, abrir, testar ou comprimir com o 7zzUI."
-          }
-        }
-      }
-    },
     "Same as the system" : {
       "localizations" : {
         "de" : {
@@ -25772,52 +26231,6 @@
         }
       }
     },
-    "The container the menu and the app share cannot be written. The menu will do nothing; reinstalling 7zzUI should fix it." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der gemeinsame Container von Menü und App ist nicht beschreibbar. Das Menü wird nichts tun; eine Neuinstallation von 7zzUI sollte das beheben."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se puede escribir en el contenedor que comparten el menú y la app. El menú no hará nada; reinstalar 7zzUI debería solucionarlo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le conteneur partagé par le menu et l’app n’est pas accessible en écriture. Le menu ne fera rien ; réinstaller 7zzUI devrait régler le problème."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il contenitore condiviso da menu e app non è scrivibile. Il menu non farà nulla; reinstallare 7zzUI dovrebbe risolvere."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De container die het menu en de app delen, is niet schrijfbaar. Het menu doet niets; 7zzUI opnieuw installeren zou het moeten oplossen."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nie można zapisywać w kontenerze współdzielonym przez menu i aplikację. Menu nie będzie działać; ponowna instalacja 7zzUI powinna to naprawić."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não é possível escrever no contentor partilhado pelo menu e pela app. O menu não fará nada; reinstalar o 7zzUI deverá resolver."
-          }
-        }
-      }
-    },
     "the engine opened this archive read-only" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25999,98 +26412,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A GNU Lesser General Public License, versão 2.1, sob a qual é distribuída a maior parte do 7-Zip."
-          }
-        }
-      }
-    },
-    "The menu can hand its requests to the app." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Menü kann seine Anfragen an die App weitergeben."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El menú puede pasar sus solicitudes a la app."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le menu peut transmettre ses demandes à l’app."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il menu può passare le sue richieste all’app."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Het menu kan zijn verzoeken aan de app doorgeven."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Menu może przekazywać swoje polecenia do aplikacji."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O menu pode passar os seus pedidos à app."
-          }
-        }
-      }
-    },
-    "The password for “%@” is incorrect. Try again." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Passwort für „%@“ ist falsch. Versuche es erneut."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La contraseña de «%@» no es correcta. Inténtalo de nuevo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le mot de passe de « %@ » est incorrect. Réessayez."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La password per «%@» non è corretta. Riprova."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Het wachtwoord voor ‘%@’ is onjuist. Probeer het opnieuw."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hasło do „%@” jest nieprawidłowe. Spróbuj ponownie."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A palavra-passe de «%@» está incorreta. Tente novamente."
           }
         }
       }
@@ -27116,52 +27437,6 @@
         }
       }
     },
-    "Turned off. Turn it on in System Settings, under Login Items & Extensions." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deaktiviert. Aktiviere es in den Systemeinstellungen unter „Anmeldeobjekte & Erweiterungen“."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desactivado. Actívalo en Ajustes del Sistema, en Ítems de inicio y extensiones."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Désactivé. Activez-le dans Réglages Système, sous Ouverture et extensions."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Disattivato. Attivalo in Impostazioni di Sistema, in Elementi login ed estensioni."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uitgeschakeld. Schakel het in via Systeeminstellingen, onder ‘Inlogonderdelen en extensies’."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wyłączone. Włącz je w Ustawieniach systemowych, w sekcji Rzeczy otwierane podczas logowania i rozszerzenia."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desativado. Ative-o em Definições do Sistema, em Itens de início de sessão e extensões."
-          }
-        }
-      }
-    },
     "Turned on" : {
       "localizations" : {
         "de" : {
@@ -27204,52 +27479,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ativada"
-          }
-        }
-      }
-    },
-    "Turned on in System Settings." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In den Systemeinstellungen aktiviert."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activado en Ajustes del Sistema."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activé dans Réglages Système."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Attivato in Impostazioni di Sistema."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ingeschakeld in Systeeminstellingen."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Włączone w Ustawieniach systemowych."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ativado em Definições do Sistema."
           }
         }
       }
@@ -28366,52 +28595,6 @@
         }
       }
     },
-    "You can change this later in Settings, or for a single type in the Finder’s Get Info window." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Du kannst das später in den Einstellungen ändern oder für einen einzelnen Typ im Finder-Fenster „Informationen“."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Puedes cambiarlo más tarde en Ajustes, o para un solo tipo en la ventana Obtener información del Finder."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vous pourrez le changer plus tard dans les Réglages, ou pour un seul type dans la fenêtre Lire les informations du Finder."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Puoi cambiarlo più tardi nelle Impostazioni, o per un singolo tipo dalla finestra Ottieni informazioni del Finder."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Je kunt dit later wijzigen in Instellingen, of voor één type in het Finder-venster ‘Toon info’."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Możesz to zmienić później w Ustawieniach lub dla pojedynczego typu w oknie Pokaż info w Finderze."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pode alterar isto mais tarde nas Definições, ou para um único tipo na janela Obter informações do Finder."
-          }
-        }
-      }
-    },
     "Zip Archive" : {
       "localizations" : {
         "de" : {
@@ -28500,52 +28683,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Extrair sempre para uma subpasta"
-          }
-        }
-      }
-    },
-    "When off, an archive with just one top-level item extracts straight into the destination folder. When on, every archive gets its own folder named after it, even if the archive already contains a single folder." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wenn ausgeschaltet, wird ein Archiv mit nur einem Objekt auf der obersten Ebene direkt in den Zielordner entpackt. Wenn eingeschaltet, erhält jedes Archiv einen eigenen Ordner mit dem Namen des Archivs, selbst wenn das Archiv bereits einen einzelnen Ordner enthält."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cuando está desactivado, un archivo comprimido con un solo elemento de nivel superior se extrae directamente en la carpeta de destino. Cuando está activado, cada archivo comprimido recibe su propia carpeta con el nombre del archivo, incluso si el archivo ya contiene una sola carpeta."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lorsque cette option est désactivée, une archive comportant un seul élément de premier niveau est extraite directement dans le dossier de destination. Lorsqu’elle est activée, chaque archive obtient son propre dossier portant son nom, même si l’archive contient déjà un seul dossier."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quando è disattivato, un archivio con un solo elemento di primo livello viene estratto direttamente nella cartella di destinazione. Quando è attivato, ogni archivio ottiene una propria cartella con il nome dell’archivio, anche se l’archivio contiene già una sola cartella."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Als dit uit staat, wordt een archief met slechts één onderdeel op het hoogste niveau rechtstreeks in de bestemmingsmap uitgepakt. Als dit aan staat, krijgt elk archief een eigen map met zijn naam, zelfs als het archief al één map bevat."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Po wyłączeniu archiwum z pojedynczym elementem najwyższego poziomu jest rozpakowywane bezpośrednio do folderu docelowego. Po włączeniu każde archiwum otrzymuje własny folder o nazwie archiwum, nawet jeśli archiwum zawiera już jeden folder."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quando desativado, um arquivo com apenas um elemento de nível superior é extraído diretamente para a pasta de destino. Quando ativado, cada arquivo ganha a sua própria pasta com o respetivo nome, mesmo que o arquivo já contenha uma única pasta."
           }
         }
       }
@@ -28780,52 +28917,6 @@
         }
       }
     },
-    "These limits cap how many jobs may run at once. The overall maximum covers every kind of job; extractions and compressions also have their own caps." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diese Grenzen legen fest, wie viele Vorgänge gleichzeitig laufen dürfen. Das Gesamtmaximum gilt für alle Vorgänge; Entpacken und Komprimieren haben zusätzlich eigene Grenzen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estos límites fijan cuántas tareas pueden ejecutarse a la vez. El máximo general abarca todo tipo de tarea; las extracciones y las compresiones también tienen sus propios límites."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ces limites fixent le nombre de tâches pouvant s’exécuter en même temps. Le maximum global couvre tous les types de tâches ; les extractions et les compressions ont aussi leurs propres limites."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questi limiti stabiliscono quante operazioni possono essere eseguite contemporaneamente. Il massimo complessivo riguarda ogni tipo di operazione; estrazione e compressione hanno anche limiti propri."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deze limieten bepalen hoeveel taken tegelijk mogen lopen. Het algemene maximum geldt voor elk soort taak; uitpakken en comprimeren hebben daarnaast eigen limieten."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Te limity określają, ile zadań może działać naraz. Ogólny limit obejmuje każdy rodzaj zadania; rozpakowywanie i kompresja mają dodatkowo własne limity."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estes limites definem quantas tarefas podem decorrer em simultâneo. O máximo global aplica-se a todo o tipo de tarefa; as extrações e as compressões têm também limites próprios."
-          }
-        }
-      }
-    },
     "Queue extractions separately" : {
       "localizations" : {
         "de" : {
@@ -28960,52 +29051,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Threads por tarefa"
-          }
-        }
-      }
-    },
-    "Automatic lets each operation use every active processor. Choosing a number caps threads per operation; some formats may ignore the cap." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automatisch nutzt jeder Vorgang alle aktiven Prozessoren. Eine feste Zahl begrenzt die Threads pro Vorgang; einige Formate ignorieren die Grenze möglicherweise."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automático permite que cada tarea use todos los procesadores activos. Elegir un número limita los hilos por tarea; algunos formatos pueden ignorar el límite."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automatique permet à chaque tâche d’utiliser tous les processeurs actifs. Choisir un nombre limite les threads par tâche ; certains formats peuvent ignorer cette limite."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automatico consente a ogni operazione di usare tutti i processori attivi. Scegliendo un numero si limitano i thread per operazione; alcuni formati potrebbero ignorare il limite."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automatisch laat elke taak alle actieve processors gebruiken. Als je een getal kiest, wordt het aantal threads per taak beperkt; sommige indelingen negeren die limiet mogelijk."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automatycznie pozwala każdemu zadaniu korzystać ze wszystkich aktywnych procesorów. Wybranie liczby ogranicza wątki na zadanie; niektóre formaty mogą ignorować ten limit."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automático permite que cada tarefa use todos os processadores ativos. Escolher um número limita as threads por tarefa; alguns formatos podem ignorar esse limite."
           }
         }
       }
@@ -29332,52 +29377,6 @@
         }
       }
     },
-    "When on, extraction jobs wait in their own queue and are scheduled independently from compression jobs. Both queues make progress fairly, and extractions can still run alongside compressions when the overall, extraction, and compression limits allow. Extractions still count toward the overall maximum." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wenn eingeschaltet, warten Entpackvorgänge in einer eigenen Warteschlange und werden unabhängig von Komprimierungsvorgängen geplant. Beide Warteschlangen kommen fair voran, und Entpackvorgänge können weiterhin neben Komprimierungsvorgängen laufen, wenn die Grenzen für Gesamtvorgänge, Entpacken und Komprimieren es zulassen. Entpackvorgänge zählen weiterhin zum Gesamtmaximum."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cuando está activado, las tareas de extracción esperan en su propia cola y se programan de forma independiente de las de compresión. Ambas colas avanzan de forma justa, y las extracciones pueden seguir ejecutándose junto a las compresiones cuando los límites generales, de extracción y de compresión lo permiten. Las extracciones siguen contando para el máximo general."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lorsque cette option est activée, les tâches d’extraction attendent dans leur propre file et sont planifiées indépendamment des tâches de compression. Les deux files progressent équitablement, et les extractions peuvent toujours s’exécuter en parallèle des compressions lorsque les limites globales, d’extraction et de compression le permettent. Les extractions comptent toujours dans le maximum global."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quando è attivata, le estrazioni attendono in una coda propria e vengono pianificate indipendentemente dalle compressioni. Entrambe le code avanzano in modo equo, e le estrazioni possono ancora essere eseguite insieme alle compressioni quando i limiti complessivi, di estrazione e di compressione lo consentono. Le estrazioni contano comunque nel massimo complessivo."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Als dit aan staat, wachten extractietaken in een eigen wachtrij en worden ze onafhankelijk van compressietaken gepland. Beide wachtrijen krijgen eerlijk de beurt en extracties kunnen nog steeds naast compressies lopen binnen de ingestelde limieten voor het totale aantal taken, extracties en compressies. Extracties tellen nog steeds mee voor het algemene maximum."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Po włączeniu zadania rozpakowywania czekają we własnej kolejce i są planowane niezależnie od zadań kompresji. Obie kolejki są obsługiwane sprawiedliwie, a rozpakowywanie może nadal działać równocześnie z kompresją w granicach ogólnego limitu oraz limitów rozpakowywania i kompresji. Zadania rozpakowywania nadal wliczają się do ogólnego limitu."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quando ativado, as tarefas de extração aguardam numa fila própria e são agendadas independentemente das tarefas de compressão. Ambas as filas progridem de forma justa, e as extrações podem continuar a decorrer ao lado das compressões quando os limites gerais, de extração e de compressão o permitem. As extrações continuam a contar para o máximo global."
-          }
-        }
-      }
-    },
     "Lowest priority" : {
       "localizations" : {
         "de" : {
@@ -29420,52 +29419,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Prioridade mínima"
-          }
-        }
-      }
-    },
-    "Lower priorities leave more of the processor and disk to other apps. Higher ones finish sooner, but the Mac may feel slower while jobs run." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Niedrigere Prioritäten lassen anderen Apps mehr Prozessor und Festplatte. Höhere sind schneller fertig, aber der Mac kann sich dabei langsamer anfühlen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las prioridades más bajas dejan más procesador y disco a otras apps. Las más altas terminan antes, pero el Mac puede ir más lento mientras tanto."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les priorités plus basses laissent davantage de processeur et de disque aux autres apps. Les plus hautes terminent plus tôt, mais le Mac peut sembler plus lent pendant ce temps."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le priorità più basse lasciano più processore e disco alle altre app. Quelle più alte finiscono prima, ma nel frattempo il Mac può sembrare più lento."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lagere prioriteiten laten meer processor en schijf over voor andere apps. Hogere zijn eerder klaar, maar de Mac kan intussen trager aanvoelen."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Niższe priorytety zostawiają innym aplikacjom więcej procesora i dysku. Wyższe kończą szybciej, ale Mac może w tym czasie działać wolniej."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "As prioridades mais baixas deixam mais processador e disco para as outras apps. As mais altas terminam mais cedo, mas o Mac pode parecer mais lento entretanto."
           }
         }
       }
@@ -29654,212 +29607,6 @@
         }
       }
     },
-    "While on battery power, jobs use the lowest priority, overriding the configured task priority. Your configured priority returns on AC power." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Im Akkubetrieb verwenden Vorgänge die niedrigste Priorität und überschreiben so die eingestellte Vorgangspriorität. Bei Netzstrom gilt wieder die eingestellte Priorität."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Con batería, las tareas usan la prioridad mínima, anulando la prioridad configurada. Cuando vuelve la corriente de red, se usa de nuevo la prioridad configurada."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sur batterie, les tâches utilisent la priorité la plus basse, en remplacement de la priorité configurée. La priorité configurée est rétablie sur secteur."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A batteria, le operazioni usano la priorità minima, sostituendo la priorità configurata. Con l’alimentazione da rete, la priorità configurata torna in uso."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Op batterijvoeding gebruiken taken de laagste prioriteit in plaats van de ingestelde taakprioriteit. Bij netvoeding geldt weer de ingestelde prioriteit."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Na zasilaniu z baterii zadania używają najniższego priorytetu, zastępując skonfigurowany priorytet zadań. Po powrocie zasilania sieciowego znów obowiązuje skonfigurowany priorytet."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quando está a funcionar com bateria, as tarefas usam a prioridade mínima, substituindo a prioridade configurada. Quando ligado à corrente elétrica, a prioridade configurada volta a ser usada."
-          }
-        }
-      }
-    },
-    "%lld operations" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld operation"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld operations"
-                }
-              }
-            }
-          }
-        },
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Vorgang"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Vorgänge"
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld tarea"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld tareas"
-                }
-              }
-            }
-          }
-        },
-        "fr" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld tâche"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld tâches"
-                }
-              }
-            }
-          }
-        },
-        "it" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld operazione"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld operazioni"
-                }
-              }
-            }
-          }
-        },
-        "nl" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld taak"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld taken"
-                }
-              }
-            }
-          }
-        },
-        "pl" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld zadanie"
-                }
-              },
-              "few" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld zadania"
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld zadań"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld zadania"
-                }
-              }
-            }
-          }
-        },
-        "pt-PT" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld tarefa"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld tarefas"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "Inherit quarantine from downloaded files" : {
       "localizations" : {
         "de" : {
@@ -29906,48 +29653,186 @@
         }
       }
     },
-    "Files extracted from an archive downloaded from the internet keep its quarantine attribute, so macOS checks apps and other files the same way it checks archives unpacked with Finder." : {
+    "zip passwords can only use unaccented letters, digits and symbols, up to 99" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aus einem heruntergeladenen Archiv entpackte Dateien behalten dessen Quarantäne-Attribut, sodass macOS Apps und andere Dateien genauso prüft wie mit dem Finder entpackte Archive."
+            "value" : "Zip-Passwörter dürfen nur Buchstaben ohne Akzente und Umlaute, Ziffern und Symbole enthalten, höchstens 99"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los archivos extraídos de un archivo comprimido descargado conservan su atributo de cuarentena, de modo que macOS comprueba las apps y otros archivos igual que los archivos comprimidos extraídos con el Finder."
+            "value" : "las contraseñas zip solo admiten letras sin acentos, dígitos y símbolos, hasta 99"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les fichiers extraits d’une archive téléchargée conservent son attribut de quarantaine, afin que macOS vérifie les apps et les autres fichiers de la même manière que les archives décompressées avec le Finder."
+            "value" : "les mots de passe zip n’acceptent que des lettres sans accent, des chiffres et des symboles, 99 au maximum"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I file estratti da un archivio scaricato mantengono il relativo attributo di quarantena, così macOS controlla app e altri file allo stesso modo degli archivi estratti con il Finder."
+            "value" : "le password zip possono contenere solo lettere non accentate, cifre e simboli, fino a 99"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bestanden die uit een gedownload archief worden uitgepakt, behouden de quarantainekenmerken ervan, zodat macOS apps en andere bestanden op dezelfde manier controleert als archieven die met de Finder zijn uitgepakt."
+            "value" : "zip-wachtwoorden mogen alleen letters zonder accenten, cijfers en symbolen bevatten, maximaal 99"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pliki rozpakowane z pobranego archiwum zachowują jego atrybut kwarantanny, dzięki czemu macOS sprawdza aplikacje i inne pliki tak samo jak archiwa rozpakowane za pomocą Findera."
+            "value" : "hasła zip mogą zawierać tylko litery bez znaków diakrytycznych, cyfry i symbole, maksymalnie 99"
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Os ficheiros extraídos de um arquivo descarregado mantêm o respetivo atributo de quarentena, para que o macOS verifique aplicações e outros ficheiros da mesma forma que os arquivos extraídos com o Finder."
+            "value" : "as palavras-passe zip só podem ter letras sem acentos, algarismos e símbolos, até 99"
+          }
+        }
+      }
+    },
+    "ZipCrypto (weak, for older apps)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZipCrypto (schwach, für ältere Apps)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZipCrypto (débil, para apps antiguas)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZipCrypto (faible, pour les anciennes apps)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZipCrypto (debole, per app meno recenti)"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZipCrypto (zwak, voor oudere apps)"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZipCrypto (słabe, dla starszych aplikacji)"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZipCrypto (fraca, para apps antigas)"
+          }
+        }
+      }
+    },
+    "“%@” was changed in another app." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ wurde in einer anderen App geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” se ha modificado en otra app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » a été modifié dans une autre app."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” è stato modificato in un’altra app."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘%@’ is in een andere app gewijzigd."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plik „%@” został zmieniony w innej aplikacji."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” foi alterado noutra app."
+          }
+        }
+      }
+    },
+    "“%@” was changed outside this window, so nothing was done. The window now shows the current contents." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ wurde außerhalb dieses Fensters geändert, daher wurde nichts ausgeführt. Das Fenster zeigt jetzt den aktuellen Inhalt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” se ha modificado fuera de esta ventana, así que no se ha hecho nada. La ventana muestra ahora el contenido actual."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » a été modifié en dehors de cette fenêtre, rien n’a donc été fait. La fenêtre affiche maintenant le contenu actuel."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” è stato modificato fuori da questa finestra, quindi non è stato fatto nulla. La finestra mostra ora il contenuto attuale."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘%@’ is buiten dit venster gewijzigd, dus er is niets gedaan. Het venster toont nu de huidige inhoud."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archiwum „%@” zmieniono poza tym oknem, więc nic nie zrobiono. Okno pokazuje teraz bieżącą zawartość."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” foi alterado fora desta janela, por isso nada foi feito. A janela mostra agora o conteúdo atual."
           }
         }
       }

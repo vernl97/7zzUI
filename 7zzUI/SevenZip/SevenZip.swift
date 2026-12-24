@@ -46,6 +46,11 @@ nonisolated extension SZKError.Code: @retroactive CustomStringConvertible {
         case .unreadable: String(localized: "could not be read or written")
         case .damaged: String(localized: "damaged")
         case .unsupported: String(localized: "unsupported")
+        case .diskFull: String(localized: "there is not enough free space on the disk")
+        case .fileMissing: String(localized: "the file is not there any more")
+        case .unsafeLink: String(localized: "a link that points outside the folder was blocked")
+        case .passwordUnsupported:
+            String(localized: "zip passwords can only use unaccented letters, digits and symbols, up to 99")
         case .failed: String(localized: "failed")
         @unknown default: String(localized: "failed")
         }

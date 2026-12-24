@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import io
+import ipaddress
 import json
 import os
 import re
@@ -828,6 +829,40 @@ class DashboardHandler(BaseHTTPRequestHandler):
         raw = json.dumps(payload).encode("utf-8")
         self._send_bytes(status, "application/json; charset=utf-8", raw)
 
+    def _refusal(self) -> str | None:
+        """Why this request must not be answered, or None.
+
+        The server listens on this Mac only, but every page open in a browser
+        here can reach it, and the actions run commands. So: the Host has to be
+        an address or this machine's own name (a rebound DNS name is neither),
+        and whatever a browser says about the page behind it has to be us.
+        """
+        host = (self.headers.get("Host") or "").strip().lower()
+        try:
+            name = urllib.parse.urlsplit(f"//{host}").hostname or ""
+        except ValueError:
+            name = ""
+        if name not in ("localhost", str(self.server.server_address[0]).lower()):
+            try:
+                ipaddress.ip_address(name)
+            except ValueError:
+                return "unknown Host"
+        origin = self.headers.get("Origin")
+        if origin is not None and origin.strip().lower() != f"http://{host}":
+            return "cross-origin request"
+        if self.headers.get("Sec-Fetch-Site", "none") not in ("none", "same-origin"):
+            return "cross-site request"
+        return None
+
+    def _refused(self) -> bool:
+        reason = self._refusal()
+        if reason is None:
+            return False
+        # The body, if any, stays unread, so the connection cannot be reused.
+        self.close_connection = True
+        self._send_json(HTTPStatus.FORBIDDEN, {"ok": False, "error": reason})
+        return True
+
     def _read_json_body(self) -> dict:
         try:
             length = int(self.headers.get("Content-Length") or "0")
@@ -844,6 +879,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
         return data
 
     def do_GET(self) -> None:  # noqa: N802
+        if self._refused():
+            return
         parsed = urllib.parse.urlsplit(self.path)
         path = parsed.path
         qs = urllib.parse.parse_qs(parsed.query)
@@ -940,6 +977,16 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
 
     def do_POST(self) -> None:  # noqa: N802
+        if self._refused():
+            return
+        # A plain HTML form can send any body, but not under this type.
+        if self.headers.get_content_type() != "application/json":
+            self.close_connection = True
+            self._send_json(
+                HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
+                {"ok": False, "error": "Content-Type must be application/json"},
+            )
+            return
         path = urllib.parse.urlsplit(self.path).path
         try:
             body = self._read_json_body()
@@ -975,6 +1022,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
 
     def do_DELETE(self) -> None:  # noqa: N802
+        if self._refused():
+            return
         path = urllib.parse.urlsplit(self.path).path
         m_del = re.fullmatch(r"/api/tickets/queue/([^/]+)", path)
         if m_del:

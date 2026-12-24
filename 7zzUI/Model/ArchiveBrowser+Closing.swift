@@ -25,7 +25,11 @@ extension ArchiveBrowser {
             undoManager?.removeAllActions(withTarget: step.menuTarget)
         }
         isClosing = true
-        removeScratchWhenIdle()
+        guard !changedCopies.isEmpty else { return removeScratchWhenIdle() }
+        Task {
+            await offerChangedCopies()
+            removeScratchWhenIdle()
+        }
     }
 
     /// A drag calls this before asking for its file and `endReading()` once

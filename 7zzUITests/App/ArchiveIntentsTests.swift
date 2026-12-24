@@ -102,4 +102,17 @@ final class ArchiveIntentsTests: XCTestCase {
     private func eventIdentifier(of url: URL) -> String? {
         Quarantine.properties(of: url)?.raw["LSQuarantineEventIdentifier"] as? String
     }
+
+    func testADamagedArchiveIsAnAnswerNotAnError() async throws {
+        let url = fixtures.path("test-me.7z")
+        try await Archive.create(at: url, from: [fixtures.tree], format: "7z", level: .store)
+        let whole = try await IntentScratch.isIntact(url, threadLimit: nil)
+        XCTAssertTrue(whole)
+
+        var bytes = try Data(contentsOf: url)
+        for offset in 2048..<3072 { bytes[offset] = ~bytes[offset] }
+        try bytes.write(to: url)
+        let damaged = try await IntentScratch.isIntact(url, threadLimit: nil)
+        XCTAssertFalse(damaged)
+    }
 }

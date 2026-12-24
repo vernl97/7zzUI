@@ -1,4 +1,5 @@
 import Foundation
+import SevenZipCore
 import SevenZipKit
 
 nonisolated extension ArchiveTree {
@@ -146,7 +147,7 @@ nonisolated extension ArchiveTree {
         var bytes: UInt64 = 0
         for node in withoutDescendants(nodes, selectedIDs: selection) {
             files += node.fileCount
-            bytes += node.size ?? 0
+            bytes = bytes.addingSaturated(node.size ?? 0)
         }
         assert(files <= fileCount && bytes <= totalSize, "ArchiveTree.summary(of:); selection exceeds archive")
         return (files, bytes)
