@@ -102,7 +102,10 @@ struct SettingsView: View {
             )
             .tabItem { Label("Permissions", systemImage: "hand.raised") }
         }
-        .frame(width: 500, height: 600)
+        // Wide enough for all seven tabs in every language (German and Dutch
+        // need 550): SwiftUI gives a tab that lands in the toolbar's » menu
+        // no action, so it is greyed out there and cannot be opened.
+        .frame(width: 600, height: 600)
         .accessibilityIdentifier(AccessibilityID.Settings.tabs)
         .onAppear(perform: refresh)
         // Asked again whenever the app comes back to the front: these switches
