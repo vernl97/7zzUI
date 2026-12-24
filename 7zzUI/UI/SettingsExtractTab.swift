@@ -55,17 +55,13 @@ struct SettingsExtractTab: View {
                     isOn: $preferences.alwaysExtractsIntoSubfolder)
             } footer: {
                 Text(
-                    "When off, an archive with just one top-level item extracts straight into the destination folder. When on, every archive gets its own folder named after it, even if the archive already contains a single folder."
+                    "When off, archives with a single top-level item are extracted without a subfolder."
                 )
             }
             Section {
                 Toggle(
                     "Recognize archives by their contents",
                     isOn: $preferences.detectsArchiveContent)
-            } footer: {
-                Text(
-                    "Files without a known archive extension are checked for an archive signature before they are sorted."
-                )
             }
             Section {
                 Toggle(
@@ -73,7 +69,7 @@ struct SettingsExtractTab: View {
                     isOn: $preferences.inheritsQuarantineFromDownloads)
             } footer: {
                 Text(
-                    "Files extracted from an archive downloaded from the internet keep its quarantine attribute, so macOS checks apps and other files the same way it checks archives unpacked with Finder."
+                    "macOS checks the extracted files like any other download."
                 )
             }
         }

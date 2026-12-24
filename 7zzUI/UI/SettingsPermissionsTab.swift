@@ -43,12 +43,7 @@ struct SettingsPermissionsTab: View {
             } header: {
                 Text("Folders")
             } footer: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(
-                        "Folders protected by macOS itself, such as the Photos library, stay closed to every app whatever you allow here. 7zzUI skips them and says so."
-                    )
-                    Text("External drives are not inside your home folder, so each drive needs its own grant once.")
-                }
+                Text("External drives need their own permission.")
             }
         }
         .formStyle(.grouped)
@@ -115,7 +110,7 @@ struct SettingsPermissionsTab: View {
             _ = await model.askWritableFolder(
                 message: String(
                     localized:
-                        "Choose a folder 7zzUI may use without asking. Everything inside it is included: your home folder covers almost everything."
+                        "Choose a folder 7zzUI may use without asking, including everything inside it."
                 ),
                 suggesting: PermissionReport.realHome)
             refresh()
@@ -127,7 +122,7 @@ struct SettingsPermissionsTab: View {
             _ = await model.askWritableFolder(
                 message: String(
                     localized:
-                        "Choose your home folder so 7zzUI can write beside archives anywhere inside it. Everything in it is included: Desktop, Documents and Downloads too."
+                        "Choose your home folder to let 7zzUI write anywhere inside it, including Desktop, Documents and Downloads."
                 ),
                 suggesting: PermissionReport.realHome)
             refresh()

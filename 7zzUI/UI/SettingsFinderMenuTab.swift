@@ -29,7 +29,7 @@ struct SettingsFinderMenuTab: View {
                 Text("For any file or folder")
             } footer: {
                 Text(
-                    "Add to 7z Archive and Add to Zip Archive compress at once, with the preset you used last and no password."
+                    "Add to 7z Archive and Add to Zip Archive use your last preset, without a password."
                 )
             }
             Section {
@@ -38,10 +38,10 @@ struct SettingsFinderMenuTab: View {
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(
-                        "Mounted disk images count as external volumes. If Finder shows 7zzUI's icon for a volume in the sidebar, turn this off."
+                        "If the Finder shows 7zzUI's icon on volumes in the sidebar, turn off external volumes."
                     )
                     Text(
-                        "Changes show the next time you right-click in the Finder. Turn on 7zzUI's Finder extension in Permissions if the menu is missing."
+                        "Menu missing? Turn it on in Permissions."
                     )
                 }
             }

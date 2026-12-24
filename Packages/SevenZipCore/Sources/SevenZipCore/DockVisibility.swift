@@ -24,20 +24,6 @@ public nonisolated enum DockVisibility: String, CaseIterable, Identifiable, Send
         }
     }
 
-    public var detail: String {
-        switch self {
-        case .always:
-            String(localized: "The Dock icon is always shown.")
-        case .whenConfigurationWindowsOpen:
-            String(
-                localized:
-                    "The Dock icon stays hidden during normal use and appears while a configuration window, such as Settings or 7-Zip Engine, is open."
-            )
-        case .never:
-            String(localized: "The Dock icon is never shown. Progress and other windows still appear.")
-        }
-    }
-
     /// Whether the Dock icon should be shown with this many configuration windows open.
     public func showsDockIcon(configurationWindowCount: Int) -> Bool {
         switch self {

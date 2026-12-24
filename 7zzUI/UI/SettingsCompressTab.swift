@@ -90,9 +90,9 @@ struct SettingsCompressTab: View {
                 Toggle("Keep symbolic links", isOn: $preferences.storesSymbolicLinks)
                 Toggle("Keep hard links", isOn: $preferences.storesHardLinks)
             } footer: {
-                (storesLinks
-                    ? Text("Links are stored as links.")
-                    : Text("Links are replaced by what they point to."))
+                if !storesLinks {
+                    Text("Links are replaced by what they point to.")
+                }
             }
         }
         .formStyle(.grouped)

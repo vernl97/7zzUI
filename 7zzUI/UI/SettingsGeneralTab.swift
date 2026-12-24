@@ -55,8 +55,6 @@ struct SettingsGeneralTab: View {
                         Text(choice.title).tag(choice)
                     }
                 }
-            } footer: {
-                Text(preferences.dockVisibility.detail)
             }
 
             Section {
@@ -69,7 +67,7 @@ struct SettingsGeneralTab: View {
                 Text("Open archives with")
             } footer: {
                 Text(
-                    "macOS asks you to confirm each archive type separately. Unticked formats go back to the app that opened them before."
+                    "macOS asks you to confirm each archive type separately."
                 )
             }
 
@@ -81,20 +79,12 @@ struct SettingsGeneralTab: View {
                 }
             } header: {
                 Text("Opening")
-            } footer: {
-                Text(
-                    "Items dropped on the window are gathered to extract or compress. File › Open… always shows contents."
-                )
             }
 
             Section {
                 Toggle(
                     "Bring 7zzUI to the front when a task starts",
                     isOn: $preferences.bringToFrontOnTaskStart)
-            } footer: {
-                Text(
-                    "Compression and extraction bring 7zzUI and its window forward, even when they start from the Finder."
-                )
             }
 
             if updater.isAvailable {

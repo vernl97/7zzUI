@@ -23,7 +23,7 @@ struct SettingsPasswordsTab: View {
                     isOn: $preferences.offersKeychain)
             } footer: {
                 Text(
-                    "A password is saved only if you tick the box in the prompt. Turning this off also ignores saved passwords. They are tied to the archive's path, so moving the file forgets it."
+                    "When off, saved passwords are ignored too. Moving an archive forgets its password."
                 )
             }
 

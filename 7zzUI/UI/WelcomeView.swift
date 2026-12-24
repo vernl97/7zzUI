@@ -109,7 +109,7 @@ struct WelcomeView: View {
                 Text("Open archives with 7zzUI?")
                     .font(.title2.bold())
                 Text(
-                    "Double-clicking a .zip, .7z, .rar or other common archive will open it here. Disc images keep opening as they do now."
+                    "Common archives like .zip, .7z and .rar will open here when you double-click them."
                 )
                 // macOS asks once per type, with no way to answer for all.
                 if let typesToChange, typesToChange > 1 {
@@ -127,7 +127,7 @@ struct WelcomeView: View {
                         .foregroundStyle(.secondary)
                         .opacity(typesToChange == nil ? 0 : 1)
                 }
-                Text("You can change this later in Settings, or for a single type in the Finder’s Get Info window.")
+                Text("You can change this later in Settings.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 if let refusal {
@@ -150,9 +150,9 @@ struct WelcomeView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Add 7zzUI to the Finder’s menu?")
                     .font(.title2.bold())
-                Text("Right-click files in the Finder to extract, open, test or compress them with 7zzUI.")
+                Text("Right-click files to extract, open, test or compress them.")
                 Text(
-                    "macOS asks you to allow this yourself: in System Settings, under Login Items & Extensions, turn on 7zzUI’s Finder extension, then come back here."
+                    "Turn on 7zzUI in System Settings, under Login Items & Extensions."
                 )
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -179,9 +179,9 @@ struct WelcomeView: View {
                 Text("Let 7zzUI write next to your archives?")
                     .font(.title2.bold())
                 Text(
-                    "Extracting has to write files beside the archive. Allowing your home folder once lets 7zzUI write anywhere inside it — Desktop, Documents, Downloads and the rest — without asking again."
+                    "Allow your home folder once, and 7zzUI can write anywhere inside it without asking again."
                 )
-                Text("External drives are not inside your home folder; you can allow one when 7zzUI first needs it.")
+                Text("External drives need their own permission.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -249,7 +249,7 @@ struct WelcomeView: View {
         panel.allowsMultipleSelection = false
         panel.message = String(
             localized:
-                "Choose your home folder so 7zzUI can write beside archives anywhere inside it. Everything in it is included: Desktop, Documents and Downloads too."
+                "Choose your home folder to let 7zzUI write anywhere inside it, including Desktop, Documents and Downloads."
         )
         panel.prompt = String(localized: "Use This Folder")
         panel.directoryURL = PermissionReport.realHome
