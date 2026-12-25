@@ -115,4 +115,48 @@ final class ArchiveIntentsTests: XCTestCase {
         let damaged = try await IntentScratch.isIntact(url, threadLimit: nil)
         XCTAssertFalse(damaged)
     }
+
+    // MARK: - Reading in place
+
+    func testAnArchiveHandedOverAsAFileIsReadWhereItIs() throws {
+        let scratch = fixtures.path("scratch")
+        try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+        XCTAssertEqual(try IntentScratch.source(for: IntentFile(fileURL: archive), in: scratch), archive)
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: scratch.path).isEmpty)
+
+        let data = IntentFile(data: try Data(contentsOf: archive), filename: "sent.7z")
+        let copy = try IntentScratch.source(for: data, in: scratch)
+        XCTAssertEqual(copy.lastPathComponent, "sent.7z")
+        XCTAssertEqual(try Data(contentsOf: copy), try Data(contentsOf: archive))
+    }
+
+    // MARK: - Preferences
+
+    @MainActor
+    func testIntentsGoByTheAppsPreferences() throws {
+        let suite = "ArchiveIntentsTests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        var read = IntentPreferences(defaults: defaults)
+        XCTAssertNil(read.threadLimit)
+        XCTAssertEqual(read.exclusions, Preferences.defaultExcludedNames)
+        XCTAssertTrue(read.inheritsQuarantine)
+        XCTAssertNil(defaults.persistentDomain(forName: suite)?.keys.first, "reading writes nothing")
+
+        let preferences = Preferences(defaults: defaults)
+        preferences.maxThreadsPerOperation = 1
+        preferences.excludedNames = ["*.tmp"]
+        preferences.inheritsQuarantineFromDownloads = false
+        read = IntentPreferences(defaults: defaults)
+        XCTAssertEqual(read.threadLimit, 1)
+        XCTAssertEqual(read.exclusions, ["*.tmp"])
+        XCTAssertFalse(read.inheritsQuarantine)
+
+        preferences.excludesSystemFiles = false
+        defaults.set(100_000, forKey: "MaxThreadsPerOperation")
+        read = IntentPreferences(defaults: defaults)
+        XCTAssertEqual(read.exclusions, [])
+        XCTAssertEqual(read.threadLimit, Preferences.maxThreadsPerOperationLimit)
+    }
 }

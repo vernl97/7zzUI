@@ -25,11 +25,8 @@ extension MainList {
     }
 
     /// Whether `open` would do anything: a running job has nothing yet.
-    func canOpen(_ ids: Set<MainRow.ID>, fileURLs: [URL]? = nil, jobs knownJobs: [Job]? = nil) -> Bool {
-        let selectedFiles = fileURLs ?? files(in: ids)
-        if !selectedFiles.isEmpty { return true }
-        let selectedJobs = knownJobs ?? jobs(in: ids)
-        return selectedJobs.contains { $0.testReport != nil || $0.resultURL != nil || $0.browsableArchive != nil }
+    func canOpen(files: [URL], jobs: [Job]) -> Bool {
+        !files.isEmpty || jobs.contains(where: \.canOpen)
     }
 
     /// The files themselves and what finished jobs made.
@@ -54,7 +51,7 @@ extension MainList {
             switch id {
             case .archive(let url): model.unstageArchive(url)
             case .item(let url): model.unstage(url)
-            case .job(let id): if let job = job(id) { model.queue.remove(job) }
+            case .job(let id): if let job = model.queue.job(withID: id) { model.queue.remove(job) }
             }
         }
         selection.subtract(ids.filter { !$0.isJob })

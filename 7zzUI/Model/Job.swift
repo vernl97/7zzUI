@@ -175,15 +175,38 @@ final class Job: Identifiable {
         return false
     }
 
-    /// Set when a test finishes, healthy or not.
-    var testReport: TestReport?
+    /// Set when a test finishes, healthy or not. The queue takes older ones
+    /// back: a report has a row for every entry.
+    var testReport: TestReport? {
+        didSet {
+            if let testReport { testVerdict = (testReport.summary, testReport.isHealthy) }
+        }
+    }
+    /// What the job's row says of its report, also once that is gone.
+    private(set) var testVerdict: (summary: String, isHealthy: Bool)?
 
-    /// Drops the live browser archive once the job has ended, keeping only
-    /// the display metadata in its request.
-    func releaseArchive() {
-        guard case .extractEntries(var selection) = request, selection.archive != nil else { return }
-        selection.archive = nil
-        request = .extractEntries(selection)
+    /// Whether opening the job's row would do anything: a running one has
+    /// nothing to show yet.
+    var canOpen: Bool { testReport != nil || resultURL != nil || browsableArchive != nil }
+
+    /// Drops what only running the job needed, passwords and the live browser
+    /// archive above all, keeping what its row still says and does.
+    func releasePayload() {
+        switch request {
+        case .extractEntries(var selection):
+            selection.archive = nil
+            selection.password = nil
+            selection.archiveQuarantine = nil
+            // Still not `nil`, which would mean the whole archive.
+            if selection.indexes != nil { selection.indexes = [] }
+            request = .extractEntries(selection)
+        case .compress(var compression):
+            compression.sources = []
+            compression.password = nil
+            request = .compress(compression)
+        case .extract, .test:
+            break
+        }
     }
 
     /// The archive file a browser can open for this job, if there is one.

@@ -31,9 +31,9 @@ extension CompressionProfileTests {
 
     // MARK: - The sheet's model
 
-    func testChoosingASavedProfileBringsItsFormat() {
+    func testChoosingASavedProfileBringsItsFormat() async {
         let saved = preferences.save(CompressionProfile(name: "", format: "zip", level: 7), as: "Zip it")
-        let draft = CompressionDraft(sources: [fixtures.tree], preferences: preferences)
+        let draft = await CompressionDraft.make(sources: [fixtures.tree], preferences: preferences)
         XCTAssertEqual(draft.formatName, "7z")
 
         draft.choose(saved.id)
@@ -45,8 +45,8 @@ extension CompressionProfileTests {
         XCTAssertTrue(draft.isModified)
     }
 
-    func testChangingFormatDropsAMethodItCannotUse() {
-        let draft = CompressionDraft(sources: [fixtures.tree], preferences: preferences)
+    func testChangingFormatDropsAMethodItCannotUse() async {
+        let draft = await CompressionDraft.make(sources: [fixtures.tree], preferences: preferences)
         draft.profile.method = .ppmd
         draft.profile.dictionary = 64 << 20
         draft.formatName = "tar"

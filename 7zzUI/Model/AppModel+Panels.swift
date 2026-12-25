@@ -64,7 +64,8 @@ extension AppModel {
         panel.message = String(localized: "Choose files and folders to compress.")
         panel.prompt = String(localized: "Choose")
         guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
-        beginCompression(of: panel.urls)
+        let urls = panel.urls
+        Task { await beginCompression(of: urls) }
     }
 
     /// The main window's right target, clicked rather than dropped on.

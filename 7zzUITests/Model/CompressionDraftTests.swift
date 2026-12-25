@@ -44,8 +44,8 @@ final class CompressionDraftTests: XCTestCase {
         XCTAssertFalse(CompressionDraft.formats(for: [fixtures.tree]).contains("zstd"))
     }
 
-    func testChangingTheFormatRenamesTheOutput() {
-        let draft = CompressionDraft(sources: [fixtures.tree], preferences: Preferences())
+    func testChangingTheFormatRenamesTheOutput() async {
+        let draft = await CompressionDraft.make(sources: [fixtures.tree], preferences: Preferences())
         draft.formatName = "zip"
         draft.formatChanged()
         XCTAssertEqual(draft.output.pathExtension, "zip")
@@ -53,19 +53,20 @@ final class CompressionDraftTests: XCTestCase {
     }
 
     /// A `.tar` packed with gzip is a `.tar.gz`; `archive.gz` hides the tar.
-    func testSingleFileFormatsKeepTheWholeFileName() throws {
+    func testSingleFileFormatsKeepTheWholeFileName() async throws {
         let tar = fixtures.path("site.tar")
         try Data("x".utf8).write(to: tar)
-        let draft = CompressionDraft(sources: [tar], preferences: Preferences())
+        let draft = await CompressionDraft.make(sources: [tar], preferences: Preferences())
         for (format, name) in [("gzip", "site.tar.gz"), ("7z", "site.7z"), ("xz", "site.tar.xz")] {
             draft.formatName = format
             draft.formatChanged()
+            await draft.naming?.value
             XCTAssertEqual(draft.output.lastPathComponent, name)
         }
     }
 
-    func testATypedNameSurvivesAFormatChange() {
-        let draft = CompressionDraft(sources: [fixtures.tree], preferences: Preferences())
+    func testATypedNameSurvivesAFormatChange() async {
+        let draft = await CompressionDraft.make(sources: [fixtures.tree], preferences: Preferences())
         draft.output = fixtures.path("holiday.7z")
         draft.formatName = "zip"
         draft.formatChanged()
@@ -73,26 +74,28 @@ final class CompressionDraftTests: XCTestCase {
     }
 
     /// The number only stepped round a `tree.7z` that was already there.
-    func testChangingTheFormatDropsANumberTheNewNameDoesNotNeed() throws {
+    func testChangingTheFormatDropsANumberTheNewNameDoesNotNeed() async throws {
         try Data().write(to: fixtures.path("tree.7z"))
-        let draft = CompressionDraft(sources: [fixtures.tree], preferences: Preferences())
+        let draft = await CompressionDraft.make(sources: [fixtures.tree], preferences: Preferences())
         draft.formatName = "7z"
         draft.formatChanged()
+        await draft.naming?.value
         XCTAssertEqual(draft.output.lastPathComponent, "tree 2.7z")
         draft.formatName = "zip"
         draft.formatChanged()
+        await draft.naming?.value
         XCTAssertEqual(draft.output.lastPathComponent, "tree.zip")
     }
 
-    func testAFormatWithoutMethodsStillAnswersThePicker() {
-        let draft = CompressionDraft(sources: [fixtures.tree], preferences: Preferences())
+    func testAFormatWithoutMethodsStillAnswersThePicker() async {
+        let draft = await CompressionDraft.make(sources: [fixtures.tree], preferences: Preferences())
         draft.formatName = "tar"
         XCTAssertTrue(draft.availableMethods.isEmpty)
         XCTAssertEqual(draft.selectedMethod, .copy)
     }
 
-    func testOnly7zAndZipTakeAPassword() {
-        let draft = CompressionDraft(sources: [fixtures.tree], preferences: Preferences())
+    func testOnly7zAndZipTakeAPassword() async {
+        let draft = await CompressionDraft.make(sources: [fixtures.tree], preferences: Preferences())
         draft.formatName = "7z"
         XCTAssertTrue(draft.supportsPassword)
         XCTAssertTrue(draft.supportsHeaderEncryption)
@@ -105,8 +108,8 @@ final class CompressionDraftTests: XCTestCase {
 
     /// Switching away from 7z must not leave a header-encryption flag behind
     /// for a format that cannot honour it.
-    func testChangingFormatClearsSettingsTheNewFormatCannotHonour() {
-        let draft = CompressionDraft(sources: [fixtures.tree], preferences: Preferences())
+    func testChangingFormatClearsSettingsTheNewFormatCannotHonour() async {
+        let draft = await CompressionDraft.make(sources: [fixtures.tree], preferences: Preferences())
         draft.formatName = "7z"
         draft.password = "secret"
         draft.encryptsHeader = true
@@ -119,8 +122,8 @@ final class CompressionDraftTests: XCTestCase {
 
     /// Remembering is opt-in, and only means something when there is a
     /// password to save in a format that takes one.
-    func testRememberingAPasswordNeedsAPasswordAndAPasswordFormat() {
-        let draft = CompressionDraft(sources: [fixtures.tree], preferences: Preferences())
+    func testRememberingAPasswordNeedsAPasswordAndAPasswordFormat() async {
+        let draft = await CompressionDraft.make(sources: [fixtures.tree], preferences: Preferences())
         draft.formatName = "7z"
         draft.password = "secret"
         XCTAssertFalse(draft.request.remembersPassword, "not asked for")
@@ -134,8 +137,8 @@ final class CompressionDraftTests: XCTestCase {
 
     /// A format that cannot take a password must not leave the Keychain
     /// opt-in set for the next one that can.
-    func testChangingToAFormatWithoutPasswordsClearsRememberPassword() {
-        let draft = CompressionDraft(sources: [fixtures.tree], preferences: Preferences())
+    func testChangingToAFormatWithoutPasswordsClearsRememberPassword() async {
+        let draft = await CompressionDraft.make(sources: [fixtures.tree], preferences: Preferences())
         draft.formatName = "7z"
         draft.password = "secret"
         draft.rememberPassword = true
@@ -146,25 +149,25 @@ final class CompressionDraftTests: XCTestCase {
         XCTAssertFalse(draft.request.remembersPassword)
     }
 
-    func testASingleSelectionIsNamedAfterItself() {
-        let draft = CompressionDraft(sources: [fixtures.tree], preferences: Preferences())
+    func testASingleSelectionIsNamedAfterItself() async {
+        let draft = await CompressionDraft.make(sources: [fixtures.tree], preferences: Preferences())
         XCTAssertEqual(ArchiveNaming.stem(of: draft.output), "tree")
     }
 
-    func testAMultipleSelectionIsCalledArchive() {
+    func testAMultipleSelectionIsCalledArchive() async {
         let sources = [
             fixtures.tree.appendingPathComponent("hello.txt"),
             fixtures.tree.appendingPathComponent("blob.bin"),
         ]
-        let draft = CompressionDraft(sources: sources, preferences: Preferences())
+        let draft = await CompressionDraft.make(sources: sources, preferences: Preferences())
         XCTAssertEqual(ArchiveNaming.stem(of: draft.output), "Archive")
         XCTAssertEqual(
             draft.output.deletingLastPathComponent().path(percentEncoded: false),
             fixtures.tree.path(percentEncoded: false) + "/")
     }
 
-    func testABareNameGetsTheFormatsExtension() {
-        let draft = CompressionDraft(sources: [fixtures.tree], preferences: Preferences())
+    func testABareNameGetsTheFormatsExtension() async {
+        let draft = await CompressionDraft.make(sources: [fixtures.tree], preferences: Preferences())
         draft.formatName = "7z"
         XCTAssertEqual(draft.completedFileName("backup"), "backup.7z")
         XCTAssertEqual(draft.completedFileName("backup.7z"), "backup.7z")
@@ -172,8 +175,8 @@ final class CompressionDraftTests: XCTestCase {
     }
 
     /// Replacing was confirmed for the name as typed, not for the completed one.
-    func testACompletedNameNeverReplacesAFile() {
-        let draft = CompressionDraft(sources: [fixtures.tree], preferences: Preferences())
+    func testACompletedNameNeverReplacesAFile() async {
+        let draft = await CompressionDraft.make(sources: [fixtures.tree], preferences: Preferences())
         draft.formatName = "7z"
         draft.accept(fixtures.path("backup"), exists: true)
         XCTAssertEqual(draft.output.lastPathComponent, "backup.7z")
@@ -182,8 +185,8 @@ final class CompressionDraftTests: XCTestCase {
         XCTAssertTrue(draft.replacesExisting)
     }
 
-    func testAMistypedPasswordOrVolumeSizeIsAProblem() {
-        let draft = CompressionDraft(sources: [fixtures.tree], preferences: Preferences())
+    func testAMistypedPasswordOrVolumeSizeIsAProblem() async {
+        let draft = await CompressionDraft.make(sources: [fixtures.tree], preferences: Preferences())
         draft.formatName = "zip"
         XCTAssertNil(draft.problem)
         draft.password = "secret"
@@ -197,5 +200,25 @@ final class CompressionDraftTests: XCTestCase {
         XCTAssertNil(draft.problem)
         draft.hasInvalidVolumeSize = true
         XCTAssertNotNil(draft.problem)
+    }
+
+    /// The panel's answer may come while a free name is still looked for.
+    func testAnAcceptedNameIsNotNumbered() async throws {
+        try Data().write(to: fixtures.path("tree.zip"))
+        let draft = await CompressionDraft.make(sources: [fixtures.tree], preferences: Preferences())
+        draft.formatName = "zip"
+        draft.formatChanged()
+        draft.accept(fixtures.path("tree.zip"), exists: true)
+        await draft.naming?.value
+        XCTAssertEqual(draft.output.lastPathComponent, "tree.zip")
+        XCTAssertTrue(draft.replacesExisting)
+    }
+
+    func testAFormatTheSelectionCannotTakeIsNotUsed() async {
+        let folder = await CompressionDraft.make(sources: [fixtures.tree], preferences: Preferences(), format: "gzip")
+        XCTAssertNotEqual(folder.formatName, "gzip")
+        let file = await CompressionDraft.make(
+            sources: [fixtures.tree.appendingPathComponent("hello.txt")], preferences: Preferences(), format: "gzip")
+        XCTAssertEqual(file.output.lastPathComponent, "hello.txt.gz")
     }
 }

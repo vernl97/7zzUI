@@ -38,42 +38,44 @@ extension ArchiveBrowser {
         }
     }
 
-    /// Apps that can open `node`, most useful first: Launch Services answers
-    /// for a file of the entry's type, not for the entry itself.
-    ///
-    /// Left synchronous on purpose: this is read from `BrowserMenu.body`, and
-    /// a menu cannot await an async answer. The result is cached per
-    /// extension, so only the first menu for an extension asks Launch
-    /// Services; preloading it before the menu opens would need the menu's
-    /// selected node, which is known only when it opens.
+    /// Apps that can open `node`, most useful first.
     func applicationsForOpening(_ node: ArchiveNode) -> [URL] {
         guard !node.isDirectory else { return [] }
-        let ext = node.lowercasedFileExtension
+        return OpenWithApplications.forExtension(node.lowercasedFileExtension)
+    }
+}
+
+/// Launch Services' answers per file extension, shared by every window.
+///
+/// Left synchronous on purpose: this is read from `BrowserMenu.body`, and a
+/// menu cannot await an async answer. Asked by type rather than about a file
+/// of that type: the apps are the same, and nothing is written to disk.
+@MainActor
+enum OpenWithApplications {
+    /// Long enough for every app someone might want, short enough to stay a
+    /// menu. Launch Services can list twenty handlers for plain text.
+    static let applicationLimit = 12
+    static let extensionLimit = 256
+    private(set) static var cache: [String: [URL]] = [:]
+
+    static func forExtension(_ ext: String) -> [URL] {
+        if let cached = cache[ext] { return cached }
         guard !ext.isEmpty, let type = UTType(filenameExtension: ext) else { return [] }
-        if let cached = openWithApplications[ext] { return cached }
-
-        // A file, not just a name: Launch Services ignores a URL that is not
-        // there. It is gone before the menu closes.
-        try? FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
-        let probe = scratch.appending(
-            component: "open-with-\(UUID().uuidString).\(ext)", directoryHint: .notDirectory)
-        guard FileManager.default.createFile(atPath: probe.path(percentEncoded: false), contents: nil)
-        else { return [] }
-        defer { try? FileManager.default.removeItem(at: probe) }
-
         var seen: Set<String> = []
-        var applications = NSWorkspace.shared.urlsForApplications(toOpen: probe).filter { url in
+        var applications = NSWorkspace.shared.urlsForApplications(toOpen: type).filter { url in
             seen.insert(url.standardizedFileURL.path).inserted
         }
         if applications.isEmpty, let fallback = NSWorkspace.shared.urlForApplication(toOpen: type) {
             applications = [fallback]
         }
-        let result = Array(applications.prefix(Self.applicationLimit))
-        openWithApplications[ext] = result
+        let result = Array(applications.prefix(applicationLimit))
+        if cache.count >= extensionLimit { cache.removeAll(keepingCapacity: true) }
+        cache[ext] = result
         return result
     }
 
-    /// Long enough for every app someone might want, short enough to stay a
-    /// menu. Launch Services can list twenty handlers for plain text.
-    static let applicationLimit = 12
+    /// An app installed or removed meanwhile: that takes leaving this one.
+    static func forget() {
+        cache.removeAll(keepingCapacity: true)
+    }
 }

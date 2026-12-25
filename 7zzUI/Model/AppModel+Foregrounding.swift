@@ -14,7 +14,7 @@ extension AppModel {
     /// Called by the queue only when `bringToFrontOnTaskStart` is on and the
     /// job is a compression or extraction.
     func bringToFrontForTaskStart(_ job: Job) {
-        let trackedByProgress = progressJobIDs.contains(job.id)
+        let trackedByProgress = progressJobIDSet.contains(job.id)
         let hasWindow = hasVisibleWindow
         let window = hasWindow ? foregroundWindow(trackedByProgress: trackedByProgress) : nil
 

@@ -113,4 +113,56 @@ final class ArchiveTreeQueriesTests: XCTestCase {
         XCTAssertTrue(a.children.allSatisfy { $0.parent === a })
         XCTAssertEqual(tree.entryIndexes(for: [a.id]), [1, 4, 5, 6])
     }
+
+    // MARK: - Entry indexes, renames and giving up
+
+    func testEntryIndexesMatchCollectingEveryDescendant() {
+        let tree = makeTree()
+        for step in 1..<12 {
+            let selection = Set(tree.allNodes.enumerated().filter { $0.offset % step == 0 }.map(\.element.id))
+            let paths = tree.allNodes.filter { selection.contains($0.id) }.map(\.path)
+            let expected = tree.allNodes.filter { node in
+                selection.contains(node.id) || paths.contains { node.path.hasPrefix($0 + "/") }
+            }
+            XCTAssertEqual(
+                tree.entryIndexes(for: selection), IndexSet(expected.compactMap(\.record?.index)),
+                "every \(step)th node")
+        }
+        XCTAssertTrue(tree.entryIndexes(for: []).isEmpty)
+    }
+
+    func testRenamingAFolderMovesEverythingInItAndNothingElse() throws {
+        let tree = makeTree()
+        let folder = try XCTUnwrap(tree.allNodes.first { $0.path == "top1/mid0" })
+        let renames = tree.renames(of: folder, to: "top1/new")
+        XCTAssertEqual(
+            Set(renames.values), Set((0..<6).map { "top1/new/file\($0).txt" } + ["top1/new"]))
+        let paths = Dictionary(
+            uniqueKeysWithValues: tree.allNodes.compactMap { node in node.record.map { ($0.index, node.path) } })
+        for (index, path) in renames {
+            XCTAssertEqual(paths[index]?.replacing("top1/mid0", with: "top1/new"), path)
+        }
+        XCTAssertTrue(makeTree().renames(of: folder, to: "top1/new").isEmpty, "a node of another tree")
+    }
+
+    func testACancelledSearchOrSortGivesNothing() {
+        let records = (0..<9_000).map {
+            EntryRecord(index: $0, path: "file\(($0 * 7_919) % 9_000).txt", size: 1)
+        }
+        let tree = ArchiveTree(records: records)
+        let order = [KeyPathComparator(\ArchiveNode.name, comparator: .localizedStandard)]
+        let reversed = [KeyPathComparator(\ArchiveNode.name, comparator: .localizedStandard, order: .reverse)]
+        let snapshot = ArchiveTreeSortSnapshot(roots: records.indices.map { tree.allNodes[$0] }, childrenByFolder: [:])
+        XCTAssertNotNil(snapshot.sorted(using: order))
+        XCTAssertNil(snapshot.sorted(using: order, isCancelled: { true }))
+
+        // Part way through, not only before the start.
+        var looks = 0
+        XCTAssertNil(
+            snapshot.sorted(using: reversed) {
+                looks += 1
+                return looks > 3
+            })
+        XCTAssertEqual(looks, 4, "it stops at the first yes")
+    }
 }

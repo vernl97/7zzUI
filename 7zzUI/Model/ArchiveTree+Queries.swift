@@ -8,7 +8,8 @@ nonisolated extension ArchiveTree {
     /// Main actor only when the tree is shared: for a background sort, capture
     /// `sortSnapshot()`, sort that value, then `apply(_:)` the plan here.
     mutating func sort(using comparators: [KeyPathComparator<ArchiveNode>]) {
-        apply(sortSnapshot().sorted(using: comparators))
+        guard let plan = sortSnapshot().sorted(using: comparators) else { return }
+        apply(plan)
     }
 
     func isSorted(by comparators: [KeyPathComparator<ArchiveNode>]) -> Bool {
@@ -45,7 +46,11 @@ nonisolated extension ArchiveTree {
 
     // MARK: - Searching
     /// Files/folders whose name contains `query` (case/accent-insensitive) and pass `filter`, in `comparators` order.
-    func matches(_ query: String, filter: EntryFilter, comparators: [KeyPathComparator<ArchiveNode>]) -> [ArchiveNode] {
+    /// Gives up, with nothing, once `isCancelled` says the answer is no longer wanted.
+    func matches(
+        _ query: String, filter: EntryFilter, comparators: [KeyPathComparator<ArchiveNode>],
+        isCancelled: () -> Bool = { false }
+    ) -> [ArchiveNode] {
         let foldedQuery = ArchiveNode.foldedSearchString(query.trimmingCharacters(in: .whitespaces))
         var found: [ArchiveNode]
         if foldedQuery.isEmpty, filter == .everything {
@@ -53,7 +58,8 @@ nonisolated extension ArchiveTree {
         } else {
             found = []
             var extensionVerdicts: [String: Bool] = [:]
-            for node in allNodes {
+            for (position, node) in allNodes.enumerated() {
+                if position.isMultiple(of: CancellableSort.stride), isCancelled() { return [] }
                 if filter != .everything, !filter.admits(node, extensionVerdicts: &extensionVerdicts) { continue }
                 if !foldedQuery.isEmpty, !node.searchName.contains(foldedQuery) { continue }
                 found.append(node)
@@ -62,38 +68,44 @@ nonisolated extension ArchiveTree {
         let lessThan =
             comparators.isEmpty
             ? ArchiveNode.pathLessThan : ArchiveNode.makeLessThan(comparators: comparators)
-        if !found.indices.dropFirst().allSatisfy({ !lessThan(found[$0], found[$0 - 1]) }) {
-            found.sort(by: lessThan)
-        }
-        return found
+        return CancellableSort.sorted(found, by: lessThan, isCancelled: isCancelled) ?? []
     }
 
     // MARK: - Selection
-    /// The node's slice of `allNodes` when its range still points at it.
-    private func subtreeRange(of node: ArchiveNode) -> Range<Int>? {
-        let r = node.subtreeRange
-        guard !r.isEmpty, r.upperBound <= allNodes.count, allNodes[r.lowerBound] === node else { return nil }
-        return r
-    }
-
-    /// Drops selected nodes inside another selected node (already covered).
-    private func withoutDescendants(_ nodes: [ArchiveNode], selectedIDs: Set<Int>) -> [ArchiveNode] {
-        guard nodes.count > 1 else { return nodes }
-        return nodes.filter { node in
-            var ancestor = node.parent
-            while let current = ancestor {
-                if selectedIDs.contains(current.id) { return false }
-                ancestor = current.parent
-            }
-            return true
+    /// The selected nodes in tree order, without those a selected folder
+    /// brings along. A folder's descendants are the `subtreeRange` behind it,
+    /// so one position to skip to replaces a walk up every node's parents.
+    private func forEachTopmost(of selection: Set<ArchiveNode.ID>, _ body: (ArchiveNode) -> Void) {
+        var covered = 0
+        func visit(_ node: ArchiveNode) {
+            guard node.subtreeRange.lowerBound >= covered else { return }
+            covered = node.subtreeRange.upperBound
+            body(node)
+        }
+        // As in `files(in:limit:)`: a few rows are looked up and put in order,
+        // a large selection is met on the way through the tree.
+        guard selection.count >= allNodes.count / 16 else {
+            selection.compactMap { nodesByID[$0] }
+                .sorted { $0.subtreeRange.lowerBound < $1.subtreeRange.lowerBound }
+                .forEach(visit)
+            return
+        }
+        var position = 0
+        while position < allNodes.count {
+            let node = allNodes[position]
+            position += 1
+            guard selection.contains(node.id) else { continue }
+            visit(node)
+            position = covered
         }
     }
 
     /// The selected nodes without those a selected folder brings along, by
     /// path the way the Finder orders names: what a drag or a copy carries.
     func topmost(of selection: Set<ArchiveNode.ID>) -> [ArchiveNode] {
-        withoutDescendants(selection.compactMap { nodesByID[$0] }, selectedIDs: selection)
-            .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+        var nodes: [ArchiveNode] = []
+        forEachTopmost(of: selection) { nodes.append($0) }
+        return nodes.sorted(by: ArchiveNode.pathLessThan)
     }
 
     /// The first `limit` selected files, in the tree's own order.
@@ -117,35 +129,52 @@ nonisolated extension ArchiveTree {
     }
 
     /// Entry indexes a selection stands for: own entry plus every entry beneath a selected folder.
-    func entryIndexes(for selection: some Sequence<ArchiveNode.ID>) -> IndexSet {
-        var nodes: [ArchiveNode] = []
-        var selectedIDs: Set<Int> = []
-        for id in selection {
-            guard let node = nodesByID[id] else { continue }
-            nodes.append(node)
-            selectedIDs.insert(id)
-        }
-        var indexes = IndexSet()
-        for node in withoutDescendants(nodes, selectedIDs: selectedIDs) {
-            if let range = subtreeRange(of: node) {
-                for member in allNodes[range] {
-                    if let index = member.record?.index { indexes.insert(index) }
-                }
-            } else {
-                for member in node.subtree {
-                    if let index = member.record?.index { indexes.insert(index) }
-                }
+    func entryIndexes(for selection: Set<ArchiveNode.ID>) -> IndexSet {
+        var indexes: [Int] = []
+        forEachTopmost(of: selection) { node in
+            for member in allNodes[node.subtreeRange] {
+                if let index = member.record?.index { indexes.append(index) }
             }
         }
-        return indexes
+        return Self.indexSet(of: indexes)
+    }
+
+    /// Whole runs in ascending order, so each one lands at the end of the set:
+    /// single indexes in tree order shift its ranges on every insertion.
+    private static func indexSet(of indexes: [Int]) -> IndexSet {
+        var result = IndexSet()
+        let ascending = indexes.sorted()
+        guard var start = ascending.first else { return result }
+        var end = start
+        for index in ascending.dropFirst() where index > end {
+            if index > end + 1 {
+                result.insert(integersIn: start...end)
+                start = index
+            }
+            end = index
+        }
+        result.insert(integersIn: start...end)
+        return result
+    }
+
+    /// The new path of every entry that moves when `node` becomes `newPath`,
+    /// by entry index. Empty for a node from before an edit: its indexes may
+    /// name other entries by now.
+    func renames(of node: ArchiveNode, to newPath: String) -> [Int: String] {
+        guard nodesByID[node.id] === node else { return [:] }
+        var renames: [Int: String] = [:]
+        for member in allNodes[node.subtreeRange] {
+            guard let index = member.record?.index else { continue }
+            renames[index] = newPath + member.path.dropFirst(node.path.count)
+        }
+        return renames
     }
 
     /// Files/bytes a selection covers, counting a folder's contents once even if also selected inside it.
     func summary(of selection: Set<ArchiveNode.ID>) -> (files: Int, bytes: UInt64) {
-        let nodes = selection.compactMap { nodesByID[$0] }
         var files = 0
         var bytes: UInt64 = 0
-        for node in withoutDescendants(nodes, selectedIDs: selection) {
+        forEachTopmost(of: selection) { node in
             files += node.fileCount
             bytes = bytes.addingSaturated(node.size ?? 0)
         }
@@ -160,26 +189,47 @@ nonisolated struct ArchiveTreeSortSnapshot: Sendable {
     let childrenByFolder: [Int: [ArchiveNode]]
 
     /// Sorts the copied lists off the main actor; shared nodes are never touched.
-    func sorted(using comparators: [KeyPathComparator<ArchiveNode>]) -> ArchiveTreeSortPlan {
+    /// `nil` once `isCancelled` says so: half a plan must not be applied.
+    func sorted(
+        using comparators: [KeyPathComparator<ArchiveNode>], isCancelled: () -> Bool = { false }
+    ) -> ArchiveTreeSortPlan? {
         let lessThan = ArchiveNode.makeLessThan(comparators: comparators)
         func foldersFirst(_ a: ArchiveNode, _ b: ArchiveNode) -> Bool {
             a.isDirectory != b.isDirectory ? a.isDirectory : lessThan(a, b)
         }
-        // Stored order is often already sorted; the adjacent check exits at the first inversion.
-        func sortedChildren(_ kids: [ArchiveNode]) -> [ArchiveNode] {
-            guard
-                kids.count > 1,
-                !kids.indices.dropFirst().allSatisfy({ !foldersFirst(kids[$0], kids[$0 - 1]) })
-            else { return kids }
-            return kids.sorted(by: foldersFirst)
-        }
         var sortedByFolder: [Int: [ArchiveNode]] = [:]
         sortedByFolder.reserveCapacity(childrenByFolder.count)
         for (id, kids) in childrenByFolder {
-            sortedByFolder[id] = sortedChildren(kids)
+            guard let sorted = CancellableSort.sorted(kids, by: foldersFirst, isCancelled: isCancelled)
+            else { return nil }
+            sortedByFolder[id] = sorted
         }
+        guard let sortedRoots = CancellableSort.sorted(roots, by: foldersFirst, isCancelled: isCancelled)
+        else { return nil }
         return ArchiveTreeSortPlan(
-            comparators: comparators, roots: sortedChildren(roots), childrenByFolder: sortedByFolder)
+            comparators: comparators, roots: sortedRoots, childrenByFolder: sortedByFolder)
+    }
+}
+
+/// A sort that can be given up part way: typing and header clicks replace one
+/// another faster than a large archive sorts.
+private nonisolated enum CancellableSort {
+    /// Nodes or comparisons between two looks at `isCancelled`.
+    static let stride = 2048
+    private struct Stopped: Error {}
+
+    static func sorted(
+        _ nodes: [ArchiveNode], by lessThan: (ArchiveNode, ArchiveNode) -> Bool, isCancelled: () -> Bool
+    ) -> [ArchiveNode]? {
+        if isCancelled() { return nil }
+        // Stored order is often already sorted; the adjacent check exits at the first inversion.
+        guard !nodes.indices.dropFirst().allSatisfy({ !lessThan(nodes[$0], nodes[$0 - 1]) }) else { return nodes }
+        var comparisons = 0
+        return try? nodes.sorted { a, b in
+            comparisons += 1
+            if comparisons.isMultiple(of: stride), isCancelled() { throw Stopped() }
+            return lessThan(a, b)
+        }
     }
 }
 

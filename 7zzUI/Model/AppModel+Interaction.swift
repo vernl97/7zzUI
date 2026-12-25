@@ -12,7 +12,7 @@ import Foundation
 extension AppModel {
     func askPassword(for archive: URL, incorrect: Bool, offersKeychain: Bool) async -> PasswordAnswer? {
         let useProgressWindow =
-            isProgressWindowOpen || queue.runningJobs.contains { progressJobIDs.contains($0.id) }
+            isProgressWindowOpen || queue.runningJobs.contains { progressJobIDSet.contains($0.id) }
         if useProgressWindow {
             if !isProgressWindowOpen { show(.progress) }
         } else if !isMainWindowOpen {

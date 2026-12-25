@@ -108,4 +108,16 @@ final class PowerSourceMonitorTests: XCTestCase {
         }
         XCTAssertNil(weakMonitor)
     }
+
+    /// IOKit is asked off the main actor; the answer arrives later and agrees.
+    func testTheSystemsStateArrivesAfterStarting() async throws {
+        let monitor = PowerSourceMonitor(observesSystem: false)
+        XCTAssertFalse(monitor.isOnBattery, "plugged in until known")
+        monitor.start()
+        let deadline = Date().addingTimeInterval(5)
+        while monitor.isOnBattery != PowerSourceMonitor.currentIsOnBattery(), Date() < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertEqual(monitor.isOnBattery, PowerSourceMonitor.currentIsOnBattery())
+    }
 }

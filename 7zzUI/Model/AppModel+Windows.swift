@@ -103,9 +103,7 @@ extension AppModel {
     }
 
     var progressJobs: [Job] {
-        guard !progressJobIDs.isEmpty else { return [] }
-        let jobsByID = Dictionary(queue.jobs.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return progressJobIDs.compactMap { jobsByID[$0] }
+        progressJobIDs.compactMap(queue.job(withID:))
     }
 
     /// The progress window's "Cancel All": only its own jobs, not whatever
@@ -127,9 +125,9 @@ extension AppModel {
     }
 
     var hasActiveProgressJobs: Bool {
-        guard !progressJobIDs.isEmpty else { return false }
-        return queue.jobs.contains { job in
-            progressJobIDs.contains(job.id) && !job.isFinished
+        guard !progressJobIDSet.isEmpty else { return false }
+        return queue.unfinishedJobs.contains { job in
+            progressJobIDSet.contains(job.id) && !job.isFinished
         }
     }
 

@@ -53,28 +53,40 @@ final class CompressionDraft: Identifiable {
     /// The file name last proposed, to tell one the person typed from ours.
     private var proposedName: String
 
-    init(sources: [URL], preferences: Preferences) {
+    /// What a draft starts from that takes a look at the disk to know.
+    private struct Start: Sendable {
+        let formats: [String]
+        let format: String
+        let output: URL
+    }
+
+    /// A draft for `sources`, in `format` if they can take it and otherwise in
+    /// the format used last. The disk is looked at off the main actor: the
+    /// selection may be on a share that is slow to answer.
+    static func make(sources: [URL], preferences: Preferences, format: String? = nil) async -> CompressionDraft {
+        let wanted = [format, preferences.defaultFormat].compactMap(\.self)
+        let start = await Task.detached(priority: .userInitiated) {
+            let formats = formats(for: sources)
+            let format = wanted.first(where: formats.contains) ?? formats.first ?? "7z"
+            let folder = ArchiveNaming.commonParent(of: sources) ?? URL.downloadsDirectory
+            let output = ArchiveNaming.unique(
+                folder.appending(component: defaultFileName(for: sources, format: format)))
+            return Start(formats: formats, format: format, output: output)
+        }.value
+        return CompressionDraft(sources: sources, preferences: preferences, start: start)
+    }
+
+    private init(sources: [URL], preferences: Preferences, start: Start) {
         self.sources = sources
         self.preferences = preferences
         var profile = preferences.profile(withID: preferences.profileID)
         profileID = profile.id
-
-        let folder =
-            ArchiveNaming.commonParent(of: sources)
-            ?? URL.downloadsDirectory
-        let candidates = Self.formats(for: sources)
-        availableFormats = candidates
-        let chosen =
-            candidates.contains(preferences.defaultFormat)
-            ? preferences.defaultFormat
-            : (candidates.first ?? "7z")
-        formatName = chosen
-        profile.format = chosen
+        availableFormats = start.formats
+        formatName = start.format
+        profile.format = start.format
         self.profile = profile
-        let proposed = ArchiveNaming.unique(
-            folder.appending(component: Self.defaultFileName(for: sources, format: chosen)))
-        proposedName = proposed.lastPathComponent
-        output = proposed
+        proposedName = start.output.lastPathComponent
+        output = start.output
         refreshPermission()
     }
 
@@ -125,14 +137,14 @@ final class CompressionDraft: Identifiable {
         }
     }
 
-    private static let singleMemberFormats: Set<String> = ["gzip", "bzip2", "xz"]
+    private nonisolated static let singleMemberFormats: Set<String> = ["gzip", "bzip2", "xz"]
 
     /// The writable formats that make sense for this selection.
     ///
     /// `gzip`, `bzip2` and `xz` hold exactly one file — the engine answers
     /// `SZKErrorUnsupported` for a folder — so they are only offered when the
     /// selection is a single file.
-    static func formats(for sources: [URL]) -> [String] {
+    nonisolated static func formats(for sources: [URL]) -> [String] {
         let singleFile = sources.count == 1 && !ArchiveNaming.isDirectory(sources[0])
         let order = ["7z", "zip", "tar", "gzip", "bzip2", "xz", "wim"]
         return SevenZip.writableFormats
@@ -145,7 +157,7 @@ final class CompressionDraft: Identifiable {
     var supportsPassword: Bool { formatName == "7z" || formatName == "zip" }
     var supportsHeaderEncryption: Bool { formatName == "7z" }
 
-    static func fileExtension(for formatName: String) -> String {
+    nonisolated static func fileExtension(for formatName: String) -> String {
         switch formatName {
         case "gzip": "gz"
         case "bzip2": "bz2"
@@ -158,7 +170,7 @@ final class CompressionDraft: Identifiable {
     /// A format that packs one file keeps that file's whole name in front of
     /// its own extension: `site.tar` becomes `site.tar.gz`, which is how
     /// everything that unpacks one knows there is a tar inside.
-    static func defaultFileName(for sources: [URL], format: String) -> String {
+    nonisolated static func defaultFileName(for sources: [URL], format: String) -> String {
         let name =
             singleMemberFormats.contains(format) && sources.count == 1
             ? sources[0].lastPathComponent
@@ -168,15 +180,17 @@ final class CompressionDraft: Identifiable {
 
     /// Keeps the output name in step with the chosen format: a typed name
     /// keeps its stem, an untouched one is proposed afresh — without the
-    /// number that only the previous format's name needed.
+    /// number that only the previous format's name needed. Should this one be
+    /// taken as well, `naming` steps aside from it.
     func formatChanged() {
         let isProposed = output.lastPathComponent == proposedName
         let name =
             isProposed
             ? Self.defaultFileName(for: sources, format: formatName)
             : "\(ArchiveNaming.stem(of: output)).\(Self.fileExtension(for: formatName))"
-        output = ArchiveNaming.unique(output.deletingLastPathComponent().appending(component: name))
-        if isProposed { proposedName = output.lastPathComponent }
+        output = output.deletingLastPathComponent().appending(component: name)
+        if isProposed { proposedName = name }
+        findFreeName(isProposed: isProposed)
         if !supportsPassword {
             password = ""
             passwordConfirmation = ""
@@ -190,6 +204,21 @@ final class CompressionDraft: Identifiable {
             profile.dictionary = nil
         }
         if formatName != "7z" { profile.solid = .automatic }
+    }
+
+    /// Looking for a name that is not taken, after a change of format.
+    @ObservationIgnored private(set) var naming: Task<Void, Never>?
+
+    private func findFreeName(isProposed: Bool) {
+        naming?.cancel()
+        let wanted = output
+        naming = Task {
+            let free = await Task.detached(priority: .userInitiated) { ArchiveNaming.unique(wanted) }.value
+            // Another name or folder since then is the person's own choice.
+            guard !Task.isCancelled, free != wanted, output == wanted else { return }
+            output = free
+            if isProposed { proposedName = free.lastPathComponent }
+        }
     }
 
     /// Whether the job will have to stop and ask before it can write here.
@@ -227,6 +256,8 @@ final class CompressionDraft: Identifiable {
     /// then asks before replacing a file; should a bare name still arrive, the
     /// question was about another file, and a taken name steps aside instead.
     func accept(_ chosen: URL, exists: Bool) {
+        // The answer stands, also over a file it replaces.
+        naming?.cancel()
         let name = completedFileName(chosen.lastPathComponent)
         let isAsChosen = name == chosen.lastPathComponent
         output = isAsChosen ? chosen : chosen.deletingLastPathComponent().appending(component: name)

@@ -206,7 +206,14 @@ final class CompressPanel: NSObject, NSOpenSavePanelDelegate {
     private func formatChanged() {
         draft.output = currentOutput
         draft.formatChanged()
-        panel.nameFieldStringValue = draft.output.lastPathComponent
+        let name = draft.output.lastPathComponent
+        panel.nameFieldStringValue = name
+        Task {
+            await draft.naming?.value
+            // Taken, so numbered, unless something else was typed meanwhile.
+            guard panel.nameFieldStringValue == name else { return }
+            panel.nameFieldStringValue = draft.output.lastPathComponent
+        }
     }
 
     /// The panel is the sheet here, so the naming alert hangs off it.

@@ -12,42 +12,53 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// Where a drag over the table would land. Only the row highlights and the
+/// hint read it: as state of the table's own view, every folder the drag
+/// crossed compared all of its rows again.
+@MainActor @Observable
+final class BrowserDropHover {
+    var isTargeted = false
+    /// The folder the drag is over.
+    var target: ArchiveNode?
+
+    /// Assigns only what changed; a drag reports its place many times a second.
+    func update(_ target: ArchiveNode?) {
+        if !isTargeted { isTargeted = true }
+        if self.target !== target { self.target = target }
+    }
+
+    func end() {
+        if isTargeted { isTargeted = false }
+        if target != nil { target = nil }
+    }
+}
+
 struct BrowserDropDelegate: DropDelegate {
     let browser: ArchiveBrowser
-    @Binding var isTargeted: Bool
-    @Binding var hoveredTarget: ArchiveNode?
+    let hover: BrowserDropHover
 
     func validateDrop(info: DropInfo) -> Bool {
         info.hasItemsConforming(to: [.fileURL])
     }
 
     func dropEntered(info: DropInfo) {
-        isTargeted = true
-        hoveredTarget = target(at: info.location)
+        hover.update(target(at: info.location))
     }
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
-        isTargeted = true
-        let target = target(at: info.location)
-        if hoveredTarget !== target { hoveredTarget = target }
+        hover.update(target(at: info.location))
         // Refused under the pointer too, not only in the hint.
         return DropProposal(operation: browser.canEdit ? .copy : .forbidden)
     }
 
     func dropExited(info: DropInfo) {
-        isTargeted = false
-        hoveredTarget = nil
+        hover.end()
     }
 
     func performDrop(info: DropInfo) -> Bool {
-        guard browser.canEdit else {
-            isTargeted = false
-            hoveredTarget = nil
-            return false
-        }
-        let folder = target(at: info.location) ?? hoveredTarget
-        isTargeted = false
-        hoveredTarget = nil
+        defer { hover.end() }
+        guard browser.canEdit else { return false }
+        let folder = target(at: info.location) ?? hover.target
         let providers = info.itemProviders(for: [.fileURL])
         Task {
             let urls = await fileURLs(from: providers)

@@ -29,7 +29,8 @@ extension AppModel {
     }
 
     func compressStaged() {
-        beginCompression(of: stagedItems)
+        let items = stagedItems
+        Task { await beginCompression(of: items) }
     }
 
     // MARK: - Gathering archives to extract

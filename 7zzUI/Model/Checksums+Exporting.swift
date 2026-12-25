@@ -48,20 +48,42 @@ extension ChecksumModel {
     /// Only for files on disk; an archive's entries have no place in the Finder.
     func revealInFinder(_ ids: Set<HashReport.Item.ID>) {
         guard let report, case .files(let urls) = source else { return }
-        let items = report.items.filter { ids.contains($0.id) }
-        guard !items.isEmpty else { return }
+        guard !ids.isEmpty else { return }
         Task {
             let found = await Task.detached(priority: .userInitiated) {
-                items.compactMap { item in
-                    urls.lazy.compactMap { url -> URL? in
-                        [url.appending(path: item.path), url].first {
-                            $0.path.hasSuffix(item.path) && FileManager.default.fileExists(atPath: $0.path)
-                        }
-                    }.first
-                }
+                Self.locate(ids, of: report, in: urls)
             }.value
             if !found.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(found) }
         }
+    }
+
+    /// Where the items `ids` of `report` are on disk, `urls` being what was
+    /// checksummed. A path in the report starts with the name of the file or
+    /// folder it came from, so that name finds the few `urls` worth a look.
+    ///
+    /// Files of the same name from different folders have the same path; the
+    /// report lists them in the order of `urls`, which tells them apart.
+    nonisolated static func locate(
+        _ ids: Set<HashReport.Item.ID>, of report: HashReport, in urls: [URL]
+    ) -> [URL] {
+        let folders = Dictionary(grouping: urls, by: \.lastPathComponent)
+            .mapValues { $0.map { $0.deletingLastPathComponent() } }
+        var seen: [String: Int] = [:]
+        var existing: [String: [URL]] = [:]
+        var found: [URL] = []
+        for item in report.items {
+            let occurrence = seen[item.path, default: 0]
+            seen[item.path] = occurrence + 1
+            guard ids.contains(item.id), let name = item.path.split(separator: "/").first else { continue }
+            let candidates =
+                existing[item.path]
+                ?? (folders[String(name)] ?? []).map { $0.appending(path: item.path) }
+                .filter { FileManager.default.fileExists(atPath: $0.path(percentEncoded: false)) }
+            existing[item.path] = candidates
+            guard let first = candidates.first else { continue }
+            found.append(candidates.indices.contains(occurrence) ? candidates[occurrence] : first)
+        }
+        return found
     }
 
     var canReveal: Bool {

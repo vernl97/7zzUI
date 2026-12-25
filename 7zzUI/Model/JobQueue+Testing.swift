@@ -16,9 +16,12 @@ extension JobQueue {
     /// Decodes every entry and checksums it as it goes. A damaged entry is a
     /// finding, not a failure: the job finishes and the report says so.
     func test(_ archiveURL: URL, for job: Job) async throws -> (ArchiveOutcome, URL) {
-        let scoped = archiveURL.startAccessingSecurityScopedResource()
-        defer { if scoped { archiveURL.stopAccessingSecurityScopedResource() } }
+        try await withSecurityScopedAccess(to: [archiveURL], scope: securityScope) {
+            try await performTest(archiveURL, for: job)
+        }
+    }
 
+    private func performTest(_ archiveURL: URL, for job: Job) async throws -> (ArchiveOutcome, URL) {
         var password = preferences.offersKeychain ? await PasswordStore.load(for: archiveURL) : nil
         let loaded = password
         var remember = false
@@ -63,6 +66,7 @@ extension JobQueue {
                     throw NSError(domain: SZKErrorDomain, code: SZKError.Code.passwordWrong.rawValue)
                 }
                 job.testReport = testReport
+                trimTestReports()
                 // Entries that still refuse it leave the password unproven.
                 if passwordFailures.isEmpty {
                     await settleKeychain(

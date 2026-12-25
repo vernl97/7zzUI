@@ -30,7 +30,7 @@ struct BrowserContent: View {
     /// rename survives the reload's new level id.
     @State private var inlineRenamingLevelID: ArchiveBrowser.Level.ID?
     /// The folder a drag is over, so its row can show where the drop lands.
-    @State private var hoveredDropTarget: ArchiveNode?
+    @State private var dropHover = BrowserDropHover()
 
     var body: some View {
         // The path and the status line are bars the table scrolls under,
@@ -47,7 +47,7 @@ struct BrowserContent: View {
             onAddFiles: { chooseFilesToAdd(to: browser.addTarget, named: browser.addTargetName) },
             inlineRenamingID: $inlineRenamingID,
             inlineRenamingLevelID: $inlineRenamingLevelID,
-            hoveredDropTarget: $hoveredDropTarget
+            dropHover: dropHover
         )
         .edgeBar(.bottom, isPresent: showPathBar || showStatusBar) {
             BrowserBars(browser: browser, showPathBar: showPathBar, showStatusBar: showStatusBar)
@@ -118,7 +118,7 @@ struct BrowserContent: View {
             // archive, reload after an edit) reuses them for other folders.
             expandedRoots = []
             renaming = nil
-            hoveredDropTarget = nil
+            dropHover.target = nil
             if inlineRenamingID == nil || inlineRenamingLevelID != newID {
                 clearInlineRenaming()
             }
@@ -162,7 +162,7 @@ struct BrowserContent: View {
     private func clearTransientEditing() {
         clearInlineRenaming()
         renaming = nil
-        hoveredDropTarget = nil
+        dropHover.target = nil
     }
 
     private func clearInlineRenaming() {

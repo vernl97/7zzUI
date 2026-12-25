@@ -127,22 +127,30 @@ public nonisolated struct FinderMenuSettings: Codable, Equatable, Sendable {
 
     /// What is saved, or the defaults when nothing is or it cannot be read.
     public static func load() -> FinderMenuSettings {
-        guard let file, let data = try? Data(contentsOf: file),
-            let settings = try? JSONDecoder().decode(FinderMenuSettings.self, from: data)
-        else { return .standard }
-        return settings
+        file.flatMap(saved(in:)) ?? .standard
     }
 
-    public func save() {
-        guard let file = Self.file else { return }
+    private static func saved(in file: URL) -> FinderMenuSettings? {
+        guard let data = try? Data(contentsOf: file) else { return nil }
+        return try? JSONDecoder().decode(FinderMenuSettings.self, from: data)
+    }
+
+    /// Writes `file` unless it says the same already. Whether it did.
+    func write(to file: URL) -> Bool {
+        guard Self.saved(in: file) != self else { return false }
         try? FileManager.default.createDirectory(
             at: file.deletingLastPathComponent(),
             withIntermediateDirectories: true)
         do {
             try JSONEncoder().encode(self).write(to: file, options: .atomic)
         } catch {
-            return
+            return false
         }
+        return true
+    }
+
+    public func save() {
+        guard let file = Self.file, write(to: file) else { return }
         // The extension may already be running; ask it to re-read its scope.
         CFNotificationCenterPostNotification(
             CFNotificationCenterGetDarwinNotifyCenter(),

@@ -93,10 +93,30 @@ final class QuarantineTests: XCTestCase {
         try Data("child".utf8).write(to: child)
         let childBefore = Quarantine.properties(of: child)
 
-        Quarantine.applyDirect(expected, to: folder)
+        Quarantine.applyDirect(expected, to: [folder])
 
         XCTAssertEqual(eventIdentifier(of: folder), event)
         XCTAssertEqual(Quarantine.properties(of: child), childBefore)
+    }
+
+    /// More items than one batch holds, some deep down, in more than one root.
+    func testApplyReachesEveryItemOfEveryRoot() throws {
+        let source = root.appendingPathComponent("source.zip")
+        try Data("archive".utf8).write(to: source)
+        try installQuarantine(on: source)
+        let expected = try XCTUnwrap(Quarantine.properties(of: source))
+        let roots = ["one", "two"].map { root.appendingPathComponent($0) }
+        let deep = roots[0].appendingPathComponent(Array(repeating: "d", count: 60).joined(separator: "/"))
+        try FileManager.default.createDirectory(at: deep, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: roots[1], withIntermediateDirectories: true)
+        var files = [deep.appendingPathComponent("deep.txt")]
+        files += (0..<4_200).map { roots[1].appendingPathComponent("\($0).txt") }
+        for file in files { XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: nil)) }
+
+        Quarantine.apply(expected, to: roots)
+
+        XCTAssertEqual(files.count(where: { eventIdentifier(of: $0) == event }), files.count)
+        XCTAssertEqual(roots.map(eventIdentifier(of:)), [event, event])
     }
 
     private func installQuarantine(on url: URL) throws {

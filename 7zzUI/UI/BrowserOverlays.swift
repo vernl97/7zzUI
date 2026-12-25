@@ -37,22 +37,33 @@ struct BrowserEmptyArchive: View {
 }
 
 struct BrowserDropHint: View {
-    let canEdit: Bool
-    let addTargetName: String
-    let editBlockedReason: String?
+    let browser: ArchiveBrowser
+    let hover: BrowserDropHover
 
     var body: some View {
-        Label(
-            canEdit
-                ? String(localized: "Add to \(addTargetName)")
-                : String(
-                    localized:
-                        "Cannot change this archive: \(editBlockedReason ?? String(localized: "busy"))"),
-            systemImage: canEdit ? "plus.circle.fill" : "nosign"
-        )
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .floatingCapsule()
-        .padding(.bottom, 16)
+        if hover.isTargeted {
+            let canEdit = browser.canEdit
+            Label(
+                canEdit
+                    ? String(localized: "Add to \(targetName)")
+                    : String(
+                        localized:
+                            "Cannot change this archive: \(browser.editBlockedReason ?? String(localized: "busy"))"),
+                systemImage: canEdit ? "plus.circle.fill" : "nosign"
+            )
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .floatingCapsule()
+            .padding(.bottom, 16)
+        }
+    }
+
+    /// Where a drop would land: the folder under the pointer, or the top of
+    /// the archive. Not what Add Files… would use — that goes by the
+    /// selection, which a drop ignores.
+    private var targetName: String {
+        guard let folder = hover.target, !folder.path.isEmpty
+        else { return String(localized: "the top of the archive") }
+        return "“\(folder.name)”"
     }
 }

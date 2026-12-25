@@ -18,17 +18,7 @@ struct BrowserToolbar: CustomizableToolbarContent {
     @ToolbarContentBuilder
     var body: some CustomizableToolbarContent {
         ToolbarItem(id: "navigation", placement: .navigation) {
-            ControlGroup {
-                Button("Back", systemImage: "chevron.left") { browser.goBackInHistory() }
-                    .disabled(!browser.canGoBackInHistory || browser.activity != nil)
-                    .help("See the previous location")
-                Button("Forward", systemImage: "chevron.right") { browser.goForwardInHistory() }
-                    .disabled(!browser.canGoForwardInHistory || browser.activity != nil)
-                    .help("See the next location")
-            } label: {
-                Label("Back/Forward", systemImage: "chevron.left.chevron.right")
-            }
-            .controlGroupStyle(.navigation)
+            HistoryToolbarButtons(browser: browser)
         }
         ToolbarItem(id: "filter") {
             Menu {
@@ -51,38 +41,10 @@ struct BrowserToolbar: CustomizableToolbarContent {
             .help("Show only one kind of file")
         }
         ToolbarItem(id: "extract", placement: .primaryAction) {
-            Button("Extract…", systemImage: "arrow.down.document") {
-                onExtract()
-            }
-            .accessibilityIdentifier(AccessibilityID.Browser.extractButton)
-            .help(browser.extractionSummary)
+            ExtractToolbarButton(browser: browser, onExtract: onExtract)
         }
         ToolbarItem(id: "more") {
-            Menu {
-                Button("Quick Look", systemImage: "eye") {
-                    if let node = browser.previewableSelection { Task { await browser.preview(node) } }
-                }
-                .disabled(browser.previewableSelection == nil || browser.activity != nil)
-
-                if browser.editBlockedReason == nil {
-                    Divider()
-                    Button("Add Files…", systemImage: "plus") { onAddFiles() }
-                        .disabled(!browser.canEdit)
-                    Button("Delete", systemImage: "trash") {
-                        let ids = browser.selection
-                        Task { await browser.delete(ids) }
-                    }
-                    .disabled(!browser.canEdit || browser.selection.isEmpty)
-                }
-
-                Divider()
-                Button("Test", systemImage: "checkmark.shield") { Task { await browser.test() } }
-                Button("Checksums", systemImage: "number") { Task { await browser.showChecksums() } }
-            } label: {
-                Label("More", systemImage: "ellipsis")
-            }
-            .disabled(browser.activity != nil)
-            .help("More actions for this archive")
+            MoreToolbarMenu(browser: browser, onAddFiles: onAddFiles)
         }
         ToolbarItem(id: "inspector") {
             Button("Inspector", systemImage: "sidebar.trailing") {
@@ -97,41 +59,130 @@ struct BrowserToolbar: CustomizableToolbarContent {
     @ToolbarContentBuilder
     private var optionalItems: some CustomizableToolbarContent {
         ToolbarItem(id: "quicklook", showsByDefault: false) {
-            Button("Quick Look", systemImage: "eye") {
-                if let node = browser.previewableSelection { Task { await browser.preview(node) } }
-            }
-            .disabled(browser.previewableSelection == nil || browser.activity != nil)
-            .help("Preview the selected file")
+            QuickLookToolbarButton(browser: browser)
+                .help("Preview the selected file")
         }
         ToolbarItem(id: "add", showsByDefault: false) {
             AddFilesToolbarButton(browser: browser, onAddFiles: onAddFiles)
         }
         ToolbarItem(id: "delete", showsByDefault: false) {
-            Button("Delete", systemImage: "trash") {
-                let ids = browser.selection
-                Task { await browser.delete(ids) }
-            }
-            .disabled(!browser.canEdit || browser.selection.isEmpty)
-            .help("Remove the selected items from the archive")
+            DeleteToolbarButton(browser: browser)
+                .help("Remove the selected items from the archive")
         }
         ToolbarItem(id: "test", showsByDefault: false) {
-            Button("Test", systemImage: "checkmark.shield") { Task { await browser.test() } }
-                .disabled(browser.activity != nil)
-                .help(
-                    browser.selection.isEmpty
-                        ? Text("Check every entry decodes intact")
-                        : Text("Check the selected entries decode intact"))
+            TestToolbarButton(browser: browser)
         }
         ToolbarItem(id: "checksums", showsByDefault: false) {
-            Button("Checksums", systemImage: "number") { Task { await browser.showChecksums() } }
-                .disabled(browser.activity != nil)
-                .help("Checksums of the selected entries, or all of them")
+            ChecksumsToolbarButton(browser: browser)
         }
     }
 }
 
-/// The optional Add Files item, in its own view so reading the selection for
-/// its help text does not invalidate `BrowserContent.body`.
+// Every item that reads the selection or the running activity is a view of its
+// own: read in `BrowserToolbar.body`, they invalidate `BrowserContent.body`,
+// and each arrow-key step then compares every row of the table again.
+
+private struct HistoryToolbarButtons: View {
+    let browser: ArchiveBrowser
+
+    var body: some View {
+        ControlGroup {
+            Button("Back", systemImage: "chevron.left") { browser.goBackInHistory() }
+                .disabled(!browser.canGoBackInHistory || browser.activity != nil)
+                .help("See the previous location")
+            Button("Forward", systemImage: "chevron.right") { browser.goForwardInHistory() }
+                .disabled(!browser.canGoForwardInHistory || browser.activity != nil)
+                .help("See the next location")
+        } label: {
+            Label("Back/Forward", systemImage: "chevron.left.chevron.right")
+        }
+        .controlGroupStyle(.navigation)
+    }
+}
+
+private struct ExtractToolbarButton: View {
+    let browser: ArchiveBrowser
+    let onExtract: () -> Void
+
+    var body: some View {
+        Button("Extract…", systemImage: "arrow.down.document") { onExtract() }
+            .accessibilityIdentifier(AccessibilityID.Browser.extractButton)
+            .help(browser.extractionSummary)
+    }
+}
+
+private struct MoreToolbarMenu: View {
+    let browser: ArchiveBrowser
+    let onAddFiles: () -> Void
+
+    var body: some View {
+        Menu {
+            QuickLookToolbarButton(browser: browser)
+
+            if browser.editBlockedReason == nil {
+                Divider()
+                Button("Add Files…", systemImage: "plus") { onAddFiles() }
+                    .disabled(!browser.canEdit)
+                DeleteToolbarButton(browser: browser)
+            }
+
+            Divider()
+            Button("Test", systemImage: "checkmark.shield") { Task { await browser.test() } }
+            Button("Checksums", systemImage: "number") { Task { await browser.showChecksums() } }
+        } label: {
+            Label("More", systemImage: "ellipsis")
+        }
+        .disabled(browser.activity != nil)
+        .help("More actions for this archive")
+    }
+}
+
+private struct QuickLookToolbarButton: View {
+    let browser: ArchiveBrowser
+
+    var body: some View {
+        Button("Quick Look", systemImage: "eye") {
+            if let node = browser.previewableSelection { Task { await browser.preview(node) } }
+        }
+        .disabled(browser.previewableSelection == nil || browser.activity != nil)
+    }
+}
+
+private struct DeleteToolbarButton: View {
+    let browser: ArchiveBrowser
+
+    var body: some View {
+        Button("Delete", systemImage: "trash") {
+            let ids = browser.selection
+            Task { await browser.delete(ids) }
+        }
+        .disabled(!browser.canEdit || browser.selection.isEmpty)
+    }
+}
+
+private struct TestToolbarButton: View {
+    let browser: ArchiveBrowser
+
+    var body: some View {
+        Button("Test", systemImage: "checkmark.shield") { Task { await browser.test() } }
+            .disabled(browser.activity != nil)
+            .help(
+                browser.selection.isEmpty
+                    ? Text("Check every entry decodes intact")
+                    : Text("Check the selected entries decode intact"))
+    }
+}
+
+private struct ChecksumsToolbarButton: View {
+    let browser: ArchiveBrowser
+
+    var body: some View {
+        Button("Checksums", systemImage: "number") { Task { await browser.showChecksums() } }
+            .disabled(browser.activity != nil)
+            .help("Checksums of the selected entries, or all of them")
+    }
+}
+
 private struct AddFilesToolbarButton: View {
     let browser: ArchiveBrowser
     let onAddFiles: () -> Void

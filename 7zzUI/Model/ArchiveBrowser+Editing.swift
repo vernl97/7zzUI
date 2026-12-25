@@ -73,14 +73,13 @@ extension ArchiveBrowser {
     /// has no folders to rename, only paths that begin the same way.
     func rename(_ node: ArchiveNode, to name: String) async {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard name != node.name, validateNewName(name, for: node) == nil else { return }
+        guard let tree = current?.tree, name != node.name, validateNewName(name, for: node) == nil
+        else { return }
         let newPath = Self.path(replacingLastComponentOf: node.path, with: name)
-        var renames: [Int: String] = [:]
-        for member in node.subtree {
-            guard let index = member.record?.index else { continue }
-            renames[index] = newPath + member.path.dropFirst(node.path.count)
-        }
-        guard !renames.isEmpty else { return }
+        // Off the main actor: a folder can hold every entry there is.
+        let renames = await Task.detached(priority: .userInitiated) { tree.renames(of: node, to: newPath) }.value
+        // The indexes are those of this tree, not of one that replaced it.
+        guard !renames.isEmpty, current?.tree.childOrder === tree.childOrder else { return }
         let threadLimit = preferences.maxThreadsPerOperation
         await edit(String(localized: "Rename “\(node.name)”")) { archive, destination, password, activity in
             try await archive.writeRenaming(

@@ -39,30 +39,60 @@ public nonisolated enum Quarantine {
     /// are left alone and never followed; a filesystem or sandbox refusal is
     /// not an extraction error.
     public static func apply(_ properties: Properties, to url: URL) {
-        applyEverywhere(properties, to: url, recursive: true)
+        apply(properties, to: [url])
     }
 
-    /// Copies `properties` onto `url` alone, for a folder whose contents the
-    /// caller accounts for item by item.
-    public static func applyDirect(_ properties: Properties, to url: URL) {
-        applyEverywhere(properties, to: url, recursive: false)
+    /// As above, for several files and folders at once.
+    public static func apply(_ properties: Properties, to urls: [URL]) {
+        walk(urls, descending: true) { stamp(properties, onto: $0) }
     }
 
-    private static func applyEverywhere(_ properties: Properties, to url: URL, recursive: Bool) {
-        let path = url.path(percentEncoded: false)
-        var info = stat()
-        guard lstat(path, &info) == 0 else { return }
-        let kind = info.st_mode & mode_t(S_IFMT)
-        guard kind != mode_t(S_IFLNK) else { return }
-        var values = URLResourceValues()
-        values.quarantineProperties = properties.raw
-        var target = url
-        try? target.setResourceValues(values)
-        guard recursive, kind == mode_t(S_IFDIR),
-            let children = try? FileManager.default.contentsOfDirectory(atPath: path)
-        else { return }
-        for child in children {
-            applyEverywhere(properties, to: url.appendingPathComponent(child), recursive: true)
+    /// Copies `properties` onto each of `urls` alone, for folders whose
+    /// contents the caller accounts for item by item.
+    public static func applyDirect(_ properties: Properties, to urls: [URL]) {
+        walk(urls, descending: false) { stamp(properties, onto: $0) }
+    }
+
+    /// Hands `body` everything at and below `urls` but symbolic links, a batch
+    /// at a time. `fts` keeps its own stack, so depth costs no recursion.
+    private static func walk(_ urls: [URL], descending: Bool, _ body: ([URL]) -> Void) {
+        guard !urls.isEmpty else { return }
+        var roots = urls.map { strdup($0.path(percentEncoded: false)) } + [nil]
+        defer { roots.forEach { free($0) } }
+        guard let tree = fts_open(&roots, FTS_PHYSICAL | FTS_NOCHDIR, nil) else { return }
+        defer { fts_close(tree) }
+        var batch: [URL] = []
+        while let entry = fts_read(tree) {
+            let kind = Int32(entry.pointee.fts_info)
+            guard kind == FTS_D || kind == FTS_F || kind == FTS_DEFAULT else { continue }
+            if !descending { fts_set(tree, entry, FTS_SKIP) }
+            batch.append(
+                URL(
+                    fileURLWithFileSystemRepresentation: entry.pointee.fts_path,
+                    isDirectory: kind == FTS_D, relativeTo: nil))
+            if batch.count == batchSize {
+                body(batch)
+                batch.removeAll(keepingCapacity: true)
+            }
+        }
+        body(batch)
+    }
+
+    private static let batchSize = 4096
+
+    /// Several files at a time, since each one waits on the system. Not with
+    /// `setxattr`, which would be quicker: the sandbox refuses this attribute
+    /// to it, so nothing would be stamped at all.
+    private static func stamp(_ properties: Properties, onto urls: [URL]) {
+        let width = min(urls.count, ProcessInfo.processInfo.activeProcessorCount, 8)
+        guard width > 0 else { return }
+        DispatchQueue.concurrentPerform(iterations: width) { worker in
+            var values = URLResourceValues()
+            values.quarantineProperties = properties.raw
+            for position in stride(from: worker, to: urls.count, by: width) {
+                var target = urls[position]
+                try? target.setResourceValues(values)
+            }
         }
     }
 }

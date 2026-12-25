@@ -77,6 +77,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Coming back from the App Store or an installer is how an application
+    /// that could open an entry gets here.
+    func applicationDidBecomeActive(_ notification: Notification) {
+        OpenWithApplications.forget()
+    }
+
     /// No window comes back at the next launch. A restored browser would
     /// point at a file this launch has no sandbox access to, and a restored
     /// main window would come back behind it. `restorationBehavior` says
@@ -120,20 +126,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// the Finder's 7zzUI menu, which arrives as a `sevenzzui://` URL naming
     /// the request it left in the app group.
     func application(_ application: NSApplication, open urls: [URL]) {
-        for url in urls where url.scheme == FinderHandoff.scheme {
-            if let request = FinderHandoff.take(url) {
-                // Said now, not when `perform` gets round to it: the launch
-                // check for an ordinary start runs before the task does.
-                AppModel.shared.expectWindow()
-                Task { await AppModel.shared.perform(request) }
-            }
-        }
         let files = urls.filter(\.isFileURL)
+        let notes = urls.filter { $0.scheme == FinderHandoff.scheme }
+        if !notes.isEmpty { takeNotes(notes, opensMainWindowIfStale: files.isEmpty) }
         guard !files.isEmpty else { return }
-        for file in files where ArchiveNaming.looksLikeArchive(file) {
-            RecentArchives.shared.record(file)
-        }
         AppModel.shared.openFromFinder(files)
+        Task {
+            let archives = await Task.detached(priority: .utility) {
+                // From the end: only the last few stay in the list.
+                Array(files.reversed().lazy.filter(ArchiveNaming.looksLikeArchive).prefix(RecentArchives.limit))
+            }.value
+            RecentArchives.shared.record(archives.reversed())
+        }
+    }
+
+    /// Reads the requests the Finder's menu left, off the main actor, and
+    /// carries them out.
+    private func takeNotes(_ notes: [URL], opensMainWindowIfStale: Bool) {
+        let model = AppModel.shared
+        let hadWindow = model.hasRequestedWindow
+        // Said now, not when `perform` gets round to it: the launch check for
+        // an ordinary start runs before the task does.
+        model.expectWindow()
+        Task {
+            let requests = await Task.detached(priority: .userInitiated) {
+                notes.compactMap { FinderHandoff.take($0) }
+            }.value
+            for request in requests { Task { await model.perform(request) } }
+            // A launch for a request too old to act on is an ordinary one.
+            if requests.isEmpty, !hadWindow, opensMainWindowIfStale { model.show(.main) }
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -265,7 +287,7 @@ final class ServicesProvider: NSObject {
             return
         }
         NSApp.activate()
-        AppModel.shared.beginCompression(of: urls)
+        Task { await AppModel.shared.beginCompression(of: urls) }
     }
 
     private func fileURLs(on pasteboard: NSPasteboard) -> [URL]? {

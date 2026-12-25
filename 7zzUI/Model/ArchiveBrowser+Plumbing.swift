@@ -41,15 +41,7 @@ extension ArchiveBrowser {
         resortGeneration += 1
         let generation = resortGeneration
         resortTask = Task.detached(priority: .userInitiated) { [weak self] in
-            if Task.isCancelled {
-                await self?.applyResort(nil, levelID: levelID, generation: generation)
-                return
-            }
-            let plan = snapshot.sorted(using: comparators)
-            guard !Task.isCancelled else {
-                await self?.applyResort(nil, levelID: levelID, generation: generation)
-                return
-            }
+            let plan = snapshot.sorted(using: comparators) { Task.isCancelled }
             await self?.applyResort(
                 plan, levelID: levelID, generation: generation)
         }
@@ -125,11 +117,7 @@ extension ArchiveBrowser {
                 await self?.applyMatches(nil, generation: generation)
                 return
             }
-            guard !Task.isCancelled else {
-                await self?.applyMatches(nil, generation: generation)
-                return
-            }
-            let found = tree.matches(query, filter: filter, comparators: comparators)
+            let found = tree.matches(query, filter: filter, comparators: comparators) { Task.isCancelled }
             guard !Task.isCancelled else {
                 await self?.applyMatches(nil, generation: generation)
                 return

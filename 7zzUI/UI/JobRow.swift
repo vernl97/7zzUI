@@ -64,7 +64,7 @@ struct JobRow: View {
         case .waiting: "clock"
         case .running: job.isTest ? "checkmark.shield" : (job.isExtraction ? "arrow.down.document" : "archivebox")
         case .paused: "pause.circle"
-        case .finished where job.testReport?.isHealthy == false: "exclamationmark.shield.fill"
+        case .finished where job.testVerdict?.isHealthy == false: "exclamationmark.shield.fill"
         case .finished where job.finishedWithSkips: "exclamationmark.circle.fill"
         case .finished: job.isTest ? "checkmark.shield.fill" : "checkmark.circle.fill"
         case .failed: "exclamationmark.triangle.fill"
@@ -74,7 +74,7 @@ struct JobRow: View {
 
     private var tint: Color {
         switch job.state {
-        case .finished where job.testReport?.isHealthy == false: .orange
+        case .finished where job.testVerdict?.isHealthy == false: .orange
         case .finished where job.finishedWithSkips: .orange
         case .finished: .green
         case .failed: .red

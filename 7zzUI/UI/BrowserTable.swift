@@ -20,14 +20,13 @@ struct BrowserTable: View {
     @Binding var inlineRenamingID: ArchiveNode.ID?
     @Binding var inlineRenamingLevelID: ArchiveBrowser.Level.ID?
     /// The folder a drag is over, so its row can show where the drop lands.
-    @Binding var hoveredDropTarget: ArchiveNode?
+    let dropHover: BrowserDropHover
     let clampedIconSize: Double
     let onIncreaseIconSize: () -> Void
     let onOpen: (Set<ArchiveNode.ID>) -> Void
     let onExtract: () -> Void
     let onAddFiles: () -> Void
 
-    @State private var isDropTargeted = false
     @FocusState private var tableFocused: Bool
 
     init(
@@ -42,7 +41,7 @@ struct BrowserTable: View {
         onAddFiles: @escaping () -> Void,
         inlineRenamingID: Binding<ArchiveNode.ID?> = .constant(nil),
         inlineRenamingLevelID: Binding<ArchiveBrowser.Level.ID?> = .constant(nil),
-        hoveredDropTarget: Binding<ArchiveNode?> = .constant(nil)
+        dropHover: BrowserDropHover
     ) {
         _browser = Bindable(wrappedValue: browser)
         _columns = columns
@@ -50,7 +49,7 @@ struct BrowserTable: View {
         _renaming = renaming
         _inlineRenamingID = inlineRenamingID
         _inlineRenamingLevelID = inlineRenamingLevelID
-        _hoveredDropTarget = hoveredDropTarget
+        self.dropHover = dropHover
         self.clampedIconSize = clampedIconSize
         self.onIncreaseIconSize = onIncreaseIconSize
         self.onOpen = onOpen
@@ -67,7 +66,7 @@ struct BrowserTable: View {
                 NameCell(
                     node: node, showsPath: browser.isShowingMatches, iconSize: clampedIconSize,
                     isRenaming: inlineRenamingID == node.id,
-                    isDropHighlighted: hoveredDropTarget?.id == node.id,
+                    dropHover: dropHover,
                     browser: browser,
                     onFinishRename: {
                         inlineRenamingID = nil
@@ -215,8 +214,7 @@ struct BrowserTable: View {
         .onDrop(
             of: [.fileURL],
             delegate: BrowserDropDelegate(
-                browser: browser, isTargeted: $isDropTargeted,
-                hoveredTarget: $hoveredDropTarget)
+                browser: browser, hover: dropHover)
         )
         // Rows dragged out become files where they land: see DragOut.swift.
         .background {
@@ -236,21 +234,7 @@ struct BrowserTable: View {
             }
         }
         .overlay(alignment: .bottom) {
-            if isDropTargeted {
-                BrowserDropHint(
-                    canEdit: browser.canEdit,
-                    addTargetName: dropTargetName,
-                    editBlockedReason: browser.editBlockedReason)
-            }
+            BrowserDropHint(browser: browser, hover: dropHover)
         }
-    }
-
-    /// Where a drop would land: the folder under the pointer, or the top of
-    /// the archive. Not what Add Files… would use — that goes by the
-    /// selection, which a drop ignores.
-    private var dropTargetName: String {
-        guard let folder = hoveredDropTarget, !folder.path.isEmpty
-        else { return String(localized: "the top of the archive") }
-        return "“\(folder.name)”"
     }
 }

@@ -19,12 +19,11 @@ struct ExtractArchiveIntent: AppIntent {
 
     nonisolated func perform() async throws -> some IntentResult & ReturnsValue<[IntentFile]> {
         let archive = archive
-        let inheritsQuarantine = await IntentPreferences.inheritsQuarantine()
-        let threadLimit = await IntentPreferences.threadLimit()
+        let preferences = IntentPreferences()
         let destination = try await IntentScratch.run { scratch in
             try await IntentScratch.extract(
                 archive, in: scratch,
-                inheritsQuarantine: inheritsQuarantine, threadLimit: threadLimit)
+                inheritsQuarantine: preferences.inheritsQuarantine, threadLimit: preferences.threadLimit)
         }
 
         // An archive of nothing but empty folders still has to hand something
@@ -51,8 +50,7 @@ struct CompressFilesIntent: AppIntent {
         let (files, format) = (files, format)
         guard !files.isEmpty else { throw ArchiveIntentError.nothingToCompress }
 
-        let threadLimit = await IntentPreferences.threadLimit()
-        let exclusions = await IntentPreferences.exclusions()
+        let preferences = IntentPreferences()
         let output = try await IntentScratch.run { scratch in
             // A staging folder keeps relative paths meaningful: `create` stores
             // each source relative to its parent, so the copies named after the
@@ -65,8 +63,8 @@ struct CompressFilesIntent: AppIntent {
             let name = ArchiveNaming.suggestedArchiveName(for: sources)
             let output = scratch.appending(component: "\(name).\(format.fileExtension)")
             try await Archive.create(
-                at: output, from: sources, format: format.rawValue, threadLimit: threadLimit,
-                excluding: exclusions)
+                at: output, from: sources, format: format.rawValue, threadLimit: preferences.threadLimit,
+                excluding: preferences.exclusions)
             return output
         }
 
@@ -85,12 +83,12 @@ struct TestArchiveIntent: AppIntent {
 
     nonisolated func perform() async throws -> some IntentResult & ReturnsValue<Bool> & ProvidesDialog {
         let archive = archive
-        let threadLimit = await IntentPreferences.threadLimit()
+        let threadLimit = IntentPreferences().threadLimit
         let isHealthy = try await IntentScratch.run { scratch in
             // Nothing is handed over, so nothing has to stay.
             defer { try? FileManager.default.removeItem(at: scratch) }
             return try await IntentScratch.isIntact(
-                IntentScratch.copy(archive, into: scratch), threadLimit: threadLimit)
+                IntentScratch.source(for: archive, in: scratch), threadLimit: threadLimit)
         }
         return .result(
             value: isHealthy,

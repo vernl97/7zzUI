@@ -52,7 +52,7 @@ final class RecentArchives {
     static let shared = RecentArchives()
 
     private static let key = "RecentArchives"
-    private static let limit = 10
+    nonisolated static let limit = 10
 
     private let defaults: UserDefaults
     private let bookmarks: RecentBookmarkClient
@@ -76,37 +76,50 @@ final class RecentArchives {
     /// bookmark is made off the main actor and fills in when it arrives.
     /// A file the sandbox will not bookmark is still worth listing.
     @discardableResult
-    func record(_ url: URL) -> Task<Void, Never> {
-        let path = url.standardizedFileURL.path(percentEncoded: false)
-        // A failed bookmark must not replace one that still works, or the
-        // entry would stop opening when its permission is needed.
-        let existing = entries.first { $0.path == path }?.bookmark
-        entries.removeAll { $0.path == path }
-        entries.insert(Entry(id: path, path: path, bookmark: existing), at: 0)
-        if entries.count > Self.limit {
-            entries.removeLast(entries.count - Self.limit)
-        }
-        persist()
-        // The system's own list, so the Dock and other apps show it too.
-        if defaults === UserDefaults.standard {
-            NSDocumentController.shared.noteNewRecentDocumentURL(url)
-        }
+    func record(_ url: URL) -> Task<Void, Never> { record([url]) }
+
+    /// As if each were recorded in turn, the last one ending up newest, but
+    /// saved once: files opened together arrive together.
+    @discardableResult
+    func record(_ urls: [URL]) -> Task<Void, Never> {
+        let urls = urls.suffix(Self.limit)
+        guard !urls.isEmpty else { return Task {} }
         let token = UUID()
-        pendingBookmarks[path] = token
+        var updated = entries
+        for url in urls {
+            let path = url.standardizedFileURL.path(percentEncoded: false)
+            // A failed bookmark must not replace one that still works, or the
+            // entry would stop opening when its permission is needed.
+            let existing = updated.first { $0.path == path }?.bookmark
+            updated.removeAll { $0.path == path }
+            updated.insert(Entry(id: path, path: path, bookmark: existing), at: 0)
+            pendingBookmarks[path] = token
+            // The system's own list, so the Dock and other apps show it too.
+            if defaults === UserDefaults.standard {
+                NSDocumentController.shared.noteNewRecentDocumentURL(url)
+            }
+        }
+        entries = Array(updated.prefix(Self.limit))
+        persist()
         let bookmarks = self.bookmarks
         return Task { [weak self] in
-            let bookmark = await Task.detached(priority: .utility) {
-                bookmarks.create(url)
+            let made = await Task.detached(priority: .utility) {
+                urls.map { ($0.standardizedFileURL.path(percentEncoded: false), bookmarks.create($0)) }
             }.value
-            guard let self, self.pendingBookmarks[path] == token else { return }
-            self.pendingBookmarks[path] = nil
-            guard let bookmark,
-                let index = self.entries.firstIndex(where: { $0.path == path })
-            else { return }
-            let entry = self.entries[index]
-            self.entries[index] = Entry(id: entry.id, path: entry.path, bookmark: bookmark)
-            self.persist()
+            self?.fillIn(made, token: token)
         }
+    }
+
+    private func fillIn(_ made: [(path: String, bookmark: Data?)], token: UUID) {
+        var updated = entries
+        for (path, bookmark) in made where pendingBookmarks[path] == token {
+            pendingBookmarks[path] = nil
+            guard let bookmark, let index = updated.firstIndex(where: { $0.path == path }) else { continue }
+            updated[index] = Entry(id: updated[index].id, path: path, bookmark: bookmark)
+        }
+        guard updated != entries else { return }
+        entries = updated
+        persist()
     }
 
     /// Opens an entry the way the Finder would: bookmark first, since the

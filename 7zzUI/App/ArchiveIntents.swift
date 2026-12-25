@@ -104,6 +104,18 @@ nonisolated enum IntentScratch {
         return url
     }
 
+    /// The archive itself when Shortcuts handed over a file that can be read
+    /// where it is: only looked at, it needs no copy, which for a large one is
+    /// as much again on disk. Otherwise a copy in `directory`.
+    static func source(for archive: IntentFile, in directory: URL) throws -> URL {
+        if let url = archive.fileURL, !ArchiveNaming.isDirectory(url),
+            FileManager.default.isReadableFile(atPath: url.path(percentEncoded: false))
+        {
+            return url
+        }
+        return try copy(archive, into: directory)
+    }
+
     /// Unpacks `archive` into a folder of its own inside `scratch`, passing on
     /// its quarantine when asked. Read from the file Shortcuts handed over:
     /// the scratch copy may carry only the sandbox's own attribute.
@@ -115,7 +127,7 @@ nonisolated enum IntentScratch {
         let sources = scratch.appending(component: "Source", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: sources, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: sources) }
-        let source = try copy(archive, into: sources)
+        let source = try source(for: archive, in: sources)
         let opened = try await Archive.open(source)
         let destination = scratch.appending(component: "Extracted", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
@@ -169,20 +181,19 @@ nonisolated enum IntentScratch {
 
 // MARK: - Preferences
 
-/// The persisted app preferences are main-actor state; intents run off it.
-nonisolated enum IntentPreferences {
-    @MainActor
-    static func threadLimit() -> Int? {
-        Preferences().maxThreadsPerOperation
-    }
+/// The few preferences an intent goes by, read off the main actor. Building
+/// a whole `Preferences` for each decoded, checked and saved everything else.
+nonisolated struct IntentPreferences {
+    let threadLimit: Int?
+    let exclusions: [String]
+    let inheritsQuarantine: Bool
 
-    @MainActor
-    static func exclusions() -> [String] {
-        Preferences().creationExclusions
-    }
-
-    @MainActor
-    static func inheritsQuarantine() -> Bool {
-        Preferences().inheritsQuarantineFromDownloads
+    init(defaults: UserDefaults = .standard) {
+        defaults.register(defaults: Preferences.registeredDefaults)
+        threadLimit = Preferences.validatedThreadLimit(defaults.integer(forKey: "MaxThreadsPerOperation"))
+        exclusions =
+            defaults.bool(forKey: "ExcludesSystemFiles")
+            ? defaults.stringArray(forKey: "ExcludedNames") ?? Preferences.defaultExcludedNames : []
+        inheritsQuarantine = defaults.bool(forKey: "InheritsQuarantineFromDownloads")
     }
 }

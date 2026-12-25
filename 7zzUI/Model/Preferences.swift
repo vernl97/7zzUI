@@ -64,7 +64,7 @@ final class Preferences {
     var storesHardLinks: Bool {
         didSet { defaults.set(storesHardLinks, forKey: "StoresHardLinks") }
     }
-    static let defaultExcludedNames = [
+    nonisolated static let defaultExcludedNames = [
         ".DS_Store", "._*", ".Spotlight-V100", ".Trashes", ".fseventsd", ".TemporaryItems",
         ".DocumentRevisions-V100", "Icon\r",
     ]
@@ -188,17 +188,24 @@ final class Preferences {
 
     /// Only the real preferences are mirrored: a test's own suite must not
     /// rewrite what the person's Finder menu shows.
+    /// The app group is on disk, so this waits its turn off the main actor.
     private func mirrorFinderMenu() {
-        if defaults === UserDefaults.standard { finderMenu.save() }
+        guard defaults === UserDefaults.standard else { return }
+        mirroring = Task.detached(priority: .utility) { [finderMenu, mirroring] in
+            await mirroring?.value
+            finderMenu.save()
+        }
     }
+    @ObservationIgnored private var mirroring: Task<Void, Never>?
 
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-        defaults.register(defaults: [
+    /// What an unset preference counts as, for whoever reads one without
+    /// going through this class.
+    nonisolated static var registeredDefaults: [String: Any] {
+        [
             "DestinationPolicy": DestinationPolicy.besideArchive.rawValue,
             "OverwritePolicy": SZKOverwritePolicy.autoRename.rawValue,
             "ExcludesSystemFiles": true,
-            "ExcludedNames": Self.defaultExcludedNames,
+            "ExcludedNames": defaultExcludedNames,
             "StoresSymbolicLinks": true,
             "StoresHardLinks": true,
             "DefaultFormat": "7z",
@@ -217,7 +224,12 @@ final class Preferences {
             "SeparateExtractionQueue": false,
             "JobPriority": JobPriority.normal.rawValue,
             "UseLowestPriorityOnBattery": false,
-        ])
+        ]
+    }
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        defaults.register(defaults: Self.registeredDefaults)
         destinationPolicy =
             DestinationPolicy(
                 rawValue: defaults.string(forKey: "DestinationPolicy") ?? "") ?? .besideArchive
@@ -273,7 +285,7 @@ final class Preferences {
             defaults.data(forKey: "FinderMenu")
             .flatMap { try? JSONDecoder().decode(FinderMenuSettings.self, from: $0) } ?? .standard
         validateSchedulingPreferences()
-        // Written at every launch: the file may be missing (a new install, a
+        // Checked at every launch: the file may be missing (a new install, a
         // reset container) and the extension would then show the defaults.
         mirrorFinderMenu()
     }
