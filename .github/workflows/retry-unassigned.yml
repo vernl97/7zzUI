@@ -24,6 +24,9 @@ jobs:
       GH_REPO: ${{ github.repository }}
       RUN_ID: ${{ github.event.workflow_run.id }}
       ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+      HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+      HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
     steps:
       - name: Did every failed job go without a machine?
         id: check
@@ -45,5 +48,15 @@ jobs:
       - name: Wait a little, then run it again
         if: steps.check.outputs.retry == 'true'
         run: |
+          set -euo pipefail
           sleep 600
+          # CI keeps one run per branch, so running an old one again would
+          # cancel the run of a newer push.
+          newest=$(gh api -X GET "repos/$GH_REPO/actions/workflows/$WORKFLOW_ID/runs" \
+            -f branch="$HEAD_BRANCH" -F per_page=50 \
+            --jq '[.workflow_runs[] | select(.head_repository.full_name == env.HEAD_REPO) | .id] | max')
+          if [ "$newest" != "$RUN_ID" ]; then
+            echo "Run $newest is newer; leaving this one."
+            exit 0
+          fi
           gh run rerun "$RUN_ID" --failed
