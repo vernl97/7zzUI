@@ -2,7 +2,8 @@
 //  SettingsCompressTab.swift
 //  7zzUI
 //
-//  Which files compression skips, and whether links stay links.
+//  The default format, which files compression skips, whether links stay
+//  links, and the saved presets.
 //
 
 import SevenZipCore
@@ -15,6 +16,7 @@ struct SettingsCompressTab: View {
     /// writing that back into the field mid-word took away each comma as it
     /// was typed.
     @State private var skippedNames = ""
+    @State private var selectedPreset: CompressionProfile.ID?
 
     /// The writable formats in the order the compress panel offers them.
     private var writableFormatNames: [String] {
@@ -25,76 +27,80 @@ struct SettingsCompressTab: View {
     }
 
     var body: some View {
-        let excludes = preferences.excludesSystemFiles
-        let storesLinks = preferences.storesSymbolicLinks
-        return Form {
-            Section("Defaults") {
-                Picker("Format", selection: $preferences.defaultFormat) {
-                    ForEach(writableFormatNames, id: \.self) { name in
-                        Text(name).tag(name)
-                    }
+        VStack(spacing: 0) {
+            form
+            SettingsListSection(title: SettingsLabel("Saved Presets").text, height: 120) {
+                presetList
+            } buttons: {
+                Button("Remove") {
+                    if let selectedPreset { preferences.deleteProfile(selectedPreset) }
+                    selectedPreset = nil
                 }
-            }
-
-            Section("Saved Presets") {
-                if preferences.savedProfiles.isEmpty {
-                    Text("No saved presets").foregroundStyle(.secondary)
-                } else {
-                    ForEach(preferences.savedProfiles) { profile in
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(profile.name)
-                                Text("\(profile.format) · \(AdvancedSettings.title(ofLevel: profile.level))")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Button("Remove", role: .destructive) {
-                                preferences.deleteProfile(profile.id)
-                            }
-                            .controlSize(.small)
-                            .accessibilityLabel(Text("Remove \(profile.name)"))
-                        }
-                    }
-                }
-            }
-
-            Section {
-                Toggle("Skip system files", isOn: $preferences.excludesSystemFiles)
-            }
-
-            if excludes {
-                Section {
-                    // Label hidden: as a leading label it squeezed the names
-                    // into a right-aligned column beside it.
-                    TextField("Names", text: $skippedNames, axis: .vertical)
-                        .labelsHidden()
-                        .lineLimit(2...4)
-                        .onAppear { skippedNames = preferences.excludedNamesText }
-                        .onChange(of: skippedNames) { preferences.excludedNamesText = skippedNames }
-                    HStack {
-                        Spacer()
-                        Button("Restore Defaults") {
-                            preferences.excludedNames = Preferences.defaultExcludedNames
-                            skippedNames = preferences.excludedNamesText
-                        }
-                    }
-                } header: {
-                    Text("Skipped names")
-                } footer: {
-                    Text("Separate with commas. `*` and `?` work as in the Terminal.")
-                }
-            }
-
-            Section {
-                Toggle("Keep symbolic links", isOn: $preferences.storesSymbolicLinks)
-                Toggle("Keep hard links", isOn: $preferences.storesHardLinks)
-            } footer: {
-                if !storesLinks {
-                    Text("Links are replaced by what they point to.")
-                }
+                .disabled(selectedPreset == nil)
             }
         }
-        .formStyle(.grouped)
+    }
+
+    private var form: some View {
+        SettingsForm {
+            Picker(selection: $preferences.defaultFormat) {
+                ForEach(writableFormatNames, id: \.self) { name in
+                    Text(name).tag(name)
+                }
+            } label: {
+                SettingsLabel("Format")
+            }
+
+            SettingsGap()
+
+            Toggle("Skip system files", isOn: $preferences.excludesSystemFiles)
+            // Dimmed rather than hidden, so the window keeps its height.
+            Group {
+                LabeledContent {
+                    TextField("Skipped names", text: $skippedNames, axis: .vertical)
+                        .labelsHidden()
+                        .lineLimit(2...4)
+                        .frame(width: SettingsMetrics.checkboxIndent + SettingsMetrics.captionWidth)
+                        .onAppear { skippedNames = preferences.excludedNamesText }
+                        .onChange(of: skippedNames) { preferences.excludedNamesText = skippedNames }
+                } label: {
+                    SettingsLabel("Skipped names")
+                }
+                Text("Separate with commas. `*` and `?` work as in the Terminal.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(width: SettingsMetrics.captionWidth, alignment: .leading)
+                Button("Restore Defaults") {
+                    preferences.excludedNames = Preferences.defaultExcludedNames
+                    skippedNames = preferences.excludedNamesText
+                }
+                .fitsItsTitle()
+            }
+            .disabled(!preferences.excludesSystemFiles)
+
+            SettingsGap()
+
+            Toggle("Keep symbolic links", isOn: $preferences.storesSymbolicLinks)
+            SettingsCaption("When off, links are replaced by what they point to.")
+            Toggle("Keep hard links", isOn: $preferences.storesHardLinks)
+        }
+    }
+
+    private var presetList: some View {
+        List(preferences.savedProfiles, selection: $selectedPreset) { profile in
+            HStack {
+                Text(profile.name)
+                Spacer()
+                Text("\(profile.format) · \(AdvancedSettings.title(ofLevel: profile.level))")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .listStyle(.bordered)
+        .overlay {
+            if preferences.savedProfiles.isEmpty {
+                Text("No saved presets").foregroundStyle(.secondary)
+            }
+        }
     }
 }

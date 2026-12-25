@@ -55,7 +55,7 @@ You don't need Homebrew, a separate binary or a terminal.
 - Adds, deletes and renames items inside an existing archive, with undo/redo (⌘Z / ⇧⌘Z)
 
 **Job control**
-- In **Settings → Jobs**, choose how many operations may run at once overall, and separately for extractions and compressions; extractions and compressions queue separately while still respecting the overall limit. By default jobs run one at a time until you raise a limit
+- In **Settings → Jobs**, choose how many tasks may run at once, and optionally allow fewer extractions or compressions within that number, or alternate between the two. By default jobs run one at a time
 - Limit threads per operation, using Automatic or a bounded number
 - Choose a task priority (Quality of Service), and optionally use the lowest priority on battery, with your configured priority restored on AC power
 
@@ -74,7 +74,7 @@ Download the signed and notarized `7zzUI-<version>.zip` from the
 Applications. Or build the app from source as shown below.
 
 To show the Finder menu, enable it once in **System Settings → General → Login Items &
-Extensions → Finder**. Go to 7zzUI **Settings → Permissions** to see whether it's enabled.
+Extensions → Finder**. Go to 7zzUI **Settings → Finder Menu** to see whether it's enabled.
 
 ## Build from source
 

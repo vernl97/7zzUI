@@ -11,9 +11,11 @@ import SwiftUI
 /// text needs the width.
 struct FolderAccessButtons: View {
     let homeGranted: Bool
+    let canRemove: Bool
     let canForgetAll: Bool
     let allowHome: () -> Void
     let allowFolder: () -> Void
+    let remove: () -> Void
     let forgetAll: () -> Void
 
     var body: some View {
@@ -24,7 +26,7 @@ struct FolderAccessButtons: View {
                 }
                 Button("Allow a Folder…", action: allowFolder)
                 Spacer(minLength: 8)
-                forgetButton
+                removeButtons
             }
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
@@ -33,13 +35,15 @@ struct FolderAccessButtons: View {
                     }
                     Button("Allow a Folder…", action: allowFolder)
                 }
-                forgetButton
+                HStack(spacing: 8) { removeButtons }
             }
         }
     }
 
-    private var forgetButton: some View {
-        Button("Forget All Folders", role: .destructive, action: forgetAll)
+    @ViewBuilder private var removeButtons: some View {
+        Button("Remove", action: remove)
+            .disabled(!canRemove)
+        Button("Forget All Folders", action: forgetAll)
             .disabled(!canForgetAll)
     }
 }

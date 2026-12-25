@@ -105,6 +105,40 @@ final class PreferencesSchedulingTests: XCTestCase {
         XCTAssertNil(Preferences(defaults: defaults).maxThreadsPerOperation)
     }
 
+    // MARK: - The total and the limits under it
+
+    func testRaisingTheTotalRaisesTheLimitsUnderIt() {
+        let preferences = Preferences(defaults: defaults)
+
+        preferences.simultaneousTasks = 4
+
+        XCTAssertEqual(preferences.maxConcurrentOperations, 4)
+        XCTAssertEqual(preferences.maxConcurrentExtractions, 4)
+        XCTAssertEqual(preferences.maxConcurrentCompressions, 4)
+    }
+
+    func testALimitSetLowerStaysWhenTheTotalRises() {
+        let preferences = Preferences(defaults: defaults)
+        preferences.simultaneousTasks = 4
+        preferences.maxConcurrentCompressions = 2
+
+        preferences.simultaneousTasks = 6
+
+        XCTAssertEqual(preferences.maxConcurrentExtractions, 6)
+        XCTAssertEqual(preferences.maxConcurrentCompressions, 2)
+    }
+
+    func testLoweringTheTotalLowersTheLimitsUnderIt() {
+        let preferences = Preferences(defaults: defaults)
+        preferences.simultaneousTasks = 6
+        preferences.maxConcurrentCompressions = 2
+
+        preferences.simultaneousTasks = 3
+
+        XCTAssertEqual(preferences.maxConcurrentExtractions, 3)
+        XCTAssertEqual(preferences.maxConcurrentCompressions, 2)
+    }
+
     // MARK: - Clamping and validation
 
     func testConcurrencyLimitsClampBelowAndAboveBoundsOnAssignment() {

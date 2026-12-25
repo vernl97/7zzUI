@@ -47,6 +47,20 @@ extension Preferences {
         max(1, ProcessInfo.processInfo.activeProcessorCount)
     }
 
+    /// The total as Settings changes it. The limits for extractions and
+    /// compressions follow it down, and up too unless they were set lower:
+    /// raising one while the total stayed at 1 used to do nothing.
+    var simultaneousTasks: Int {
+        get { maxConcurrentOperations }
+        set {
+            let old = maxConcurrentOperations
+            maxConcurrentOperations = newValue
+            let new = maxConcurrentOperations
+            if maxConcurrentExtractions >= min(old, new) { maxConcurrentExtractions = new }
+            if maxConcurrentCompressions >= min(old, new) { maxConcurrentCompressions = new }
+        }
+    }
+
     /// Clamps a concurrency limit to `1...limit`.
     nonisolated static func clampedConcurrencyLimit(_ value: Int, limit: Int) -> Int {
         min(max(value, 1), max(1, limit))
