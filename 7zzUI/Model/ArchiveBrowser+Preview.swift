@@ -236,7 +236,7 @@ extension ArchiveBrowser {
 
         var password = level.password
         var incorrect = false
-        if password == nil, node.subtree.contains(where: \.isEncrypted) {
+        if password == nil, level.archive.hasEncryptedEntries(at: indexes) {
             guard let answer = await askPassword(for: node.name, incorrect: false) else { return nil }
             password = answer.password
         }

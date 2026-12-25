@@ -102,4 +102,14 @@ final class RecentArchivesTests: XCTestCase {
         XCTAssertTrue(recents.entries.isEmpty)
         XCTAssertTrue(RecentArchives(defaults: defaults).entries.isEmpty)
     }
+
+    func testFilesOpenedTogetherAreRecordedAsIfInTurn() async throws {
+        let batch = RecentArchives(defaults: defaults)
+        await batch.record((0..<14).map { URL(filePath: "/tmp/batch-\($0).7z") }).value
+        XCTAssertEqual(batch.entries.map(\.name), (4..<14).reversed().map { "batch-\($0).7z" })
+        await batch.record([URL(filePath: "/tmp/batch-5.7z"), URL(filePath: "/tmp/new.7z")]).value
+        XCTAssertEqual(batch.entries.prefix(3).map(\.name), ["new.7z", "batch-5.7z", "batch-13.7z"])
+        XCTAssertEqual(batch.entries.count, RecentArchives.limit)
+        XCTAssertEqual(RecentArchives(defaults: defaults).entries.map(\.path), batch.entries.map(\.path))
+    }
 }

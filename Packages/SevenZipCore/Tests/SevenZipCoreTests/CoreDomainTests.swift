@@ -79,6 +79,6 @@ struct CoreDomainTests {
         let missing = URL(filePath: "/tmp/nonexistent-\(UUID().uuidString)")
         #expect(Quarantine.properties(of: missing) == nil)
         Quarantine.apply(a, to: missing)
-        Quarantine.applyDirect(a, to: missing)
+        Quarantine.applyDirect(a, to: [missing])
     }
 }

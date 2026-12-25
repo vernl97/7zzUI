@@ -60,14 +60,10 @@ extension JobQueue {
         job.destinationFolder = base
         // "Extract to Folder" is the one placement that never shares the
         // folder: even a lone top-level entry goes inside its own.
-        let target = ArchiveNaming.extractionTarget(
-            entries: archive.entries,
-            archive: archiveURL,
-            in: base,
+        let (target, reserved) = await reserveExtractionTarget(
+            of: archive, named: archiveURL, in: base,
             alwaysIntoSubfolder: placement == .besideInFolder
-                || preferences.alwaysExtractsIntoSubfolder,
-            isReserved: { self.isDestinationReserved($0) })
-        let reserved = reserveExtractionTarget(target, base: base)
+                || preferences.alwaysExtractsIntoSubfolder)
         defer { releaseDestinations(reserved) }
 
         // Ask before starting rather than partway through. Encrypted entries
@@ -181,16 +177,12 @@ extension JobQueue {
         // A selection goes straight into the folder, the way a file dragged
         // out of a window would. The whole archive is a drop by another name,
         // and gets a drop's destination.
-        let target: ArchiveNaming.ExtractionTarget =
+        let (target, reserved) =
             selection.indexes == nil
-            ? ArchiveNaming.extractionTarget(
-                entries: archive.entries,
-                archive: URL(filePath: selection.archiveName),
-                in: folder,
-                alwaysIntoSubfolder: preferences.alwaysExtractsIntoSubfolder,
-                isReserved: { self.isDestinationReserved($0) })
-            : .init(destination: folder, result: folder)
-        let reserved = reserveExtractionTarget(target, base: folder)
+            ? await reserveExtractionTarget(
+                of: archive, named: URL(filePath: selection.archiveName), in: folder,
+                alwaysIntoSubfolder: preferences.alwaysExtractsIntoSubfolder)
+            : (.init(destination: folder, result: folder), [])
         defer { releaseDestinations(reserved) }
 
         let quarantine: ExtractionQuarantine?

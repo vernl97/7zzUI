@@ -57,7 +57,7 @@ extension AppModel {
         if classification.others.isEmpty {
             extract(urls, inProgressWindow: true, terminateWhenDone: true, fromFinder: true)
         } else {
-            beginCompression(of: urls)
+            await beginCompression(of: urls)
         }
     }
 
@@ -75,22 +75,26 @@ extension AppModel {
     /// With". Unlike a drop, what this means is a preference.
     func open(_ urls: [URL]) async {
         let urls = urls.filter { $0.isFileURL }
-        if preferences.openAction == .browse,
-            !urls.isEmpty, urls.allSatisfy({ !ArchiveNaming.isDirectory($0) })
-        {
-            browse(urls)
+        let (directories, files) = await Task.detached(priority: .userInitiated) {
+            var directories: [URL] = []
+            var files: [URL] = []
+            for url in urls {
+                if ArchiveNaming.isDirectory(url) { directories.append(url) } else { files.append(url) }
+            }
+            return (directories, files)
+        }.value
+        if preferences.openAction == .browse, !files.isEmpty, directories.isEmpty {
+            browse(files)
             return
         }
         if preferences.openAction == .extract {
-            let directories = urls.filter(ArchiveNaming.isDirectory)
-            let files = urls.filter { !ArchiveNaming.isDirectory($0) }
             if !files.isEmpty {
                 extract(
                     files, placement: .preference, inProgressWindow: true,
                     terminateWhenDone: true, fromFinder: true)
             }
             if !directories.isEmpty {
-                beginCompression(of: directories)
+                await beginCompression(of: directories)
             }
             return
         }
@@ -121,10 +125,10 @@ extension AppModel {
             show(.main)
             test(urls)
         case .compress:
-            beginCompression(of: urls)
+            await beginCompression(of: urls)
         case .compress7z, .compressZip:
             guard let format = request.action.quickFormat else { return }
-            compressWithoutAsking(urls, format: format)
+            await compressWithoutAsking(urls, format: format)
         case .checksums:
             show(.checksums(ChecksumTarget(urls: urls)))
         }
@@ -179,25 +183,33 @@ extension AppModel {
         }
     }
 
-    func beginCompression(of urls: [URL]) {
+    func beginCompression(of urls: [URL]) async {
         guard !urls.isEmpty else { return }
         show(.main)
-        compressionDraft = CompressionDraft(sources: urls, preferences: preferences)
+        await presentDraft { await CompressionDraft.make(sources: urls, preferences: self.preferences) }
+    }
+
+    /// Working out a draft looks at the disk, so another request may come in
+    /// meanwhile: the sheet is for the last one.
+    private func presentDraft(_ make: () async -> CompressionDraft) async {
+        compressionRequest += 1
+        let request = compressionRequest
+        let draft = await make()
+        if request == compressionRequest { compressionDraft = draft }
     }
 
     /// The Finder's "Add to 7z Archive": the profile last used, the name
     /// the sheet would have suggested, and no sheet. No password, since
     /// asking for one is what the sheet is for; "Compress…" is still there.
-    func compressWithoutAsking(_ urls: [URL], format: String) {
+    func compressWithoutAsking(_ urls: [URL], format: String) async {
         guard !urls.isEmpty else { return }
+        let draft = await CompressionDraft.make(sources: urls, preferences: preferences, format: format)
         // Not offered for this selection or this engine: let the sheet explain.
-        guard CompressionDraft.formats(for: urls).contains(format) else {
-            beginCompression(of: urls)
+        guard draft.formatName == format else {
+            show(.main)
+            await presentDraft { draft }
             return
         }
-        let draft = CompressionDraft(sources: urls, preferences: preferences)
-        draft.formatName = format
-        draft.formatChanged()
         if isMainWindowOpen { show(.main) }
         let presentProgress = shouldPresentProgressWindow()
         if presentProgress && !hasOtherVisibleWindows {

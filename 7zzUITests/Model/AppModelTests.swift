@@ -195,11 +195,11 @@ final class ExtractionWindowRoutingTests: XCTestCase {
 
     /// Its folder is recorded before a compression starts, and by then the
     /// person may have the next sheet open.
-    func testStartingACompressionLeavesANewerSheetOpen() throws {
+    func testStartingACompressionLeavesANewerSheetOpen() async throws {
         let output = fixtures.path("old.7z")
-        let older = CompressionDraft(sources: [fixtures.tree], preferences: model.preferences)
+        let older = await CompressionDraft.make(sources: [fixtures.tree], preferences: model.preferences)
         older.output = output
-        let newer = CompressionDraft(sources: [fixtures.tree], preferences: model.preferences)
+        let newer = await CompressionDraft.make(sources: [fixtures.tree], preferences: model.preferences)
         model.compressionDraft = newer
 
         model.startCompression(older)

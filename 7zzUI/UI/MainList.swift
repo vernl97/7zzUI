@@ -31,7 +31,6 @@ struct MainList: View {
     @State private var stagedRowsGeneration = 0
 
     var body: some View {
-        let selectedFiles = files(in: selection)
         Table(
             of: MainRow.self, selection: $selection,
             sortOrder: $sortOrder, columnCustomization: $columns
@@ -95,7 +94,7 @@ struct MainList: View {
                 ids: ids,
                 files: selectedFiles,
                 jobs: selectedJobs,
-                canOpen: canOpen(ids, fileURLs: selectedFiles, jobs: selectedJobs),
+                canOpen: canOpen(files: selectedFiles, jobs: selectedJobs),
                 canReveal: !selectedFiles.isEmpty || selectedJobs.contains { $0.resultURL != nil },
                 onOpen: { open(ids) },
                 onQuickLook: { file in quickLook(file, of: ids) },
@@ -110,28 +109,19 @@ struct MainList: View {
                 previewURL = nil
                 return .handled
             }
-            guard let url = selectedFiles.first else { return .ignored }
+            guard let url = files(in: selection).first else { return .ignored }
             previewURL = url
             return .handled
         }
-        .quickLookPreview($previewURL, in: selectedFiles)
         .onDeleteCommand { remove(selection) }
-        .focusedSceneValue(
-            \.mainListActions,
-            MainListActions(
-                canOpen: canOpen(selection, fileURLs: selectedFiles),
-                canClear: !stagedURLs.isEmpty,
-                open: { open(selection) },
-                clear: {
-                    model.clearStagedArchives()
-                    model.clearStaged()
-                }
-            )
+        .modifier(
+            MainListSelectionModifier(
+                model: model, selection: $selection, previewURL: $previewURL,
+                archives: stagedArchiveRows, items: stagedItemRows,
+                onOpen: { open($0) })
         )
-        .onChange(of: [model.stagedArchives, model.stagedItems], initial: true) { _, _ in
-            prewarmStagedMetadata()
-            pruneSelection()
-        }
+        .onChange(of: model.stagedArchives, initial: true) { stagedDidChange() }
+        .onChange(of: model.stagedItems) { stagedDidChange() }
         .onChange(of: sortOrder) { _, _ in
             rebuildStagedRows()
         }
@@ -141,6 +131,11 @@ struct MainList: View {
         .edgeBar(.bottom) {
             ActionBar()
         }
+    }
+
+    private func stagedDidChange() {
+        prewarmStagedMetadata()
+        pruneSelection()
     }
 
     /// The gathered URLs as rows, in the order the headers ask for.
@@ -156,7 +151,7 @@ struct MainList: View {
 
     /// Prunes the cache, prewarms misses off-main, then rebuilds the rows.
     private func prewarmStagedMetadata() {
-        let urls = stagedURLs
+        let urls = model.stagedArchives + model.stagedItems
         metadataCache.prune(keeping: Set(urls))
         stagedRowsGeneration += 1
         let generation = stagedRowsGeneration
@@ -183,10 +178,6 @@ struct MainList: View {
         return url.flatMap { NSItemProvider(contentsOf: $0) }
     }
 
-    private var stagedURLs: [URL] {
-        model.stagedArchives + model.stagedItems
-    }
-
     /// Keeps the selection to rows that still exist. Called from the staged
     /// and job observers, so selection changes never rebuild the valid set.
     private func pruneSelection() {
@@ -196,9 +187,4 @@ struct MainList: View {
         let remaining = selection.intersection(valid)
         if remaining != selection { selection = remaining }
     }
-
-    func job(_ id: UUID) -> Job? {
-        model.queue.jobs.first { $0.id == id }
-    }
-
 }

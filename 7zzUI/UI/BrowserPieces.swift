@@ -16,8 +16,8 @@ struct NameCell: View {
     var iconSize: CGFloat = 16
     /// The row is renamed in place: the name becomes a field instead of text.
     var isRenaming = false
-    /// A drag is over this folder row, which is where the drop would land.
-    var isDropHighlighted = false
+    /// Whether a drag is over this folder row, which is where the drop would land.
+    let dropHover: BrowserDropHover
     var browser: ArchiveBrowser?
     var onFinishRename: (() -> Void)?
 
@@ -64,8 +64,7 @@ struct NameCell: View {
             DragTag(nodeID: node.id)
         }
         .background {
-            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                .fill(isDropHighlighted ? Color.accentColor.opacity(0.15) : Color.clear)
+            DropHighlight(nodeID: node.id, hover: dropHover)
         }
     }
 
@@ -95,6 +94,17 @@ struct NameCell: View {
     }
 }
 
+/// On its own, so a drag redraws this and not the cell around it.
+private struct DropHighlight: View {
+    let nodeID: ArchiveNode.ID
+    let hover: BrowserDropHover
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 4, style: .continuous)
+            .fill(hover.target?.id == nodeID ? Color.accentColor.opacity(0.15) : Color.clear)
+    }
+}
+
 struct NumberCell: View {
     let text: String
     var monospaced = false
@@ -110,20 +120,22 @@ struct NumberCell: View {
 /// Finder icons by kind, looked up once per extension.
 @MainActor
 enum FileIcons {
-    private static var cache: [String: NSImage] = [:]
+    static let extensionLimit = 512
+    private(set) static var cache: [String: NSImage] = [:]
+    private static let folder = NSWorkspace.shared.icon(for: .folder)
+    private static let data = NSWorkspace.shared.icon(for: .data)
 
     static func icon(for node: ArchiveNode) -> NSImage {
-        if node.isDirectory { return cached("/folder") { NSWorkspace.shared.icon(for: .folder) } }
-        let ext = (node.name as NSString).pathExtension.lowercased()
-        return cached(ext) {
-            NSWorkspace.shared.icon(for: UTType(filenameExtension: ext) ?? .data)
-        }
-    }
-
-    private static func cached(_ key: String, _ make: () -> NSImage) -> NSImage {
-        if let image = cache[key] { return image }
-        let image = make()
-        cache[key] = image
+        if node.isDirectory { return folder }
+        let ext = node.lowercasedFileExtension
+        if ext.isEmpty { return data }
+        if let image = cache[ext] { return image }
+        // Not `.data` for an undeclared type too: an app may give it an icon.
+        let image = UTType(filenameExtension: ext).map { NSWorkspace.shared.icon(for: $0) } ?? data
+        // Starting over when full, as `DisplayDescriptionCache` does: numbered
+        // parts and made-up extensions would otherwise pile up.
+        if cache.count >= extensionLimit { cache.removeAll(keepingCapacity: true) }
+        cache[ext] = image
         return image
     }
 }

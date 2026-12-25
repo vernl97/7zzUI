@@ -67,20 +67,6 @@ nonisolated final class ArchiveNode: Identifiable, @unchecked Sendable {
     /// Table outline: `nil` makes a leaf, `[]` an empty folder.
     var outlineChildren: [ArchiveNode]? { isDirectory ? children : nil }
 
-    /// The node and everything below it, depth first, iteratively.
-    var subtree: [ArchiveNode] {
-        var result: [ArchiveNode] = []
-        if !subtreeRange.isEmpty { result.reserveCapacity(subtreeRange.count) }
-        var stack: [ArchiveNode] = [self]
-        while let node = stack.popLast() {
-            result.append(node)
-            for child in node.children.reversed() {
-                stack.append(child)
-            }
-        }
-        return result
-    }
-
     // MARK: - Build-time folding
     /// Search folding for `searchName` and (once) the query. ASCII is plain
     /// lowercasing; other text takes Foundation folding, so `Résumé` finds `resume`.

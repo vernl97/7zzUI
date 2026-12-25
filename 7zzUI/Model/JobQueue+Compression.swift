@@ -58,12 +58,12 @@ extension JobQueue {
             output = output.deletingLastPathComponent()
                 .appending(component: ".7zzUI-\(UUID().uuidString)-\(output.lastPathComponent)")
         } else {
-            output = ArchiveNaming.unique(
-                output, splitIntoVolumes: request.volumeSize > 0,
-                isReserved: { self.isDestinationReserved($0) })
-            var paths = [output]
-            if request.volumeSize > 0 { paths.append(output.appendingPathExtension("001")) }
-            reserved = reserveDestinations(paths)
+            let wanted = output
+            let splits = request.volumeSize > 0
+            (output, reserved) = await reserveDestination { isReserved in
+                let free = ArchiveNaming.unique(wanted, splitIntoVolumes: splits, isReserved: isReserved)
+                return (free, splits ? [free, free.appendingPathExtension("001")] : [free])
+            }
         }
         defer { releaseDestinations(reserved) }
         let outcome: ArchiveOutcome

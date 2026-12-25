@@ -51,9 +51,6 @@ final class ArchiveBrowser {
     /// The root archive's quarantine properties, read while its security
     /// scope was open.
     var archiveQuarantine: Quarantine.Properties?
-    /// Cached Open With answers per extension: the probe and Launch Services
-    /// call belong in the model, not in a menu body.
-    @ObservationIgnored var openWithApplications: [String: [URL]] = [:]
     var levels: [Level] = [] {
         didSet {
             recordVisit(leaving: oldValue)

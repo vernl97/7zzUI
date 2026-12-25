@@ -60,6 +60,8 @@ final class AppModel: JobInteraction {
     /// Whether anything has asked for a window since launch. If a Finder
     /// "Open With" only asked for a browser, the main window stays shut.
     @ObservationIgnored var hasRequestedWindow = false
+    /// Counts the compress sheets asked for: only the last one is shown.
+    @ObservationIgnored var compressionRequest = 0
     @ObservationIgnored var isMainWindowOpen = false
     @ObservationIgnored var isProgressWindowOpen = false
     @ObservationIgnored var shouldTerminateAfterProgress = false
@@ -80,7 +82,10 @@ final class AppModel: JobInteraction {
     /// The window `bringToFrontForTaskStart(_:)` picked to raise.
     @ObservationIgnored var foregroundWindow: NSWindow?
     /// IDs of jobs currently tracked by the small extraction progress window.
-    var progressJobIDs: [UUID] = []
+    var progressJobIDs: [UUID] = [] {
+        didSet { progressJobIDSet = Set(progressJobIDs) }
+    }
+    private(set) var progressJobIDSet: Set<UUID> = []
     /// Non-nil while a test report sheet is up in the main window.
     var shownTestReport: TestReport?
 

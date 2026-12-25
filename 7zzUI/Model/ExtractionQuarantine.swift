@@ -155,8 +155,8 @@ nonisolated struct ExtractionQuarantine: Sendable {
                     }
                 }
             }
-            for url in Self.recursiveRoots(of: recursive) { Quarantine.apply(value, to: url) }
-            for url in direct { Quarantine.applyDirect(value, to: url) }
+            Quarantine.apply(value, to: Self.recursiveRoots(of: recursive))
+            Quarantine.applyDirect(value, to: Array(direct))
         }
     }
 

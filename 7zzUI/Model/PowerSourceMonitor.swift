@@ -27,7 +27,9 @@ final class PowerSourceMonitor {
     /// Called after `isOnBattery` changes in `refresh()`.
     var onChange: (() -> Void)?
 
-    private let provider: () -> Bool
+    private let provider: (() -> Bool)?
+    /// The latest reading asked of the system; an older one's answer is stale.
+    private var reading = 0
     private let observesSystem: Bool
     private var runLoopSource: CFRunLoopSource?
     private var observerContext: Unmanaged<ObserverContext>?
@@ -37,16 +39,17 @@ final class PowerSourceMonitor {
 
     /// - Parameters:
     ///   - isOnBattery: Supplies the current state. Tests inject a mutable
-    ///     provider; production uses IOKit.
+    ///     provider; production asks IOKit, off the main actor, and counts as
+    ///     plugged in until it has answered.
     ///   - observesSystem: Whether `start()` installs the IOKit power-source
     ///     notification run-loop source.
     init(
-        isOnBattery: @escaping () -> Bool = PowerSourceMonitor.currentIsOnBattery,
+        isOnBattery: (() -> Bool)? = nil,
         observesSystem: Bool = true
     ) {
         self.provider = isOnBattery
         self.observesSystem = observesSystem
-        self.isOnBattery = isOnBattery()
+        self.isOnBattery = isOnBattery?() ?? false
     }
 
     /// Main-actor teardown: removes the run-loop source and releases its
@@ -56,7 +59,7 @@ final class PowerSourceMonitor {
     }
 
     /// Starts observing system power-source changes. Idempotent; also
-    /// refreshes once so a change made since initialization is picked up.
+    /// refreshes once, which is the first reading of the system's state.
     func start() {
         installSystemObserverIfNeeded()
         refresh()
@@ -77,7 +80,17 @@ final class PowerSourceMonitor {
     /// Re-reads the provider and updates `isOnBattery`. `onChange` fires only
     /// when the value actually changes.
     func refresh() {
-        let current = provider()
+        if let provider { return update(provider()) }
+        reading += 1
+        let current = reading
+        Task { [weak self] in
+            let isOnBattery = await Task.detached(priority: .utility) { Self.currentIsOnBattery() }.value
+            guard let self, self.reading == current else { return }
+            self.update(isOnBattery)
+        }
+    }
+
+    private func update(_ current: Bool) {
         guard current != isOnBattery else { return }
         isOnBattery = current
         onChange?()

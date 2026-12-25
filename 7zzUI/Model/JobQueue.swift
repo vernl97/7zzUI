@@ -40,6 +40,12 @@ extension JobInteraction {
 @MainActor @Observable
 final class JobQueue {
     private(set) var jobs: [Job] = []
+    /// The jobs still to finish, in the order they came: what the scheduler
+    /// and the Dock go through on every change, however long the list of
+    /// finished ones has grown. One that has just ended may still be here,
+    /// until the next pump.
+    private(set) var unfinishedJobs: [Job] = []
+    private var jobsByID: [Job.ID: Job] = [:]
     weak var interaction: (any JobInteraction)?
     @ObservationIgnored var onEnqueue: (([Job]) -> Void)?
     @ObservationIgnored var onIdle: (() -> Void)?
@@ -74,6 +80,9 @@ final class JobQueue {
     /// Canonical paths already chosen as destinations by jobs that have not
     /// created their output yet. Main-actor owned; released when the job ends.
     @ObservationIgnored var reservedDestinationPaths: Set<String> = []
+    /// Counts reservations made, so a destination worked out off the main
+    /// actor can tell whether another job has reserved one meanwhile.
+    @ObservationIgnored var reservationCount = 0
     /// Number of jobs the scheduler has started; drives deterministic aging.
     @ObservationIgnored var schedulerStartCount = 0
 
@@ -102,17 +111,31 @@ final class JobQueue {
 
     // MARK: - Queue
 
-    var runningJobs: [Job] { jobs.filter(\.isActive) }
+    /// How many finished jobs the list keeps, and how many report rows, an
+    /// archive's entries each being one, the tests among them keep together.
+    static let finishedJobLimit = 200
+    static let testReportRowLimit = 200_000
+
+    var runningJobs: [Job] { unfinishedJobs.filter(\.isActive) }
     var runningJob: Job? { runningJobs.first }
-    var waitingCount: Int { jobs.count(where: { $0.state == .waiting }) }
+    var waitingCount: Int { unfinishedJobs.count(where: { $0.state == .waiting }) }
     var hasFinishedJobs: Bool { jobs.contains(where: \.isFinished) }
-    var isBusy: Bool { jobs.contains(where: { !$0.isFinished }) }
+    var isBusy: Bool { unfinishedJobs.contains(where: { !$0.isFinished }) }
+
+    func job(withID id: Job.ID) -> Job? { jobsByID[id] }
 
     @discardableResult
     func enqueue(_ requests: [JobRequest]) -> [Job] {
         let new = requests.map(Job.init)
         for job in new { register(job) }
+        // Between batches only: the progress window counts a batch's finished
+        // jobs until the last one ends.
+        if !isBusy, jobs.count > Self.finishedJobLimit {
+            setJobs(Array(jobs.suffix(Self.finishedJobLimit)))
+        }
         jobs.append(contentsOf: new)
+        unfinishedJobs.append(contentsOf: new)
+        jobsByID.merge(new.map { ($0.id, $0) }) { _, new in new }
         if !new.isEmpty { wasBusy = true }
         onEnqueue?(new)
         pumpIfNeeded()
@@ -121,16 +144,40 @@ final class JobQueue {
 
     /// Takes finished jobs off the list and stops the others.
     func remove(_ job: Job) {
-        if job.isFinished { jobs.removeAll { $0 === job } } else { job.cancel() }
+        if job.isFinished { setJobs(jobs.filter { $0 !== job }) } else { job.cancel() }
     }
 
     func clearFinished() {
-        jobs.removeAll(where: \.isFinished)
+        setJobs(jobs.filter { !$0.isFinished })
+    }
+
+    private func setJobs(_ jobs: [Job]) {
+        self.jobs = jobs
+        unfinishedJobs = jobs.filter { !$0.isFinished }
+        jobsByID = Dictionary(jobs.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    func dropFinishedFromUnfinished() {
+        guard unfinishedJobs.contains(where: \.isFinished) else { return }
+        unfinishedJobs.removeAll(where: \.isFinished)
+    }
+
+    /// The newest reports stay, up to `limit` rows in all; an older test keeps
+    /// what its row says, and opens its archive instead.
+    func trimTestReports(limit: Int = testReportRowLimit) {
+        var rows = 0
+        var isNewest = true
+        for job in jobs.reversed() {
+            guard let report = job.testReport else { continue }
+            rows += report.rows.count
+            if rows > limit, !isNewest { job.testReport = nil }
+            isNewest = false
+        }
     }
 
     func cancelAll() {
         suppressPump = true
-        for job in jobs where !job.isFinished { job.cancel() }
+        for job in unfinishedJobs where !job.isFinished { job.cancel() }
         suppressPump = false
         pumpIfNeeded()
     }
@@ -163,52 +210,16 @@ final class JobQueue {
         let task = Task(priority: priority.taskPriority) { @MainActor in
             do {
                 let (outcome, url) = try await self.runOperation(job)
+                // Asked before the job counts as over: the app may quit then.
+                let opensFolder = await self.opensResult(of: job, at: url)
                 job.finish(outcome, at: url)
-                self.revealIfNeeded(job)
+                self.revealIfNeeded(job, opensFolder: opensFolder)
             } catch {
                 job.fail(error)
             }
             self.operationDidEnd(job)
         }
         job.attach(task)
-    }
-
-    // MARK: - Destination reservations
-
-    nonisolated static func destinationKey(_ url: URL) -> String {
-        url.standardizedFileURL.resolvingSymlinksInPath().path(percentEncoded: false)
-    }
-
-    func isDestinationReserved(_ url: URL) -> Bool {
-        reservedDestinationPaths.contains(Self.destinationKey(url))
-    }
-
-    /// Reserves paths for a destination selected before an await, so another
-    /// concurrent job steps aside to a unique name even before the first
-    /// engine operation creates anything on disk.
-    @discardableResult
-    func reserveDestinations(_ urls: [URL]) -> [String] {
-        let keys = urls.map(Self.destinationKey)
-        reservedDestinationPaths.formUnion(keys)
-        return keys
-    }
-
-    func releaseDestinations(_ keys: [String]) {
-        reservedDestinationPaths.subtract(keys)
-    }
-
-    func reserveExtractionTarget(
-        _ target: ArchiveNaming.ExtractionTarget, base: URL
-    ) -> [String] {
-        let baseKey = Self.destinationKey(base)
-        let destinationKey = Self.destinationKey(target.destination)
-        if destinationKey == baseKey {
-            let resultKey = Self.destinationKey(target.result)
-            // A selection that extracts straight into an existing folder shares
-            // that folder by design; only reserve the item it writes beside.
-            return resultKey == baseKey ? [] : reserveDestinations([target.result])
-        }
-        return reserveDestinations([target.destination, target.result])
     }
 
     private func runOperation(_ job: Job) async throws -> (ArchiveOutcome, URL) {
@@ -220,7 +231,14 @@ final class JobQueue {
         return try await perform(job)
     }
 
-    private func revealIfNeeded(_ job: Job) {
+    /// A folder is what "open folder" means; a file is only revealed, since
+    /// opening it would launch whatever app claims it.
+    private func opensResult(of job: Job, at url: URL) async -> Bool {
+        guard job.shouldRevealWhenDone, preferences.postExtractionAction == .open else { return false }
+        return await Task.detached(priority: .userInitiated) { ArchiveNaming.isDirectory(url) }.value
+    }
+
+    private func revealIfNeeded(_ job: Job, opensFolder: Bool) {
         guard job.shouldRevealWhenDone else { return }
         switch preferences.postExtractionAction {
         case .nothing:
@@ -228,10 +246,7 @@ final class JobQueue {
         case .reveal:
             job.revealResult()
         case .open:
-            // A folder is what "open folder" means; a file is only
-            // revealed, since opening it would launch whatever app
-            // claims it.
-            if let result = job.resultURL, ArchiveNaming.isDirectory(result) {
+            if opensFolder, let result = job.resultURL {
                 SystemWorkspaceClient.shared.open(result)
             } else {
                 job.revealResult()
@@ -261,7 +276,7 @@ final class JobQueue {
     // Here, not in an extension file, so `jobs` can stay private(set).
     #if DEBUG
         func seedForPreview(_ jobs: [Job]) {
-            self.jobs = jobs
+            setJobs(jobs)
         }
     #endif
 }

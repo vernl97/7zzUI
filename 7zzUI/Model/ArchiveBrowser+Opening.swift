@@ -20,9 +20,18 @@ extension ArchiveBrowser {
     /// inside it.
     func open() async {
         phase = .opening
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        archiveQuarantine = Quarantine.properties(of: url)
+        do {
+            try await withSecurityScopedAccess(to: [url]) { await openWithAccess() }
+        } catch {
+            phase = .failed(error.archiveDescription)
+        }
+    }
+
+    private func openWithAccess() async {
+        let url = url
+        archiveQuarantine = await Task.detached(priority: .userInitiated) {
+            Quarantine.properties(of: url)
+        }.value
 
         var password = preferences.offersKeychain ? await PasswordStore.load(for: url) : nil
         loadedKeychainPassword = password

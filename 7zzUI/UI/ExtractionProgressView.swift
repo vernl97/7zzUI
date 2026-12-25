@@ -31,18 +31,15 @@ struct ExtractionProgressView: View {
         // One scroll view at every count, sized to its rows up to a cap:
         // switching between a plain list and a fixed-height scroll view
         // shrank the window when a fifth job arrived, and rebuilt the rows.
-        // Not a LazyVStack: it estimates its height from the first row, which
-        // left the window up to 7 pt off once failures and progress mixed.
+        // A LazyVStack only where the rows are past that cap: it estimates its
+        // height from the first row, which left a window sized to its rows up
+        // to 7 pt off once failures and progress mixed. Past it, rows out of
+        // sight need not load icons and measure text.
         ScrollView {
-            VStack(spacing: 0) {
-                ForEach(Array(rows.enumerated()), id: \.element.id) { index, job in
-                    if index > 0 {
-                        Divider()
-                    }
-                    ExtractionProgressRow(
-                        job: job,
-                        isDefault: job.id == firstFinishedID)
-                }
+            if rows.count > Self.eagerRowLimit {
+                LazyVStack(spacing: 0) { rowList(rows, defaultID: firstFinishedID) }
+            } else {
+                VStack(spacing: 0) { rowList(rows, defaultID: firstFinishedID) }
             }
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -99,6 +96,18 @@ struct ExtractionProgressView: View {
             if rows.isEmpty {
                 dismiss()
             }
+        }
+    }
+
+    /// More rows than this are always taller than the 400 pt cap.
+    private static let eagerRowLimit = 8
+
+    private func rowList(_ rows: [Job], defaultID: Job.ID?) -> some View {
+        ForEach(Array(rows.enumerated()), id: \.element.id) { index, job in
+            if index > 0 {
+                Divider()
+            }
+            ExtractionProgressRow(job: job, isDefault: job.id == defaultID)
         }
     }
 

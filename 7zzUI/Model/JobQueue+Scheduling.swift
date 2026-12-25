@@ -39,7 +39,7 @@ extension JobQueue {
 
     func applyEffectivePriorities() {
         let priority = currentEffectivePriority()
-        for job in jobs where !job.isFinished {
+        for job in unfinishedJobs where !job.isFinished {
             job.effectivePriority = priority
             job.operationQoS.update(priority.qualityOfService)
             #if DEBUG
@@ -123,6 +123,7 @@ extension JobQueue {
     }
 
     private func runPump() {
+        dropFinishedFromUnfinished()
         repeat {
             needsPump = false
             fillSlots()
@@ -132,59 +133,68 @@ extension JobQueue {
     }
 
     private func fillSlots() {
-        let overallCap = max(1, preferences.maxConcurrentOperations)
-        while slotCount() < overallCap {
-            let candidates = eligibleWaiting()
-            guard let next = selectNext(from: candidates) else { break }
-            start(next)
-        }
+        while let next = nextToStart() { start(next) }
     }
 
-    private func eligibleWaiting() -> [Job] {
-        let extractionCap = max(1, preferences.maxConcurrentExtractions)
-        let compressionCap = max(1, preferences.maxConcurrentCompressions)
-        let extractionActive = slotCount(where: { $0.isExtraction })
-        let compressionActive = slotCount(where: { $0.isCompression })
-        return jobs.filter { job in
-            guard job.state == .waiting else { return false }
-            if job.isExtraction { return extractionActive < extractionCap }
-            if job.isCompression { return compressionActive < compressionCap }
-            return true
-        }
+    /// A waiting job and its rank, worked out once per look at the queue.
+    private struct Candidate {
+        let job: Job
+        let rank: Int
     }
 
-    private func selectNext(from candidates: [Job]) -> Job? {
-        guard preferences.separateExtractionQueue else { return first(of: candidates) }
+    /// The job to start now, or `nil` when none is waiting or fits: one pass
+    /// that counts the places taken and finds the first in line of each kind.
+    private func nextToStart() -> Job? {
+        var taken = 0
+        var extractionsTaken = 0
+        var compressionsTaken = 0
+        var extraction: Candidate?
+        var compression: Candidate?
+        var other: Candidate?
+        for job in unfinishedJobs {
+            // Jobs a new one has to fit in beside: the ones at work, and those
+            // that have been answered and only wait for their place back.
+            if job.occupiesSlot || job.isWaitingForSlot {
+                taken += 1
+                if job.isExtraction { extractionsTaken += 1 }
+                if job.isCompression { compressionsTaken += 1 }
+            } else if job.state == .waiting {
+                let candidate = Candidate(job: job, rank: schedulingRank(job))
+                if job.isExtraction {
+                    extraction = first(of: extraction, candidate)
+                } else if job.isCompression {
+                    compression = first(of: compression, candidate)
+                } else {
+                    other = first(of: other, candidate)
+                }
+            }
+        }
+        guard taken < max(1, preferences.maxConcurrentOperations) else { return nil }
+        if extractionsTaken >= max(1, preferences.maxConcurrentExtractions) { extraction = nil }
+        if compressionsTaken >= max(1, preferences.maxConcurrentCompressions) { compression = nil }
+        return choose(extraction: extraction, general: first(of: compression, other))?.job
+    }
+
+    private func choose(extraction: Candidate?, general: Candidate?) -> Candidate? {
+        guard preferences.separateExtractionQueue else { return first(of: extraction, general) }
         // Separate extraction queue: extractions and everything else wait in
         // independent lanes. Each lane is ordered by effective priority, but
         // lanes are served fairly instead of competing head-to-head, so a
         // high-priority extraction queue cannot starve compressions (and a
         // compression queue cannot starve extractions) within the overall cap.
-        let extraction = first(of: candidates.filter(\.isExtraction))
-        let general = first(of: candidates.filter { !$0.isExtraction })
-        let chooseExtraction: Bool
-        if extraction == nil {
-            chooseExtraction = false
-        } else if general == nil {
-            chooseExtraction = true
-        } else {
-            chooseExtraction = separateLanePrefersExtraction
-        }
-        let chosen = chooseExtraction ? extraction : general
+        let chosen =
+            separateLanePrefersExtraction ? extraction ?? general : general ?? extraction
         if let chosen {
-            separateLanePrefersExtraction = !chosen.isExtraction
+            separateLanePrefersExtraction = !chosen.job.isExtraction
         }
         return chosen
     }
 
-    /// The one to start next: the highest priority, then the longest waiting.
-    private func first(of waiting: [Job]) -> Job? {
-        waiting.min { lhs, rhs in
-            let left = schedulingRank(lhs)
-            let right = schedulingRank(rhs)
-            if left != right { return left > right }
-            return lhs.enqueueOrder < rhs.enqueueOrder
-        }
+    /// The one to start first: the highest priority, then the longest waiting.
+    private func first(of lhs: Candidate?, _ rhs: Candidate?) -> Candidate? {
+        guard let lhs, let rhs else { return lhs ?? rhs }
+        if lhs.rank != rhs.rank { return lhs.rank > rhs.rank ? lhs : rhs }
+        return lhs.job.enqueueOrder < rhs.job.enqueueOrder ? lhs : rhs
     }
 
     private func schedulingRank(_ job: Job) -> Int {
@@ -205,12 +215,6 @@ extension JobQueue {
         }
     }
 
-    /// Jobs a new one has to fit in beside: the ones at work, and those that
-    /// have been answered and are only waiting for their place back.
-    private func slotCount(where predicate: (Job) -> Bool = { _ in true }) -> Int {
-        jobs.count(where: { ($0.occupiesSlot || $0.isWaitingForSlot) && predicate($0) })
-    }
-
     /// Ends a job's wait for an answer. Another job may have started in the
     /// meantime; this one then goes on when that is over, before any that has
     /// not started. (A paused job goes on at once: resuming it is an order.)
@@ -224,7 +228,7 @@ extension JobQueue {
     }
 
     private func hasRoom(for job: Job) -> Bool {
-        let ahead = jobs.filter {
+        let ahead = unfinishedJobs.filter {
             $0.occupiesSlot || ($0.isWaitingForSlot && $0.enqueueOrder < job.enqueueOrder)
         }
         guard ahead.count < max(1, preferences.maxConcurrentOperations) else { return false }

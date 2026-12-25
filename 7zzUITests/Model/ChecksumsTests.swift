@@ -157,4 +157,41 @@ final class ChecksumsTests: XCTestCase {
             XCTAssertEqual(ChecksumModel.normalized(text), sha, text)
         }
     }
+
+    // MARK: - Show in Finder
+
+    private func report(_ paths: [String]) -> HashReport {
+        HashReport(
+            methods: ["CRC32"],
+            items: paths.enumerated().map {
+                .init(id: $0.offset, path: $0.element, isDirectory: false, size: 1, digests: ["0"])
+            },
+            dataSums: [], files: UInt64(paths.count), bytes: 0, failures: [])
+    }
+
+    private func makeFile(_ path: String) throws -> URL {
+        let url = fixtures.path(path)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: url)
+        return url
+    }
+
+    /// The report names a dropped folder's files from the folder down.
+    func testFilesInsideADroppedFolderAreFound() throws {
+        let inside = try makeFile("drop/sub/é.txt")
+        let alone = try makeFile("alone.txt")
+        let report = report(["drop/sub/é.txt", "alone.txt", "drop/gone.txt"])
+        let found = ChecksumModel.locate([0, 1, 2], of: report, in: [fixtures.path("drop"), alone])
+        XCTAssertEqual(found.map(\.standardizedFileURL.path), [inside, alone].map(\.standardizedFileURL.path))
+        XCTAssertEqual(ChecksumModel.locate([1], of: report, in: [fixtures.path("drop"), alone]).count, 1)
+    }
+
+    func testFilesOfTheSameNameAreToldApart() throws {
+        let files = try [makeFile("one/same.txt"), makeFile("two/same.txt")]
+        let report = report(["same.txt", "same.txt"])
+        XCTAssertEqual(
+            ChecksumModel.locate([1], of: report, in: files).map(\.standardizedFileURL.path),
+            [files[1].standardizedFileURL.path])
+        XCTAssertEqual(ChecksumModel.locate([0, 1], of: report, in: files).count, 2)
+    }
 }

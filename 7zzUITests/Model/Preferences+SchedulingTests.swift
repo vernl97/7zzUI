@@ -288,4 +288,20 @@ final class PreferencesSchedulingTests: XCTestCase {
     }
 
     private var limitPlusTen: Int { Preferences.maxThreadsPerOperationLimit + 10 }
+
+    /// Every launch reads the preferences; only a value that was wrong is
+    /// written back.
+    func testReadingPreferencesWritesNothing() {
+        _ = Preferences(defaults: defaults)
+        XCTAssertNil(defaults.persistentDomain(forName: suiteName)?.keys.first)
+
+        defaults.set(99, forKey: "MaxConcurrentExtractions")
+        defaults.set("bogus", forKey: "JobPriority")
+        _ = Preferences(defaults: defaults)
+        XCTAssertEqual(
+            defaults.persistentDomain(forName: suiteName)?.keys.sorted(), ["JobPriority", "MaxConcurrentExtractions"])
+        XCTAssertEqual(
+            persistedObject("MaxConcurrentExtractions") as? Int, Preferences.maxConcurrentExtractionsLimit)
+        XCTAssertEqual(persistedObject("JobPriority") as? String, JobPriority.normal.rawValue)
+    }
 }

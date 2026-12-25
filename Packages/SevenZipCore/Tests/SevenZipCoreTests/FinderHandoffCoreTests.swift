@@ -1,6 +1,7 @@
 import Foundation
-import SevenZipCore
 import Testing
+
+@testable import SevenZipCore
 
 struct FinderHandoffCoreTests {
     @Test func actionDefaultsAndQuickFormatsMatchContract() {
@@ -62,5 +63,20 @@ struct FinderHandoffCoreTests {
         #expect(decoded.action == .browse)
         #expect(decoded.paths == handoff.paths)
         #expect(decoded.date == date)
+    }
+
+    @Test func menuSettingsAreWrittenOnlyWhenTheyDiffer() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appending(component: "menu.json")
+        // Also the defaults: a missing file must appear.
+        #expect(FinderMenuSettings.standard.write(to: file))
+        #expect(!FinderMenuSettings.standard.write(to: file))
+        var changed = FinderMenuSettings.standard
+        changed.usesSubmenu.toggle()
+        #expect(changed.write(to: file))
+        #expect(try JSONDecoder().decode(FinderMenuSettings.self, from: Data(contentsOf: file)) == changed)
+        try Data("junk".utf8).write(to: file)
+        #expect(changed.write(to: file))
     }
 }

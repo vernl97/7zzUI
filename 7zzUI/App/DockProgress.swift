@@ -201,6 +201,14 @@ final class DockProgress {
     private let preferences: Preferences
     private var finishTracker = DockProgressFinishTracker()
     private var tileState = DockProgressTileState()
+    /// The unfinished jobs at the last refresh. Those that have ended since
+    /// are what the finish tracker looks for; older ones never change again.
+    private var watched: [Job] = []
+    /// Whether the running observation covers the 15 Hz progress figures,
+    /// which a hidden Dock icon has no use for.
+    private var observesProgress = false
+    /// Only the latest observation may start the next one.
+    private var observation = 0
 
     private var tileView: NSView?
     private var iconView: NSImageView?
@@ -214,25 +222,27 @@ final class DockProgress {
 
     func start() {
         guard NSApp != nil else { return }
-        refresh()
         observe()
+        refresh()
     }
 
     private func observe() {
+        observation += 1
+        let current = observation
         withObservationTracking {
-            _ = queue.jobs
-            _ = queue.waitingCount
-            _ = preferences.dockVisibility
-            for job in queue.jobs {
+            observesProgress = !isDockIconHidden
+            for job in queue.unfinishedJobs {
                 _ = job.state
+                guard observesProgress, job.isActive else { continue }
                 _ = job.fractionCompleted
                 _ = job.totalBytes
                 _ = job.completedBytes
             }
         } onChange: { [weak self] in
             Task { @MainActor in
-                self?.observe()
-                self?.refresh()
+                guard let self, self.observation == current else { return }
+                self.observe()
+                self.refresh()
             }
         }
     }
@@ -241,7 +251,10 @@ final class DockProgress {
     /// the Dock icon back, and a paused job never ticks to redraw it.
     func refresh() {
         guard let app = NSApp else { return }
-        let jobs = queue.jobs.map(DockProgressJob.init)
+        if observesProgress == isDockIconHidden { observe() }
+        let unfinished = queue.unfinishedJobs.filter { !$0.isFinished }
+        let jobs = (watched.filter(\.isFinished) + unfinished).map(DockProgressJob.init)
+        watched = unfinished
         let metrics = DockProgressMetrics(jobs: jobs, waitingCount: queue.waitingCount)
         let ended = finishTracker.update(with: jobs)
         if !ended.isEmpty {

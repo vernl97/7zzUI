@@ -105,7 +105,7 @@ final class ArchiveBrowserPreviewTests: XCTestCase {
 
         let applications = browser.applicationsForOpening(hello)
         XCTAssertFalse(applications.isEmpty, "plain text has at least one handler")
-        XCTAssertLessThanOrEqual(applications.count, ArchiveBrowser.applicationLimit)
+        XCTAssertLessThanOrEqual(applications.count, OpenWithApplications.applicationLimit)
         XCTAssertEqual(
             Set(applications.map(\.standardizedFileURL)).count, applications.count,
             "no app is listed twice")

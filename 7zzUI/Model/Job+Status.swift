@@ -64,7 +64,7 @@ extension Job {
             }
             return String(localized: "Paused")
         case .finished:
-            if let testReport { return testReport.summary }
+            if let testVerdict { return testVerdict.summary }
             guard let outcome else { return String(localized: "Done") }
             var parts = [Display.count(outcome.files, .file)]
             if outcome.folders > 0 {

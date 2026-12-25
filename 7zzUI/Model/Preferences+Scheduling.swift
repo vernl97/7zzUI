@@ -112,16 +112,25 @@ extension Preferences {
         return validated
     }
 
-    /// Re-applies validation after `init` loads raw stored values, which does
-    /// not trigger property observers.
+    /// Validates what `init` loaded raw. Only a value that has to change is
+    /// written: this runs at every launch.
     func validateSchedulingPreferences() {
-        maxConcurrentOperations = maxConcurrentOperations
-        maxConcurrentExtractions = maxConcurrentExtractions
-        maxConcurrentCompressions = maxConcurrentCompressions
-        separateExtractionQueue = separateExtractionQueue
-        let threads = maxThreadsPerOperation
-        maxThreadsPerOperation = threads == 0 ? nil : threads
-        jobPriority = jobPriority
-        useLowestPriorityOnBattery = useLowestPriorityOnBattery
+        validate(\.maxConcurrentOperations, limit: Self.maxConcurrentOperationsLimit)
+        validate(\.maxConcurrentExtractions, limit: Self.maxConcurrentExtractionsLimit)
+        validate(\.maxConcurrentCompressions, limit: Self.maxConcurrentCompressionsLimit)
+        let threads = Self.validatedThreadLimit(maxThreadsPerOperation)
+        if threads != maxThreadsPerOperation { maxThreadsPerOperation = threads }
+        if defaults.string(forKey: "JobPriority") != jobPriority.rawValue { jobPriority = jobPriority }
+    }
+
+    private func validate(_ value: ReferenceWritableKeyPath<Preferences, Int>, limit: Int) {
+        let validated = Self.clampedConcurrencyLimit(self[keyPath: value], limit: limit)
+        if validated != self[keyPath: value] { self[keyPath: value] = validated }
+    }
+
+    /// A stored thread count as it applies: none at all, or 0, is no limit.
+    nonisolated static func validatedThreadLimit(_ stored: Int?) -> Int? {
+        guard let stored, stored != 0 else { return nil }
+        return clampedThreadLimit(stored)
     }
 }
