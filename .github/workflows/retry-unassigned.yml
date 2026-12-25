@@ -1,0 +1,49 @@
+# GitHub runs short of macOS machines: a job that gets none within 15 minutes
+# is cancelled and its run fails without a single step having run
+# (https://github.com/actions/runner-images/issues/15291). This runs such a
+# run again until it gets one. A run that failed for any other reason stays
+# failed. Nothing is checked out here, so pull requests cannot reach the token.
+name: Retry unassigned runs
+
+on:
+  workflow_run:
+    workflows: ["CI", "Release", "Update 7-Zip Engine"]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  retry:
+    # A run replaced by a newer push or stopped by hand ends as "cancelled".
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 10
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+    steps:
+      - name: Did every failed job go without a machine?
+        id: check
+        run: |
+          set -euo pipefail
+          retry=true
+          jobs=$(gh api --paginate "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs" \
+            --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | "\(.id) \(.steps | length)"')
+          [ -n "$jobs" ] || retry=false
+          while read -r id steps; do
+            [ -n "$id" ] || continue
+            if [ "$steps" -ne 0 ] || ! gh api "repos/$GH_REPO/check-runs/$id/annotations" --jq '.[].message' \
+                | grep -q 'not acquired by Runner'; then
+              retry=false
+            fi
+          done <<< "$jobs"
+          echo "retry=$retry" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Wait a little, then run it again
+        if: steps.check.outputs.retry == 'true'
+        run: |
+          sleep 600
+          gh run rerun "$RUN_ID" --failed
