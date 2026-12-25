@@ -11,7 +11,26 @@ permissions:
   contents: write
 
 jobs:
+  # A release published from a Mac with Scripts/release.sh pushes the tag too;
+  # there is nothing left to build then.
+  published:
+    runs-on: ubuntu-latest
+    outputs:
+      exists: ${{ steps.check.outputs.exists }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
   release:
+    needs: published
+    if: needs.published.outputs.exists == 'false'
     # The app icon is an Icon Composer file saved by Xcode 27; Xcode 26's
     # actool crashes on it, and macos-latest only carries Xcode 26.
     runs-on: xcode-27
