@@ -13,67 +13,74 @@ struct SettingsExtractTab: View {
     @Bindable var preferences: Preferences
 
     var body: some View {
-        Form {
-            Section {
-                Picker("Put files", selection: $preferences.destinationPolicy) {
-                    ForEach(DestinationPolicy.allCases) { policy in
-                        Text(policy.title).tag(policy)
+        SettingsForm {
+            Picker(selection: $preferences.destinationPolicy) {
+                ForEach(DestinationPolicy.allCases) { policy in
+                    Text(policy.title).tag(policy)
+                }
+            } label: {
+                SettingsLabel("Put files")
+            }
+            // Dimmed rather than hidden, so the window keeps its height.
+            LabeledContent {
+                HStack(spacing: 8) {
+                    Text(
+                        preferences.fixedDestination?.lastPathComponent
+                            ?? String(localized: "Not chosen")
+                    )
+                    .foregroundStyle(preferences.fixedDestination == nil ? .secondary : .primary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .frame(maxWidth: 160, alignment: .leading)
+                    Button("Choose…") { chooseFixedFolder() }
+                    if preferences.fixedDestination != nil {
+                        Button("Clear") { preferences.fixedDestination = nil }
                     }
                 }
-                if preferences.destinationPolicy == .fixedFolder {
-                    LabeledContent("Folder") {
-                        HStack(spacing: 8) {
-                            Text(
-                                preferences.fixedDestination?.lastPathComponent
-                                    ?? String(localized: "Not chosen")
-                            )
-                            .foregroundStyle(preferences.fixedDestination == nil ? .secondary : .primary)
-                            Button("Choose…") { chooseFixedFolder() }
-                            if preferences.fixedDestination != nil {
-                                Button("Clear") { preferences.fixedDestination = nil }
-                            }
-                        }
-                    }
+                .fitsItsTitle()
+            } label: {
+                SettingsLabel("Folder")
+            }
+            .disabled(preferences.destinationPolicy != .fixedFolder)
+
+            SettingsGap()
+
+            Picker(selection: $preferences.overwritePolicy) {
+                ForEach(SZKOverwritePolicy.offered, id: \.rawValue) { policy in
+                    Text(policy.title).tag(policy)
                 }
-                Picker("If file exists", selection: $preferences.overwritePolicy) {
-                    ForEach(SZKOverwritePolicy.offered, id: \.rawValue) { policy in
-                        Text(policy.title).tag(policy)
-                    }
+            } label: {
+                SettingsLabel("If file exists")
+            }
+            Picker(selection: $preferences.postExtractionAction) {
+                ForEach(PostExtractionAction.allCases) { action in
+                    Text(action.title).tag(action)
                 }
-                Picker("After extracting", selection: $preferences.postExtractionAction) {
-                    ForEach(PostExtractionAction.allCases) { action in
-                        Text(action.title).tag(action)
-                    }
-                }
-                Toggle(
-                    "Move archive to Trash after extracting",
-                    isOn: $preferences.trashesArchiveAfterExtracting)
+            } label: {
+                SettingsLabel("After extracting")
             }
-            Section {
-                Toggle(
-                    "Always extract in a subfolder",
-                    isOn: $preferences.alwaysExtractsIntoSubfolder)
-            } footer: {
-                Text(
-                    "When off, archives with a single top-level item are extracted without a subfolder."
-                )
-            }
-            Section {
-                Toggle(
-                    "Recognize archives by their contents",
-                    isOn: $preferences.detectsArchiveContent)
-            }
-            Section {
-                Toggle(
-                    "Inherit quarantine from downloaded files",
-                    isOn: $preferences.inheritsQuarantineFromDownloads)
-            } footer: {
-                Text(
-                    "macOS checks the extracted files like any other download."
-                )
-            }
+            Toggle(
+                "Move archive to Trash after extracting",
+                isOn: $preferences.trashesArchiveAfterExtracting)
+
+            SettingsGap()
+
+            Toggle(
+                "Always extract in a subfolder",
+                isOn: $preferences.alwaysExtractsIntoSubfolder)
+            SettingsCaption(
+                "When off, archives with a single top-level item are extracted without a subfolder."
+            )
+            Toggle(
+                "Recognize archives by their contents",
+                isOn: $preferences.detectsArchiveContent)
+            Toggle(
+                "Inherit quarantine from downloaded files",
+                isOn: $preferences.inheritsQuarantineFromDownloads)
+            SettingsCaption(
+                "macOS checks the extracted files like any other download."
+            )
         }
-        .formStyle(.grouped)
     }
 
     private func chooseFixedFolder() {

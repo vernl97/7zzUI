@@ -11,78 +11,77 @@ import SwiftUI
 struct SettingsJobsTab: View {
     @Bindable var preferences: Preferences
 
-    private static let queueFooter: LocalizedStringKey =
-        "Waiting extractions and compressions take turns."
-
     private static let priorities: [JobPriority] = [.lowest, .low, .normal, .high, .highest]
 
     var body: some View {
-        Form {
-            Section {
-                boundedPicker(
-                    "Maximum simultaneous operations",
-                    selection: $preferences.maxConcurrentOperations,
-                    range: 1...Preferences.maxConcurrentOperationsLimit)
-                boundedPicker(
-                    "Maximum simultaneous extractions",
-                    selection: $preferences.maxConcurrentExtractions,
-                    range: 1...Preferences.maxConcurrentExtractionsLimit)
-                boundedPicker(
-                    "Maximum simultaneous compressions",
-                    selection: $preferences.maxConcurrentCompressions,
-                    range: 1...Preferences.maxConcurrentCompressionsLimit)
-            } header: {
-                Text("Concurrency")
+        SettingsForm {
+            countPicker(
+                "Simultaneous tasks",
+                selection: $preferences.simultaneousTasks,
+                limit: Preferences.maxConcurrentOperationsLimit)
+            // Never more than the total, and dimmed while tasks run singly:
+            // a higher number here would do nothing.
+            Group {
+                countPicker(
+                    "Extractions at most",
+                    selection: capped($preferences.maxConcurrentExtractions),
+                    limit: preferences.simultaneousTasks)
+                countPicker(
+                    "Compressions at most",
+                    selection: capped($preferences.maxConcurrentCompressions),
+                    limit: preferences.simultaneousTasks)
             }
+            .disabled(preferences.simultaneousTasks == 1)
+            Toggle(
+                "Alternate between extractions and compressions",
+                isOn: $preferences.separateExtractionQueue)
 
-            Section {
-                Toggle("Queue extractions separately", isOn: $preferences.separateExtractionQueue)
-                    .accessibilityLabel(Text("Queue extractions separately"))
-                    .accessibilityHint(Text(Self.queueFooter))
-            } footer: {
-                Text(Self.queueFooter)
-            }
+            SettingsGap()
 
-            Section {
-                Picker("Threads per operation", selection: $preferences.maxThreadsPerOperation) {
-                    Text("Automatic (\(ProcessInfo.processInfo.activeProcessorCount))").tag(Int?.none)
-                    ForEach(1...Preferences.maxThreadsPerOperationLimit, id: \.self) { count in
-                        Text("\(count)").tag(Int?.some(count))
-                    }
+            Picker(selection: $preferences.maxThreadsPerOperation) {
+                Text("Automatic (\(ProcessInfo.processInfo.activeProcessorCount))").tag(Int?.none)
+                ForEach(1...Preferences.maxThreadsPerOperationLimit, id: \.self) { count in
+                    Text("\(count)").tag(Int?.some(count))
                 }
-                .accessibilityLabel(Text("Threads per operation"))
-                .accessibilityValue(threadsValue)
-            } header: {
-                Text("Threads")
+            } label: {
+                SettingsLabel("Threads per operation")
             }
+            .accessibilityLabel(Text("Threads per operation"))
+            .accessibilityValue(threadsValue)
 
-            Section {
-                Picker("Task priority", selection: $preferences.jobPriority) {
-                    ForEach(Self.priorities, id: \.self) { priority in
-                        Text(priority.localizedTitle).tag(priority)
-                    }
+            SettingsGap()
+
+            Picker(selection: $preferences.jobPriority) {
+                ForEach(Self.priorities, id: \.self) { priority in
+                    Text(priority.localizedTitle).tag(priority)
                 }
-                .accessibilityLabel(Text("Task priority"))
-                .accessibilityValue(Text(preferences.jobPriority.localizedTitle))
-
-                Toggle("Use lowest priority on battery", isOn: $preferences.useLowestPriorityOnBattery)
-                    .accessibilityLabel(Text("Use lowest priority on battery"))
-            } header: {
-                Text("Priority")
+            } label: {
+                SettingsLabel("Task priority")
             }
+            .accessibilityLabel(Text("Task priority"))
+            .accessibilityValue(Text(preferences.jobPriority.localizedTitle))
+            Toggle("Use lowest priority on battery", isOn: $preferences.useLowestPriorityOnBattery)
         }
-        .formStyle(.grouped)
     }
 
-    private func boundedPicker(
-        _ title: LocalizedStringKey,
-        selection: Binding<Int>,
-        range: ClosedRange<Int>
+    /// A limit saved above the total shows as the total, which is its effect.
+    private func capped(_ limit: Binding<Int>) -> Binding<Int> {
+        Binding {
+            min(limit.wrappedValue, preferences.simultaneousTasks)
+        } set: {
+            limit.wrappedValue = $0
+        }
+    }
+
+    private func countPicker(
+        _ title: LocalizedStringKey, selection: Binding<Int>, limit: Int
     ) -> some View {
-        Picker(title, selection: selection) {
-            ForEach(range, id: \.self) { count in
+        Picker(selection: selection) {
+            ForEach(1...limit, id: \.self) { count in
                 Text("\(count)").tag(count)
             }
+        } label: {
+            SettingsLabel(title)
         }
         .accessibilityLabel(Text(title))
         .accessibilityValue(Text("\(selection.wrappedValue)"))

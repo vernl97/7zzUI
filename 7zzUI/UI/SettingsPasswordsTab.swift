@@ -13,36 +13,28 @@ struct SettingsPasswordsTab: View {
     @Bindable var preferences: Preferences
 
     @State private var saved: [SavedArchivePassword] = []
+    @State private var selected: SavedArchivePassword.ID?
     @State private var isConfirmingRemoveAll = false
 
     var body: some View {
-        Form {
-            Section {
+        VStack(spacing: 0) {
+            SettingsForm {
                 Toggle(
                     "Offer to save in Keychain",
                     isOn: $preferences.offersKeychain)
-            } footer: {
-                Text(
+                SettingsCaption(
                     "When off, saved passwords are ignored too. Moving an archive forgets its password."
                 )
             }
-
-            Section("Saved Passwords") {
-                if saved.isEmpty {
-                    Text("No saved passwords")
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(saved) { item in
-                        savedPasswordRow(item)
-                    }
-                }
-                Button("Remove All…", role: .destructive) {
-                    isConfirmingRemoveAll = true
-                }
-                .disabled(saved.isEmpty)
+            SettingsListSection(title: SettingsLabel("Saved Passwords").text, height: 200) {
+                savedList
+            } buttons: {
+                Button("Remove") { removeSelected() }
+                    .disabled(selected == nil)
+                Button("Remove All…") { isConfirmingRemoveAll = true }
+                    .disabled(saved.isEmpty)
             }
         }
-        .formStyle(.grouped)
         .confirmationDialog(
             "Remove all saved archive passwords?",
             isPresented: $isConfirmingRemoveAll
@@ -67,29 +59,38 @@ struct SettingsPasswordsTab: View {
         }
     }
 
-    private func savedPasswordRow(_ item: SavedArchivePassword) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
+    private var savedList: some View {
+        List(saved, selection: $selected) { item in
+            HStack {
                 Text(item.name)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer(minLength: 16)
                 Text(item.folderPath)
-                    .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .help(Text(item.folderPath))
             }
-            Spacer(minLength: 8)
-            Button("Remove", role: .destructive) {
-                Task {
-                    await PasswordStore.discard(path: item.path)
-                    await refresh()
-                }
+        }
+        .listStyle(.bordered)
+        .overlay {
+            if saved.isEmpty {
+                Text("No saved passwords").foregroundStyle(.secondary)
             }
-            .accessibilityLabel(Text("Remove saved password for \(item.name)"))
+        }
+    }
+
+    private func removeSelected() {
+        guard let path = selected else { return }
+        Task {
+            await PasswordStore.discard(path: path)
+            await refresh()
         }
     }
 
     private func refresh() async {
         saved = await PasswordStore.loadSavedArchives()
+        if !saved.contains(where: { $0.id == selected }) { selected = nil }
     }
 }

@@ -7,7 +7,7 @@ import AppKit
 import SevenZipCore
 import SwiftUI
 
-/// What the Permissions tab shows, as of one check.
+/// What the Finder Menu and Permissions tabs show, as of one check.
 struct PermissionSnapshot: Sendable {
     var finderChecks: [PermissionCheck] = []
     var folderChecks: [PermissionCheck] = []
@@ -19,7 +19,7 @@ struct PermissionSnapshot: Sendable {
 /// formats, and in each an answer overtaken by a newer question is dropped.
 @Observable
 final class SettingsModel {
-    private(set) var handlers: [String: SettingsGeneralTab.Handler] = [:]
+    private(set) var handlers: [String: SettingsFormatsTab.Handler] = [:]
     var picked: Set<String> = []
     private(set) var handlersLoaded = false
     /// Nil until the first check is done.
@@ -30,7 +30,7 @@ final class SettingsModel {
     private var ours: Set<String> { Set(handlers.filter { $0.value.isOurs }.keys) }
 
     /// After Apply: newer than any refresh still on its way.
-    func setHandlers(_ new: [String: SettingsGeneralTab.Handler]) {
+    func setHandlers(_ new: [String: SettingsFormatsTab.Handler]) {
         handlersRequest += 1
         handlers = new
         handlersLoaded = true
@@ -39,7 +39,7 @@ final class SettingsModel {
 
     /// Another app may have taken a type back while we were away; a table the
     /// person has not touched follows, an edited one stays.
-    func refreshHandlers(load: () async -> [String: SettingsGeneralTab.Handler]) async {
+    func refreshHandlers(load: () async -> [String: SettingsFormatsTab.Handler]) async {
         handlersRequest += 1
         let request = handlersRequest
         let new = await load()
@@ -61,9 +61,10 @@ final class SettingsModel {
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
-    // periphery:ignore - read and written only through the $binding the General tab has
+    // periphery:ignore - read and written only through the $binding the Formats tab has
     @State private var isApplying = false
     @State private var state = SettingsModel()
+    @State private var height = SettingsHeight()
 
     var body: some View {
         @Bindable var state = state
@@ -72,40 +73,47 @@ struct SettingsView: View {
         // toolbar tabs are what the system draws for a Settings scene.
         // The state stays here, above the tabs, so an unticked format or a
         // permission list survives a switch to another tab and back.
-        // All tabs share one window size, so switching tabs does not
-        // resize the window.
+        // All tabs share one width and each has its own height, as in Safari.
         TabView {
-            SettingsGeneralTab(
-                preferences: model.preferences,
+            SettingsGeneralTab(preferences: model.preferences)
+                .settingsTab(.general, in: height)
+                .tabItem { Label("General", systemImage: "gearshape") }
+            SettingsFormatsTab(
                 picked: $state.picked,
                 handlers: state.handlers,
                 isApplying: $isApplying,
                 isLoaded: state.handlersLoaded,
                 handlersChanged: { state.setHandlers($0) }
             )
-            .tabItem { Label("General", systemImage: "gearshape") }
+            .settingsTab(.formats, in: height)
+            .tabItem { Label("Formats", systemImage: "doc.on.doc") }
             SettingsExtractTab(preferences: model.preferences)
+                .settingsTab(.extract, in: height)
                 .tabItem { Label("Extract", systemImage: "arrow.down.doc") }
             SettingsCompressTab(preferences: model.preferences)
+                .settingsTab(.compress, in: height)
                 .tabItem { Label("Compress", systemImage: "doc.zipper") }
             SettingsJobsTab(preferences: model.preferences)
+                .settingsTab(.jobs, in: height)
                 .tabItem { Label("Jobs", systemImage: "slider.horizontal.3") }
             SettingsPasswordsTab(preferences: model.preferences)
+                .settingsTab(.passwords, in: height)
                 .tabItem { Label("Passwords", systemImage: "key") }
             if FinderIntegration.isInstalled {
-                SettingsFinderMenuTab(preferences: model.preferences)
-                    .tabItem { Label("Finder Menu", systemImage: "contextualmenu.and.cursorarrow") }
+                SettingsFinderMenuTab(
+                    preferences: model.preferences,
+                    checks: state.permissions?.finderChecks ?? []
+                )
+                .settingsTab(.finderMenu, in: height)
+                .tabItem { Label("Finder Menu", systemImage: "contextualmenu.and.cursorarrow") }
             }
             SettingsPermissionsTab(
                 permissions: state.permissions,
                 refresh: refreshPermissions
             )
+            .settingsTab(.permissions, in: height)
             .tabItem { Label("Permissions", systemImage: "hand.raised") }
         }
-        // Wide enough for all seven tabs in every language (German and Dutch
-        // need 550): SwiftUI gives a tab that lands in the toolbar's » menu
-        // no action, so it is greyed out there and cannot be opened.
-        .frame(width: 600, height: 600)
         .accessibilityIdentifier(AccessibilityID.Settings.tabs)
         .onAppear(perform: refresh)
         // Asked again whenever the app comes back to the front: these switches
@@ -116,7 +124,7 @@ struct SettingsView: View {
     }
 
     private func refresh() {
-        Task { await state.refreshHandlers(load: SettingsGeneralTab.currentHandlers) }
+        Task { await state.refreshHandlers(load: SettingsFormatsTab.currentHandlers) }
         refreshPermissions()
     }
 

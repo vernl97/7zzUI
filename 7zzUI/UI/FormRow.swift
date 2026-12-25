@@ -55,9 +55,18 @@ extension EnvironmentValues {
 extension View {
     /// Pop-ups and buttons span the column, as in the save panel; before
     /// macOS 26 they keep their fitted width.
-    @ViewBuilder fileprivate func stretchesControls() -> some View {
+    @ViewBuilder func stretchesControls() -> some View {
         if #available(macOS 26.0, *) {
             buttonSizing(.flexible)
+        } else {
+            self
+        }
+    }
+
+    /// Undoes `stretchesControls` for a button that should hug its title.
+    @ViewBuilder func fitsItsTitle() -> some View {
+        if #available(macOS 26.0, *) {
+            buttonSizing(.fitted)
         } else {
             self
         }

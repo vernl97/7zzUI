@@ -70,7 +70,7 @@ final class SettingsViewTests: XCTestCase {
         XCTAssertEqual(model.permissions?.homeGranted, true)
     }
 
-    private func handlers(_ ours: [String]) -> [String: SettingsGeneralTab.Handler] {
+    private func handlers(_ ours: [String]) -> [String: SettingsFormatsTab.Handler] {
         Dictionary(uniqueKeysWithValues: ours.map { ($0, .init(isOurs: true)) })
     }
 }
